@@ -43,8 +43,10 @@ def installed(agent):
 def agy_install(current):
     with tempfile.TemporaryDirectory() as tmp:
         tmp=Path(tmp)
+        revision=run('git','ls-remote','--exit-code',URL,'refs/heads/main',capture=True).split()[0]
+        pinned=RAW.removesuffix('main/')+revision+'/'
         def get(name):
-            return sp.check_output(['curl','-fsSL','--max-time','60',RAW+name])
+            return sp.check_output(['curl','-fsSL','--max-time','60',pinned+name])
         entry=json.loads(get('.antigravity-plugin/marketplace.json'))['plugins'][0]
         path='dist/viral-video-'+entry['version']+'.zip'
         if entry['name']!=NAME or entry['source']['url']!=RAW+path:

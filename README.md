@@ -8,7 +8,70 @@
 
 默认交付 720×1280、30 fps 的字幕版与无后期文字版，以及封面、时间轴、字幕和发布文案。不会自动发布。图片由 OpenAI CLI 生成和编辑，分镜与合成使用 spark-video，视频模型指定 HappyWan。需要允许 Agent 执行本地命令。
 
-## 快速安装
+## 原生插件版（推荐）
+
+需要 Git、Python 3.10+、Bash 和相应客户端 CLI。Antigravity 还需要 curl。正式制片前按下方说明准备模型权限。安装和升级均不会生成视频。不要把同一客户端的旧目录版与插件版叠加使用，迁移时先自行备份并移出旧目录，避免重复入口。
+
+### 一键安装
+
+首次安装并准备缺失依赖，已有依赖可跳过 `./install.sh deps`。默认针对 PATH 中可用的 agy、claude 和 codex，限定一个客户端可在最后加 `--agent codex`、`--agent claude` 或 `--agent antigravity`。
+
+```bash
+git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./install.sh deps && ./marketplace.sh install
+```
+
+已有仓库先执行 git pull --ff-only 获取管理脚本。在仓库目录执行以下命令。
+
+```bash
+./marketplace.sh install --agent claude
+./marketplace.sh status
+./marketplace.sh upgrade
+./marketplace.sh upgrade --agent codex
+```
+
+**升级仅操作已安装、已启用的 viral-video 插件。** 不安装缺失客户端，不执行 deps、doctor、软件包管理器或 spark-video 脚本，不更新本地仓库及管理脚本。插件缓存由客户端维护，不要直接在缓存里修改。安装后重开会话，在插件或技能列表中确认入口。Claude Code 的插件命令可能带命名空间，例如 `/viral-video:viral-video`，Codex 可从技能列表选择。
+
+### 客户端原生命令
+
+**Claude Code** 使用 [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json)。在 Claude Code 中执行：
+
+```text
+/plugin marketplace add https://github.com/wangwei1237/viral-video.git
+/plugin install viral-video@viral-video-market
+```
+
+在 `/plugin` → Marketplaces → viral-video-market 启用市场自动更新。该市场仅含本插件。手动更新使用 `claude plugin marketplace update viral-video-market && claude plugin update viral-video@viral-video-market`。详见 [Claude Code 文档](https://code.claude.com/docs/en/plugins/install)。
+
+**Codex** 使用 [.agents/plugins/marketplace.json](.agents/plugins/marketplace.json)。原生 CLI 安装：
+
+```bash
+codex plugin marketplace add https://github.com/wangwei1237/viral-video.git
+codex plugin add viral-video@viral-video-market
+```
+
+更新用 `codex plugin marketplace upgrade viral-video-market && codex plugin add viral-video@viral-video-market`。第一步刷新快照，第二步让插件缓存使用新版。[官方插件市场文档](https://developers.openai.com/plugins/build/plugins)
+
+**Antigravity** 的自定义目录为 [.antigravity-plugin/marketplace.json](.antigravity-plugin/marketplace.json)，可用 `agy plugin validate .antigravity-plugin/marketplace.json --strict` 检查。当前 agy 未提供注册自定义市场或独立 update 的子命令。适配器从同一 Git 提交读取本仓库目录和 ZIP，校验 SHA256 与版本，再用原生 agy plugin install 安装或替换。不会把自定义目录加入 Google 官方商店。只需要安装本地插件时也可执行 `agy plugin install "$PWD/plugins/viral-video"`。[官方插件文档](https://antigravity.google/docs/plugins/)
+
+### 可选每日更新
+
+默认关闭。Claude Code 建议使用上面的原生市场开关。macOS 上可通过用户级 LaunchAgent 每 86400 秒调用同一条定向升级命令。仅对自己信任的仓库启用，未来新版本将无需逐次确认。使用同一 --agent 关闭。不要给同一客户端同时安排多个更新任务。
+
+```bash
+./marketplace.sh auto-on --agent antigravity
+./marketplace.sh auto-on --agent codex
+./marketplace.sh auto-off --agent codex
+./marketplace.sh auto-off --agent antigravity
+```
+
+不带 --agent 时管理单独的 all 任务，覆盖三个客户端。任务使用当前用户、默认客户端配置、启用时的 PATH 和更新器副本；修改更新器后关闭再开启。日志位于 ~/.local/share/viral-video-updater/目标名/。Linux 可用 crontab 调度 `/绝对路径/marketplace.sh upgrade --agent codex`，需确保定时环境 PATH 包含客户端程序。重开客户端会话加载新版本。
+
+### 发布维护
+
+插件唯一源码在 plugins/viral-video/skills/viral-video。修改后同步递增 plugins/viral-video 下三个隐藏清单的 version，运行 `python3 tools/package.py` 重建 Antigravity 版本包和目录，保留历史版本 ZIP。运行 `python3 -B tests/native.py`、`bash tests/upgrade.sh`、`claude plugin validate .claude-plugin/marketplace.json` 和 `agy plugin validate plugins/viral-video --strict`。将清单、源码和新 ZIP 一起提交。远程目录校验需等 ZIP 推送后进行。
+
+## 传统目录版安装（兼容 Cursor / Gemini CLI）
+
 
 适用于 macOS、Linux 与 WSL 的 Bash 环境，先准备 Git、Python 3.10+（含 venv）。macOS 建议先准备 Homebrew。复制下面一行安装到表中全部目录。已有手动安装请先看下方的迁移说明。
 
@@ -42,7 +105,7 @@ bl auth login
 
 按 OpenAI CLI 的 setup 帮助配置自己的账号，并确保百炼账号有 HappyWan 和所需语音权限。自检通过不代表模型授权或余额充足。
 
-## 管理与升级
+## 传统目录版管理与升级
 
 在克隆目录执行。**升级只同步已受管的 viral-video 文件**。不会安装到新客户端，不执行依赖自检，不安装、更新或替换任何外部工具和 spark-video。首次从旧版迁移建议先运行 `git pull --ff-only`。
 
