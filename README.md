@@ -44,18 +44,18 @@ bl auth login
 
 ## 管理与升级
 
-在克隆目录执行。单客户端升级要带上相同的 --agent 参数。
+在克隆目录执行。**升级只同步已受管的 viral-video 文件**。不会安装到新客户端，不执行依赖自检，不安装、更新或替换任何外部工具和 spark-video。首次从旧版迁移建议先运行 `git pull --ff-only`。
 
 ```bash
 ./install.sh doctor
 ./install.sh deps
 ./install.sh install --agent antigravity --with-deps
-./install.sh upgrade --agent antigravity --with-deps
-./install.sh upgrade --with-deps
+./install.sh upgrade --agent antigravity
+./install.sh upgrade
 ```
 
-- install 复制技能并自检。缺依赖时普通安装仍可完成，带 --with-deps 时自检失败会返回非零状态。
-- upgrade 先对当前分支执行 git pull --ff-only，再安装。建议保留 main 分支。无变化时跳过替换。
+- install 先检查环境，再写入技能。普通安装允许缺依赖；install --with-deps 先补缺失项，必需项检查失败则不写入技能。deps 可单独补缺，不替换已有 spark-video。现有依赖如需升级请独立管理。
+- upgrade 先对当前分支执行 git pull --ff-only，再同步已有受管安装。upgrade 不接受 --with-deps。建议保留 main 分支。无变化时跳过替换。
 - 已有手动安装或本地修改会中止覆盖。检查差异后可运行 `./install.sh install --agent antigravity --replace --with-deps`。替换前会将旧目录移动到安装根目录上一级的 viral-video-backups/时间戳/。不跟随目标符号链接。还原时先移走新版，再把备份放回原位置。
 - 卸载时移走表中对应的 viral-video 文件夹。共享运行环境位于 ~/.local/share/viral-video，确认没有其他客户端使用后再移走。不会自动删除系统工具。
 
