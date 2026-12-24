@@ -1,0 +1,21 @@
+#!/bin/bash
+set -eu
+source "$(dirname "$0")/env.sh"
+export SPARK_VIDEO_PROVIDER=bl SPARK_VIDEO_BL_MODEL=happywan SPARK_VIDEO_MAX_RETRY=1
+export SPARK_VIDEO_PROJECT="${1:?project required}" SPARK_VIDEO_EPISODE=001
+[[ "$1" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
+shift
+s="$SPARK_VIDEO_SKILL_DIR/scripts"
+case "${1:-}" in
+ check)
+  for t in openai bl uv ffmpeg ffprobe python3; do command -v "$t" >/dev/null || { echo "missing $t" >&2; exit 1; }; done
+  for t in scaffold storyboard render_all stitch; do test -f "$s/$t.py" || exit 1; done
+  exec "$s/doctor.sh" --quick --json ;;
+ compile)
+  python3 -B "$(dirname "$0")/style_resolver.py" "projects/$SPARK_VIDEO_PROJECT/creative_plan.json" >/dev/null
+  mode=$(python3 "$(dirname "$0")/plan.py" "projects/$SPARK_VIDEO_PROJECT/creative_plan.json")
+  exec uv run "$s/storyboard.py" compile --mode "$mode" ;;
+ render) shift; exec uv run "$s/render_all.py" --ratio 9:16 "$@" ;;
+ scaffold|storyboard|stitch) t=$1; shift; exec uv run "$s/$t.py" "$@" ;;
+ *) echo 'spark PROJECT check|compile|scaffold|storyboard|render|stitch [options]' >&2; exit 2 ;;
+esac

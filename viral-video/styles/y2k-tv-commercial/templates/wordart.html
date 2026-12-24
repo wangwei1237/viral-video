@@ -1,0 +1,318 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 720px;
+    height: 1280px;
+    overflow: hidden;
+    background: transparent !important;
+    font-family: "Hiragino Sans GB", "STHeiti", "Heiti SC", "PingFang SC", sans-serif;
+  }
+  #stage {
+    position: relative;
+    width: 720px;
+    height: 1280px;
+    background: transparent;
+  }
+  #scanlines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 3px,
+      rgba(0,0,0,0.085) 3px,
+      rgba(0,0,0,0.085) 4px
+    );
+  }
+  .marquee-col {
+    position: absolute;
+    top: 30px;
+    bottom: 30px;
+    width: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    opacity: 0;
+  }
+  #mq-left { left: 6px; }
+  #mq-right { right: 6px; }
+  .bulb {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fffef0, #ffd84a 60%, #ff7b00 100%);
+    box-shadow: 0 0 8px 2px rgba(255, 224, 90, 0.9);
+  }
+  .bulb.dim {
+    opacity: 0.35;
+    box-shadow: 0 0 3px rgba(255, 160, 40, 0.45);
+  }
+  #card-wrap {
+    position: absolute;
+    left: 0;
+    width: 720px;
+    height: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+  }
+  #ribbon-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 720px;
+    height: 240px;
+    overflow: visible;
+  }
+  #wordart-svg {
+    position: relative;
+    width: 720px;
+    height: 240px;
+    overflow: visible;
+  }
+  #stickers-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .sticker-wrap {
+    position: absolute;
+    width: 170px;
+    height: 170px;
+    margin-left: -85px;
+    margin-top: -85px;
+    transform-origin: center center;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="scanlines"></div>
+  <div id="mq-left" class="marquee-col"></div>
+  <div id="mq-right" class="marquee-col"></div>
+  <div id="card-wrap" style="display:none">
+    <svg id="ribbon-svg" viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg"></svg>
+    <svg id="wordart-svg" viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <div id="stickers-layer"></div>
+</div>
+
+<script>
+let CUES = [];
+let OPTS = { marquee: true, scanlines: true };
+
+const mqL = document.getElementById('mq-left');
+const mqR = document.getElementById('mq-right');
+for (let i = 0; i < 24; i++) {
+  const b1 = document.createElement('div'); b1.className = 'bulb'; mqL.appendChild(b1);
+  const b2 = document.createElement('div'); b2.className = 'bulb'; mqR.appendChild(b2);
+}
+
+window.configure = function(cues, opts = {}) {
+  CUES = Array.isArray(cues) ? cues : [];
+  OPTS = Object.assign({ marquee: true, scanlines: true }, opts);
+  document.getElementById('scanlines').style.display = OPTS.scanlines ? 'block' : 'none';
+};
+
+function escXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function spring(t, stiffness = 260, damping = 14, mass = 0.75) {
+  if (t <= 0) return 0;
+  const w0 = Math.sqrt(stiffness / mass);
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+  const wd = w0 * Math.sqrt(Math.max(0.001, 1 - zeta * zeta));
+  return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+}
+
+function starPolygon(cx, cy, spikes, rOuter, rInner) {
+  const pts = [];
+  for (let i = 0; i < spikes * 2; i++) {
+    const a = (i * Math.PI) / spikes - Math.PI / 2;
+    const r = i % 2 === 0 ? rOuter : rInner;
+    pts.push(`${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+function sparklePath(cx, cy, r) {
+  const ri = r * 0.2;
+  return `M ${cx} ${cy-r} Q ${cx+ri} ${cy-ri} ${cx+r} ${cy} Q ${cx+ri} ${cy+ri} ${cx} ${cy+r} Q ${cx-ri} ${cy+ri} ${cx-r} ${cy} Q ${cx-ri} ${cy-ri} ${cx} ${cy-r} Z`;
+}
+
+function visualUnits(text) {
+  let units = 0;
+  for (const ch of text) units += ch.charCodeAt(0) > 127 ? 1.0 : 0.62;
+  return Math.max(1, units);
+}
+
+function pickFontSize(text, ribbon) {
+  const maxW = ribbon ? 540 : 615;
+  const ideal = Math.min(ribbon ? 74 : 78, Math.floor(maxW / visualUnits(text)));
+  return Math.max(38, ideal);
+}
+
+window.renderFrame = function(frameIdx, fps) {
+  const t = frameIdx / fps;
+  let activeIdx = -1;
+  for (let i = 0; i < CUES.length; i++) {
+    if (t >= CUES[i].s && t < CUES[i].e) { activeIdx = i; break; }
+  }
+
+  const cardWrap = document.getElementById('card-wrap');
+  const ribSvg = document.getElementById('ribbon-svg');
+  const txtSvg = document.getElementById('wordart-svg');
+  const stLayer = document.getElementById('stickers-layer');
+
+  const showMq = OPTS.marquee && activeIdx >= 0 && Boolean(CUES[activeIdx].rib);
+  mqL.style.opacity = showMq ? '0.88' : '0';
+  mqR.style.opacity = showMq ? '0.88' : '0';
+  if (showMq) {
+    const phase = Math.floor(t * 10) % 2;
+    Array.from(mqL.children).forEach((el, i) => el.classList.toggle('dim', (i + phase) % 2 === 1));
+    Array.from(mqR.children).forEach((el, i) => el.classList.toggle('dim', (i + phase + 1) % 2 === 1));
+  }
+
+  if (activeIdx < 0) {
+    cardWrap.style.display = 'none';
+    stLayer.innerHTML = '';
+    return;
+  }
+
+  const cue = CUES[activeIdx];
+  const dt = t - cue.s;
+  const sp = spring(dt, 280, 14, 0.72);
+  const pulse = dt > 0.35 ? 1 + 0.015 * Math.sin((dt - 0.35) * 7.5) : 1;
+  const sc = Math.max(0.05, sp * pulse);
+  const tilt = cue.rib ? 0 : (cue.tilt ?? -2.4);
+  const cy = cue.y ?? 965;
+
+  cardWrap.style.display = 'flex';
+  cardWrap.style.top = (cy - 120) + 'px';
+  cardWrap.style.transform = `scale(${sc.toFixed(4)}) rotate(${tilt}deg)`;
+
+  const safeText = escXml(cue.text);
+  const fsize = cue.size || pickFontSize(cue.text, cue.rib);
+  const strokeW = Math.max(9, Math.round(fsize * 0.22));
+  const extDepth = Math.max(7, Math.round(fsize * 0.16));
+
+  const estTw = Math.min(570, Math.round(visualUnits(cue.text) * fsize));
+  const bw = Math.min(648, estTw + 86);
+  const bh = Math.round(fsize * 1.48 + 26);
+  const bx0 = (720 - bw) / 2;
+  const by0 = (240 - bh) / 2;
+
+  if (cue.rib) {
+    const sheenX = ((dt * 340) % (bw + 240)) - 120 + bx0;
+    const wW = 46, wDy = 12;
+    ribSvg.innerHTML = `
+      <defs>
+        <linearGradient id="ribRed" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f01c24"/>
+          <stop offset="50%" stop-color="#c90810"/>
+          <stop offset="100%" stop-color="#870208"/>
+        </linearGradient>
+        <linearGradient id="ribGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fff4b8"/>
+          <stop offset="50%" stop-color="#ffd038"/>
+          <stop offset="100%" stop-color="#d48800"/>
+        </linearGradient>
+        <linearGradient id="sheenGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="rgba(255,255,255,0)"/>
+          <stop offset="50%" stop-color="rgba(255,255,235,0.36)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+        </linearGradient>
+        <clipPath id="ribClip"><rect x="${bx0}" y="${by0}" width="${bw}" height="${bh}" rx="8"/></clipPath>
+        <filter id="ribDrop" x="-15%" y="-25%" width="130%" height="160%">
+          <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#000" flood-opacity="0.62"/>
+        </filter>
+      </defs>
+      <g filter="url(#ribDrop)">
+        <polygon points="${bx0-wW},${by0+wDy} ${bx0+16},${by0+wDy} ${bx0+16},${by0+bh+wDy} ${bx0-wW},${by0+bh+wDy} ${bx0-wW+20},${by0+bh/2+wDy}" fill="#8a040a" stroke="#ffd24d" stroke-width="3"/>
+        <polygon points="${bx0+bw+wW},${by0+wDy} ${bx0+bw-16},${by0+wDy} ${bx0+bw-16},${by0+bh+wDy} ${bx0+bw+wW},${by0+bh+wDy} ${bx0+bw+wW-20},${by0+bh/2+wDy}" fill="#8a040a" stroke="#ffd24d" stroke-width="3"/>
+        <rect x="${bx0}" y="${by0}" width="${bw}" height="${bh}" rx="8" fill="url(#ribRed)" stroke="url(#ribGold)" stroke-width="6"/>
+        <rect x="${bx0+8}" y="${by0+8}" width="${bw-16}" height="${bh-16}" rx="4" fill="none" stroke="#fff2b0" stroke-width="2" opacity="0.88"/>
+        <g clip-path="url(#ribClip)">
+          <polygon points="${sheenX},${by0-10} ${sheenX+75},${by0-10} ${sheenX+35},${by0+bh+10} ${sheenX-40},${by0+bh+10}" fill="url(#sheenGrad)"/>
+        </g>
+      </g>`;
+  } else {
+    ribSvg.innerHTML = '';
+  }
+
+  const isGold = (cue.pal || 'gold') === 'gold';
+  const strokeCol = isGold ? '#7a0a00' : '#0a207e';
+  const extCol = isGold ? '#470400' : '#051048';
+  const gradStops = isGold
+    ? `<stop offset="0%" stop-color="#fffde0"/><stop offset="22%" stop-color="#fff49a"/><stop offset="52%" stop-color="#ffca18"/><stop offset="100%" stop-color="#ff4800"/>`
+    : `<stop offset="0%" stop-color="#ffffff"/><stop offset="26%" stop-color="#d8f5ff"/><stop offset="58%" stop-color="#66cfff"/><stop offset="100%" stop-color="#1462ff"/>`;
+
+  let extrudeLayers = '';
+  for (let k = extDepth; k >= 1; k--) {
+    extrudeLayers += `<text x="${(360 + k*0.28).toFixed(1)}" y="${(124 + k).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${fsize}" font-weight="900" fill="${extCol}" stroke="${extCol}" stroke-width="${strokeW + 2}" stroke-linejoin="round">${safeText}</text>`;
+  }
+
+  const spRot1 = (dt * 95) % 360;
+  const spScale1 = 0.75 + 0.35 * Math.abs(Math.sin(dt * 6.5));
+  const spX1 = Math.min(685, 360 + estTw / 2 + 6);
+  const spY1 = Math.max(30, 120 - fsize * 0.48);
+  const spX2 = Math.max(35, 360 - estTw / 2 - 8);
+  const spY2 = Math.min(210, 120 + fsize * 0.35);
+
+  txtSvg.innerHTML = `
+    <defs>
+      <linearGradient id="txtGrad" x1="0" y1="0" x2="0" y2="1">${gradStops}</linearGradient>
+      <filter id="txtShadow" x="-15%" y="-25%" width="130%" height="160%">
+        <feDropShadow dx="4" dy="${extDepth + 6}" stdDeviation="5" flood-color="#000" flood-opacity="0.72"/>
+      </filter>
+      <filter id="spGlow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="3.5" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g filter="url(#txtShadow)">
+      ${extrudeLayers}
+      <text x="360" y="124" text-anchor="middle" dominant-baseline="central" font-size="${fsize}" font-weight="900" fill="${strokeCol}" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-linejoin="round">${safeText}</text>
+      <text x="360" y="124" text-anchor="middle" dominant-baseline="central" font-size="${fsize}" font-weight="900" fill="url(#txtGrad)">${safeText}</text>
+    </g>
+    <g filter="url(#spGlow)" transform="translate(${spX1},${spY1}) rotate(${spRot1.toFixed(1)}) scale(${spScale1.toFixed(2)})">
+      <path d="${sparklePath(0,0,26)}" fill="#fffff0"/>
+    </g>
+    <g filter="url(#spGlow)" transform="translate(${spX2},${spY2}) rotate(${(-spRot1*0.8).toFixed(1)}) scale(${(spScale1*0.65).toFixed(2)})">
+      <path d="${sparklePath(0,0,20)}" fill="#fff8cc"/>
+    </g>`;
+
+  let stHtml = '';
+  for (const s of (cue.stickers || [])) {
+    const sdt = dt - (s.d || 0);
+    if (sdt < 0) continue;
+    const ssc = Math.max(0.05, spring(sdt, 320, 12, 0.65));
+    const srot = (s.rot || 0) + 3.5 * Math.sin(sdt * 9.0);
+    const lbl = escXml(s.lbl || '');
+    stHtml += `
+      <div class="sticker-wrap" style="left:${s.x}px;top:${s.y}px;transform:scale(${ssc.toFixed(4)}) rotate(${srot.toFixed(2)}deg)">
+        <svg viewBox="0 0 170 170" width="170" height="170">
+          <defs>
+            <filter id="stSh"><feDropShadow dx="3" dy="5" stdDeviation="3.5" flood-color="#000" flood-opacity="0.55"/></filter>
+          </defs>
+          <g filter="url(#stSh)">
+            <polygon points="${starPolygon(85,85,14,76,52)}" fill="#fff024" stroke="#df180a" stroke-width="5" stroke-linejoin="round"/>
+            <text x="85" y="88" text-anchor="middle" dominant-baseline="central" font-size="48" font-weight="900" fill="#ffffff" stroke="#ffffff" stroke-width="9" stroke-linejoin="round">${lbl}</text>
+            <text x="85" y="88" text-anchor="middle" dominant-baseline="central" font-size="48" font-weight="900" fill="#0b962e">${lbl}</text>
+          </g>
+        </svg>
+      </div>`;
+  }
+  stLayer.innerHTML = stHtml;
+};
+</script>
+</body>
+</html>

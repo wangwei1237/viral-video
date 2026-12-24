@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.pyc
+.env*
+.venv/
+projects/
+.spark-video/
+*.mp4
+*.wav

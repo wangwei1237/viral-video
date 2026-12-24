@@ -1,0 +1,9 @@
+{
+ "id":"y2k-tv-commercial",
+ "visual":"明亮硬光棚拍、蓝天银色科技布景、红金重点、克制模拟电视纹理",
+ "voice":{"model":"cosyvoice-v3.5-plus","prefix":"y2ktv","tone":"热情、有停顿的普通话广告男声","filter":"老电视小喇叭"},
+ "music":{"tempo_bpm":[124,132],"ducking":true,"lufs":-15},
+ "subtitle":{"renderer":"html","max_chars":10,"y":965,"marquee":true,"scanlines":true},
+ "editing":"问句切反应、重音切演示、口号留定格",
+ "sync_ms":100
+}

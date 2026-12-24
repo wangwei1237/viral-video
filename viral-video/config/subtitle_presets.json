@@ -1,0 +1,14 @@
+{
+ "neutral":["Hiragino Sans GB",34,"F7F7F7",false],
+ "warm":["STSong",36,"FFF3DE",false],
+ "clear":["Hiragino Sans GB",38,"FFFFFF",true],
+ "cool":["Heiti SC",32,"EFF4FF",false],
+ "order":{
+ "drama":["neutral","warm","clear"],
+ "educational":["clear","neutral","cool"],
+ "atmospheric":["warm","cool","neutral"],
+ "cinematic":["cool","warm","neutral"],
+ "commercial":["neutral","cool","warm"],
+ "documentary":["warm","neutral","clear"]
+ }
+}
