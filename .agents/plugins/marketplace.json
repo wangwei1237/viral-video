@@ -1,0 +1,17 @@
+{
+  "name": "viral-video-market",
+  "plugins": [
+    {
+      "name": "viral-video",
+      "source": {
+        "source": "local",
+        "path": "./plugins/viral-video"
+      },
+      "category": "Productivity",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      }
+    }
+  ]
+}

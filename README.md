@@ -33,7 +33,7 @@ git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./
 安装、自检和升级不会生成视频。正式制作会把选题、参考素材等发给所用模型服务，可能产生图片、配音和视频费用。确认素材权限和账号额度后再开始。安装器不收集凭据。不要在仓库中保存密钥、配置文件或个人音色 ID。
 
 ```bash
-source viral-video/scripts/env.sh
+source plugins/viral-video/skills/viral-video/scripts/env.sh
 openai help setup
 openai auth status
 bl auth login
@@ -76,7 +76,7 @@ Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fon
 
 ## 制作与扩展
 
-- [创作入口](viral-video/SKILL.md) · [统一时间轴](viral-video/references/production.md) · [自适应字幕](viral-video/references/subtitle_design.md)
-- [风格注册表](viral-video/config/style_registry.json) · [千禧年广告包](viral-video/styles/y2k-tv-commercial/STYLE.md)
+- [创作入口](plugins/viral-video/skills/viral-video/SKILL.md) · [统一时间轴](plugins/viral-video/skills/viral-video/references/production.md) · [自适应字幕](plugins/viral-video/skills/viral-video/references/subtitle_design.md)
+- [风格注册表](plugins/viral-video/skills/viral-video/config/style_registry.json) · [千禧年广告包](plugins/viral-video/skills/viral-video/styles/y2k-tv-commercial/STYLE.md)
 - 仅希望看方案时在选题后加「只预览脚本，不调用付费模型」。千禧年生活怀旧与电视购物风格独立判断。自定义风格不会自动写回全局设置。
 - [spark-video 上游](https://github.com/JohnKeating1997/spark-video/tree/11589d4336a0f2e04e5ee262a797b3dbe5f87cfd) 单独下载。tools/spark-compat.json 记录针对该版本的 HappyWan 异步任务与导演字段适配。第三方工具、模型和素材遵循各自条款。

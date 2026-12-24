@@ -41,9 +41,9 @@ def install(agent):
     dst.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dst.parent) as tmp:
         new=Path(tmp)/'skill'
-        shutil.copytree(repo/'viral-video',new,ignore=shutil.ignore_patterns('__pycache__','.DS_Store'))
+        shutil.copytree(repo/'plugins/viral-video/skills/viral-video',new,ignore=shutil.ignore_patterns('__pycache__','.DS_Store'))
         p=new/'SKILL.md'
-        p.write_text(p.read_text().replace('"__VIRAL_SKILL_DIR__"',shlex.quote(str(dst))))
+        p.write_text(p.read_text().replace('"${VIRAL_SKILL_DIR:?请提供当前 SKILL.md 所在目录}"',shlex.quote(str(dst))))
         (new/marker).write_text(digest(new))
         replace(new,dst)
     print('Installed:',dst)

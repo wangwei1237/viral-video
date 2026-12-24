@@ -10,10 +10,10 @@ disable-model-invocation: true
 
 ## 运行环境
 
-保持当前项目为工作目录。以下 V 为本技能绝对路径，S 为独立的 spark-video 运行目录，P 每次新建唯一项目名；跨 shell 保持同一组值，续作沿用已有 P。不要把选题拼成 shell 命令。
+插件版从本次加载的 SKILL.md 实际文件路径获取父目录，先设置并导出 VIRAL_SKILL_DIR（Claude Code 可用插件根目录下的 skills/viral-video）。不得猜测缓存目录或写入插件目录。保持当前项目为工作目录。以下 V 为本技能绝对路径，S 为独立的 spark-video 运行目录，P 每次新建唯一项目名；跨 shell 保持同一组值，续作沿用已有 P。不要把选题拼成 shell 命令。
 
 ```bash
-V="__VIRAL_SKILL_DIR__"  # 手动复制时改为本 SKILL.md 所在绝对路径
+V="${VIRAL_SKILL_DIR:?请提供当前 SKILL.md 所在目录}"
 source "$V/scripts/env.sh"
 S="$SPARK_VIDEO_SKILL_DIR"
 P="viral-$(date +%Y%m%d-%H%M%S)-$$"
