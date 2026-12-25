@@ -39,6 +39,7 @@ case "${1:-}" in
   shift
   plan="$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT/creative_plan.json"
   python3 -B "$here/style_resolver.py" "$plan" >/dev/null
+  python3 -B "$here/asset_check.py" "$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT" --episode "$SPARK_VIDEO_EPISODE" --stage compile
   mode=$(python3 -B "$here/plan.py" "$plan")
   ratio=$(python3 -B "$here/plan.py" "$plan" --field ratio)
   resolution=$(python3 -B "$here/plan.py" "$plan" --field resolution)
@@ -46,12 +47,16 @@ case "${1:-}" in
  render)
   shift
   plan="$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT/creative_plan.json"
+  python3 -B "$here/asset_check.py" "$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT" --episode "$SPARK_VIDEO_EPISODE" --stage render
   ratio=$(python3 -B "$here/plan.py" "$plan" --field ratio)
   resolution=$(python3 -B "$here/plan.py" "$plan" --field resolution)
   exec uv run "$s/render_all.py" --ratio "$ratio" --resolution "$resolution" "$@" ;;
+ asset-check)
+  shift
+  exec python3 -B "$here/asset_check.py" "$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT" --episode "$SPARK_VIDEO_EPISODE" "$@" ;;
  bl) shift; exec "$s/bl" "$@" ;;
  image) shift; exec python3 -B "$here/openai_log.py" "$@" ;;
  viewer) shift; exec uv run "$s/build_viewer.py" "$@" ;;
  scaffold|storyboard|stitch) t=$1; shift; exec uv run "$s/$t.py" "$@" ;;
- *) echo 'spark PROJECT check|install-spark|compile|scaffold|storyboard|render|stitch|bl|image|viewer [options]' >&2; exit 2 ;;
+ *) echo 'spark PROJECT check|install-spark|asset-check|compile|scaffold|storyboard|render|stitch|bl|image|viewer [options]' >&2; exit 2 ;;
 esac
