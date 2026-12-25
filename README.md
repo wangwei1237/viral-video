@@ -6,7 +6,63 @@
 /viral-video 假如 2001 年的电视购物开始推销一台会写代码的电脑
 ```
 
-独立的 3.0.0 统一架构版本。采用模块化单体分层（`viral_video/`）、统一公共入口 `scripts/viral`、六个独立创作模式包（`modes/`）与专业风格包（`styles/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
+独立的 3.0 统一架构版本。采用模块化单体分层（`viral_video/`）、统一公共入口 `scripts/viral`、六个独立创作模式包（`modes/`）与专业风格包（`styles/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
+
+## 实际效果与交付能力
+
+只需给出一段选题与核心要点（例如「小奶猫对着小奶狗发出三种不同情绪叫声，反差萌拉满」），Skill 即可端到端跑完策划、调研、三库设定、分镜预演、视频渲染、音画混剪、自适应字幕与整片验收，并自动生成离线审片页 `viewer.html`。以下为 3.0.1 实测项目（3 场 9 镜、44.4 秒竖版短片，**19/19 质量门禁全部 `ACCEPTED`**，九维验收 **95.8 / 100**）的实际效果：
+
+### 成片封面与四拍关键帧（9:16 发行版实渲截帧）
+
+![封面与四拍成片截帧：封面、讨食叫声、警惕奶凶、撒娇呼噜、鼻尖贴贴](docs/images/showcase-frames.jpg)
+
+> 从左至右：9:16 自动生成封面（`cover.png`）、前 3 秒讨食奶音钩子、中段飞机耳奶凶哈气、撒娇蹭爪呼噜与结尾鼻尖贴贴情绪定格。全片主体花色、地毯光色与 180° 轴线高度锁定，自适应字幕统一落位底部安全区且零遮脸。
+
+| 环节 | 实际产出与控制效果 |
+|---|---|
+| **自主导演与模式组合** | 内部对比多套叙事方案并自动选型（如主模式 `cinematic` + 辅模式 `documentary` / `drama` + 自定义自然光居家实拍风格），明确前 3 秒钩子、四拍情绪曲线与镜头数，写入 `creative_plan.json` 贯通全链路。 |
+| **事实核验与素材透明** | 自动核验领域事实并留存出处与日期；优先检索无水印公开实拍/音频素材，若无匹配实材或网络受限则显式标记 `ai_fallback`、保留检索词与降级原因于 `media_sources.json`，不假称实拍。 |
+| **三库资产与静态预演** | 先产出并审核角色三视图（`cast/`）、场景空镜（`movie-set/`）与核心道具（`props/`），再生成 9 张 9:16 静态分镜（Animatic）锁定构图、180° 空间轴线与底部字幕留白后才提交视频渲染，显著降低角色漂移与跳轴。 |
+| **多模态渲染与逐镜审片** | 结合三库参考图与静态分镜提交 `r2v` 批量渲染，逐镜复核首中尾帧与原生音频（实测 9 镜均 9.2–9.6 分 `ACCEPT`，0 黑帧、0 畸变）；核心声音镜保留纯净原生声（讨食奶叫 / 飞机耳哈气 / 蹭爪呼噜），过渡与收尾叠加克制旁白与轻柔底乐，两遍响度校准稳定在 `-15.04 LUFS` / `-1.42 dBTP`。 |
+| **自适应字幕与双版成片** | 自动抽帧渲染多套候选字幕对比图（`preview/compare.png`）并实帧复核，择优统一落位安全区、避让主体与人脸；同步导出同音轨同帧数的发行版 `final.mp4` 与零字干净母版 `final_clean.mp4`（`720×1280`、30 fps、H.264/AAC、`faststart`）。 |
+| **运营交付包与离线审片页** | 一次交付 9:16 封面（`cover.png`）、`speech.srt` / `speech.ass`、`timeline.json`、小红书与抖音双平台标题/正文/互动评论/标签（`social_copy.md`）及九维验收报告（`quality_report.md`）；并在各里程碑自动刷新单文件离线 `viewer.html`，集中回看成片、19 阶段审查证据、三库素材、逐镜多版本评分与 `production.db` / `model_calls.jsonl` 全量调用账本。 |
+
+### 自动生成的离线审片页（`viewer.html`）
+
+<details open>
+<summary><b>1. 双版成片交付对比（发行版 <code>final.mp4</code> vs 零字干净母版 <code>final_clean.mp4</code>）</b></summary>
+
+![离线审片页：Final & Delivery 同帧双版成片对比（左侧带字幕发行版，右侧零字干净母版）](docs/images/viewer-final.jpg)
+
+</details>
+
+<details open>
+<summary><b>2. 质检门禁与分阶段审查证据（3.0 Quality Gates · 19/19 <code>ACCEPTED</code>）</b></summary>
+
+![离线审片页：3.0 19/19 质量门禁与 Stage Inspection Evidence 审查证据](docs/images/viewer-gates.jpg)
+
+</details>
+
+<details>
+<summary><b>3. 策划方案总览（<code>Creative Plan &amp; 3.0 Pipeline</code>）</b></summary>
+
+![离线审片页：Creative Plan 与 3.0 19/19 质量门禁看板](docs/images/viewer-pipeline.jpg)
+
+</details>
+
+<details>
+<summary><b>4. 三库设定资产（角色三视图 / 场景 / 道具）</b></summary>
+
+![离线审片页：Cast 角色三视图与视觉锚点设定](docs/images/viewer-assets.jpg)
+
+</details>
+
+<details>
+<summary><b>5. 逐镜视频预览、三库绑定与多维审片评分</b></summary>
+
+![离线审片页：Shots 逐镜视频、三库绑定标签与 9.5 分 ACCEPT 审片记录](docs/images/viewer-shots.jpg)
+
+</details>
 
 ## 原生插件版（推荐）
 
