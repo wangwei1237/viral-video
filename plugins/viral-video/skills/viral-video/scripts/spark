@@ -6,6 +6,11 @@ export SPARK_VIDEO_PROVIDER=bl SPARK_VIDEO_BL_MODEL=happywan SPARK_VIDEO_MAX_RET
 export SPARK_VIDEO_PROJECT="${1:?project required}" SPARK_VIDEO_EPISODE=001
 [[ "$1" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
 shift
+projects_root="${VIDEOGEN_PROJECTS_DIR:-$PWD/projects}"
+[[ "$projects_root" = /* ]] || projects_root="$PWD/$projects_root"
+export VIDEOGEN_PROJECTS_DIR="$projects_root"
+export SPARK_VIDEO_LOG_DIR="${SPARK_VIDEO_LOG_DIR:-$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT/episode-$SPARK_VIDEO_EPISODE/logs}"
+here="$(cd "$(dirname "$0")" && pwd -P)"
 s="$SPARK_VIDEO_SKILL_DIR/scripts"
 case "${1:-}" in
  check)
@@ -32,18 +37,21 @@ case "${1:-}" in
   exec git clone "$SPARK_VIDEO_REPO" "$SPARK_VIDEO_SKILL_DIR" ;;
  compile)
   shift
-  plan="projects/$SPARK_VIDEO_PROJECT/creative_plan.json"
-  python3 -B "$(dirname "$0")/style_resolver.py" "$plan" >/dev/null
-  mode=$(python3 -B "$(dirname "$0")/plan.py" "$plan")
-  ratio=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field ratio)
-  resolution=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field resolution)
+  plan="$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT/creative_plan.json"
+  python3 -B "$here/style_resolver.py" "$plan" >/dev/null
+  mode=$(python3 -B "$here/plan.py" "$plan")
+  ratio=$(python3 -B "$here/plan.py" "$plan" --field ratio)
+  resolution=$(python3 -B "$here/plan.py" "$plan" --field resolution)
   exec uv run "$s/storyboard.py" compile --mode "$mode" --ratio "$ratio" --resolution "$resolution" "$@" ;;
  render)
   shift
-  plan="projects/$SPARK_VIDEO_PROJECT/creative_plan.json"
-  ratio=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field ratio)
-  resolution=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field resolution)
+  plan="$VIDEOGEN_PROJECTS_DIR/$SPARK_VIDEO_PROJECT/creative_plan.json"
+  ratio=$(python3 -B "$here/plan.py" "$plan" --field ratio)
+  resolution=$(python3 -B "$here/plan.py" "$plan" --field resolution)
   exec uv run "$s/render_all.py" --ratio "$ratio" --resolution "$resolution" "$@" ;;
+ bl) shift; exec "$s/bl" "$@" ;;
+ image) shift; exec python3 -B "$here/openai_log.py" "$@" ;;
+ viewer) shift; exec uv run "$s/build_viewer.py" "$@" ;;
  scaffold|storyboard|stitch) t=$1; shift; exec uv run "$s/$t.py" "$@" ;;
- *) echo 'spark PROJECT check|install-spark|compile|scaffold|storyboard|render|stitch [options]' >&2; exit 2 ;;
+ *) echo 'spark PROJECT check|install-spark|compile|scaffold|storyboard|render|stitch|bl|image|viewer [options]' >&2; exit 2 ;;
 esac
