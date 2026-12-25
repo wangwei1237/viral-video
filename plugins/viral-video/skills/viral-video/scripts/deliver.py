@@ -1,11 +1,14 @@
 """Export both editions from a finished clean master. Run in a new delivery folder."""
 import subprocess as sp, sys, json, shutil
 from pathlib import Path
-from plan import mode
+from plan import mode,video_spec
 from timeline import timing
 from style_resolver import ROOT,resolve
 plan=json.loads(Path(sys.argv[1]).read_text())
 mode(plan)
+spec=video_spec(plan)
+W,H,rw,rh=spec['width'],spec['height'],spec['ratio_w'],spec['ratio_h']
+bitrate='10M' if W*H>=1920*1080 else '6M'
 src=Path(sys.argv[2]).resolve(strict=True)
 clean=Path('final_clean.mp4')
 final=Path('final.mp4')
@@ -18,15 +21,15 @@ if burn:
     sp.run([sys.executable,'-B',str(Path(__file__).with_name('subtitle_designer.py')),sys.argv[1],str(src),'apply'],check=True)
 def encode(source,out,filters):
     sp.run(['ffmpeg','-v','error','-n','-i',str(source),'-map','0:v:0','-map','0:a:0',
-            '-vf',filters,'-c:v','libx264','-pix_fmt','yuv420p','-b:v','6M',
+            '-vf',filters,'-c:v','libx264','-pix_fmt','yuv420p','-b:v',bitrate,
             *(['-c:a','copy'] if out==final else ['-c:a','aac','-ar','48000','-b:a','192k']),
             '-movflags','+faststart',str(out)],check=True)
 def verify(path):
-    sp.run([sys.executable,str(Path(__file__).with_name('verify.py')),str(path)],check=True)
+    sp.run([sys.executable,'-B',str(Path(__file__).with_name('verify.py')),str(path),sys.argv[1]],check=True)
 dims=sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',str(src)],text=True).strip()
 w,h=map(int,dims.split(','))
-if w*16!=h*9: raise ValueError('Reframe master to 9:16 first')
-encode(src,clean,'scale=720:1280,setsar=1,fps=30')
+if abs((w/h)-(rw/rh))/(rw/rh)>0.02: raise ValueError(f'Reframe master to {spec["ratio"]} first')
+encode(src,clean,f'scale={W}:{H},setsar=1,fps=30')
 verify(clean)
 if burn:
     encode(clean,final,"ass=speech.ass")

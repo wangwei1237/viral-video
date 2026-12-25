@@ -64,13 +64,20 @@ function findChrome() {
   throw new Error("Chrome/Chromium not found. Set CHROME_PATH env var.");
 }
 
-const W = 720, H = 1280, FPS = 30;
+const FPS = 30;
 const CHROME = findChrome();
 const USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "y2k-wordart-cdp-"));
 
-const dur = parseFloat(execFileSync("ffprobe", [
-  "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", cleanSrc,
-], { encoding: "utf8" }).trim());
+const probeOut = execFileSync("ffprobe", [
+  "-v", "error", "-select_streams", "v:0",
+  "-show_entries", "stream=width,height,duration", "-of", "json", cleanSrc,
+], { encoding: "utf8" });
+const vStream = JSON.parse(probeOut).streams[0];
+const W = Number(vStream.width), H = Number(vStream.height);
+const dur = parseFloat(vStream.duration);
+const dpr = Math.min(W, H) / 720;
+const CW = Math.round(W / dpr), CH = Math.round(H / dpr);
+const bitrate = W * H >= 1920 * 1080 ? "10M" : "6M";
 const totalFrames = Math.round(dur * FPS);
 fs.mkdirSync(path.dirname(outMp4), { recursive: true });
 
@@ -79,7 +86,7 @@ const chrome = spawn(CHROME, [
   "--headless=new",
   "--disable-dev-shm-usage",
   "--hide-scrollbars",
-  `--window-size=${W},${H}`,
+  `--window-size=${CW},${CH}`,
   "--remote-debugging-port=0",
   `--user-data-dir=${USER_DATA}`,
   "about:blank",
@@ -134,12 +141,12 @@ try {
   const { targetId } = await cdp.send("Target.createTarget", { url: pathToFileURL(HTML_PATH).href });
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
   await cdp.send("Page.enable", {}, sessionId);
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false }, sessionId);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: CW, height: CH, deviceScaleFactor: dpr, mobile: false }, sessionId);
   await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } }, sessionId);
   await new Promise((r) => setTimeout(r, 500));
   await cdp.send("Runtime.evaluate", { expression: "document.fonts.ready", awaitPromise: true }, sessionId);
 
-  const cfgExpr = `window.configure(${JSON.stringify(cues)}, ${JSON.stringify({ marquee, scanlines })})`;
+  const cfgExpr = `window.configure(${JSON.stringify(cues)}, ${JSON.stringify({ marquee, scanlines, width: CW, height: CH })})`;
   await cdp.send("Runtime.evaluate", { expression: cfgExpr }, sessionId);
 
   await cdp.send("Runtime.evaluate", { expression: "window.renderFrame(-1, 30)" }, sessionId);
@@ -152,9 +159,9 @@ try {
     "-loglevel", "error", "-y",
     "-i", cleanSrc,
     "-f", "image2pipe", "-vcodec", "png", "-r", String(FPS), "-i", "pipe:0",
-    "-filter_complex", `[0:v]scale=${W}:${H},setsar=1,fps=${FPS}[base];[base][1:v]overlay=0:0:shortest=1[v]`,
+    "-filter_complex", `[0:v]scale=${W}:${H},setsar=1,fps=${FPS}[base];[1:v]scale=${W}:${H}[ov];[base][ov]overlay=0:0:shortest=1[v]`,
     "-map", "[v]", "-map", "0:a:0",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:v", "6M",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:v", bitrate,
     "-c:a", "copy",
     "-movflags", "+faststart",
     outMp4,

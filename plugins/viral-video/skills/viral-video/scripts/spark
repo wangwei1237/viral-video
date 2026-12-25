@@ -12,10 +12,19 @@ case "${1:-}" in
   for t in scaffold storyboard render_all stitch; do test -f "$s/$t.py" || exit 1; done
   exec "$s/doctor.sh" --quick --json ;;
  compile)
-  python3 -B "$(dirname "$0")/style_resolver.py" "projects/$SPARK_VIDEO_PROJECT/creative_plan.json" >/dev/null
-  mode=$(python3 "$(dirname "$0")/plan.py" "projects/$SPARK_VIDEO_PROJECT/creative_plan.json")
-  exec uv run "$s/storyboard.py" compile --mode "$mode" ;;
- render) shift; exec uv run "$s/render_all.py" --ratio 9:16 "$@" ;;
+  shift
+  plan="projects/$SPARK_VIDEO_PROJECT/creative_plan.json"
+  python3 -B "$(dirname "$0")/style_resolver.py" "$plan" >/dev/null
+  mode=$(python3 -B "$(dirname "$0")/plan.py" "$plan")
+  ratio=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field ratio)
+  resolution=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field resolution)
+  exec uv run "$s/storyboard.py" compile --mode "$mode" --ratio "$ratio" --resolution "$resolution" "$@" ;;
+ render)
+  shift
+  plan="projects/$SPARK_VIDEO_PROJECT/creative_plan.json"
+  ratio=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field ratio)
+  resolution=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field resolution)
+  exec uv run "$s/render_all.py" --ratio "$ratio" --resolution "$resolution" "$@" ;;
  scaffold|storyboard|stitch) t=$1; shift; exec uv run "$s/$t.py" "$@" ;;
  *) echo 'spark PROJECT check|compile|scaffold|storyboard|render|stitch [options]' >&2; exit 2 ;;
 esac

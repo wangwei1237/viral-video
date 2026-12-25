@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys, subprocess as sp, re, json, statistics, hashlib
 from PIL import Image, ImageStat
-from plan import mode
+from plan import mode,video_spec
 def read(p): return json.loads(Path(p).read_text())
 def save(p,x): Path(p).write_text(json.dumps(x,ensure_ascii=False,indent=2))
 def ff(*args):
@@ -25,14 +25,20 @@ def parse(s,d):
             raise ValueError(f'Fix timing, split at phrase boundary or remove markup: {b}')
         cues.append((a,z,text))
     return cues
-def ass(style,rows,path):
+def layout(spec):
+    cw,ch=spec['canvas_w'],spec['canvas_h']
+    if (cw,ch)==(720,1280):
+        return cw,ch,(180,990),(968,868,752,330),74
+    return cw,ch,(round(ch*.10),round(ch*.92)),(round(ch*.86),round(ch*.78),round(ch*.66),round(ch*.18)),round(cw*.10)
+def ass(style,rows,path,canvas=(720,1280),y_bounds=(180,990)):
     font,size,color,bold=style
     if not 28<=size<=40 or not re.fullmatch('[a-fA-F0-9]{6}',color) or re.search('[,\n\r]',font): raise ValueError(style)
+    cw,ch=canvas; cx=cw//2; y_min,y_max=y_bounds
     rgb=color[4:]+color[2:4]+color[:2]
     out=f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 720
-PlayResY: 1280
+PlayResX: {cw}
+PlayResY: {ch}
 ScaledBorderAndShadow: yes
 WrapStyle: 2
 [V4+ Styles]
@@ -43,8 +49,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     for (a,b,t),r in zip(cues,rows):
         y=r['y']; edge=r['outline']; shadow=r['shadow']
-        if not(180<=y<=990 and 1<=edge<=4 and 0<=shadow<=2): raise ValueError(r)
-        out+=f'Dialogue: 0,{stamp(a)},{stamp(b)},Base,,0,0,0,,{{\\pos(360,{y})\\bord{edge}\\shad{shadow}}}{t}\n'
+        if not(y_min<=y<=y_max and 1<=edge<=4 and 0<=shadow<=2): raise ValueError(r)
+        out+=f'Dialogue: 0,{stamp(a)},{stamp(b)},Base,,0,0,0,,{{\\pos({cx},{y})\\bord{edge}\\shad{shadow}}}{t}\n'
     Path(path).write_text(out)
 def sheet(images,cols,name):
     w,h=images[0].size
@@ -55,6 +61,8 @@ if __name__=='__main__':
     p,src,action=sys.argv[1:]
     plan=read(p); mode(plan)
     if not plan['subtitles'] or not(plan['narration'] or plan['dialogue']): sys.exit(0)
+    spec=video_spec(plan)
+    cw,ch,y_bounds,y_choices,x_pad=layout(spec)
     cfg=read(Path(__file__).resolve().parents[1]/'config/subtitle_presets.json')
     if Path('subtitle_candidates.json').exists(): cfg.update(read('subtitle_candidates.json'))
     names=cfg['order'][plan['primary']]
@@ -68,23 +76,23 @@ if __name__=='__main__':
         win=result['selected']
         if win not in names or not result.get('reason') or not all(len(result['scores'].get(n,[]))==6 for n in names): raise ValueError('Review all candidates first')
         result['style']=cfg[win]
-        ass(cfg[win],result['cues'],'speech.ass')
+        ass(cfg[win],result['cues'],'speech.ass',canvas=(cw,ch),y_bounds=y_bounds)
         save('subtitle_plan.json',result)
         sys.exit()
     if action!='preview': raise ValueError(action)
     Path('preview').mkdir(exist_ok=True)
-    rows=[]; frames=[]; prev=968
+    rows=[]; frames=[]; default_y=y_choices[0]; prev=default_y
     for i,(a,b,t) in enumerate(cues):
         mid=(a+b)/2
         file=f'preview/frame{i}.png'
-        ff('-ss',mid,'-i',src,'-frames:v',1,'-vf','scale=720:1280',file)
+        ff('-ss',mid,'-i',src,'-frames:v',1,'-vf',f'scale={cw}:{ch}',file)
         img=Image.open(file).convert('RGB')
-        frames.append(img.resize((180,320)))
+        frames.append(img.resize((round(cw/4),round(ch/4))))
         def metric(y):
-            s=ImageStat.Stat(img.crop((74,y-35,646,y+35)).convert('L'))
+            s=ImageStat.Stat(img.crop((x_pad,max(0,y-35),cw-x_pad,min(ch,y+35))).convert('L'))
             return s.mean[0],s.stddev[0]
-        choices={y:metric(y) for y in (968,868,752,330)}
-        y=min(choices,key=lambda y:choices[y][1]+abs(y-968)*.05+(y!=prev)*14)
+        choices={y:metric(y) for y in y_choices}
+        y=min(choices,key=lambda y:choices[y][1]+abs(y-default_y)*.05+(y!=prev)*14)
         light,detail=choices[y]; prev=y
         rows.append(dict(id=i+1,time=mid,y=y,outline=3 if detail>48 or light>165 else 1.6,shadow=int(detail>48),brightness=round(light),contrast=round(detail)))
     for j in range(0,len(frames),15): sheet(frames[j:j+15],5,f'preview/subjects{j//15}.png')
@@ -93,10 +101,10 @@ if __name__=='__main__':
     samples=[]
     for k,name in enumerate(names):
         path=f'preview/style{k}.ass'
-        ass(cfg[name],rows,path)
+        ass(cfg[name],rows,path,canvas=(cw,ch),y_bounds=y_bounds)
         for i in ids:
             file=f'preview/{k}-{i+1}.png'
             ff('-i',f'preview/frame{i}.png','-vf',f'settb=1/1000,setpts=PTS+{rows[i]["time"]}/TB,ass={path}','-frames:v',1,file)
-            samples.append(Image.open(file).resize((360,640)))
+            samples.append(Image.open(file).resize((round(cw/2),round(ch/2))))
     sheet([samples[k*count+i] for i in range(count) for k in range(3)],3,'preview/compare.png')
-    save('subtitle_plan.json',dict(source=key,candidates=names,sample_ids=[i+1 for i in ids],selected=names[0],reason='',scores={},cues=rows))
+    save('subtitle_plan.json',dict(source=key,canvas=[cw,ch],candidates=names,sample_ids=[i+1 for i in ids],selected=names[0],reason='',scores={},cues=rows))

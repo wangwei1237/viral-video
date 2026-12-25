@@ -106,7 +106,7 @@
 
 <script>
 let CUES = [];
-let OPTS = { marquee: true, scanlines: true };
+let OPTS = { marquee: true, scanlines: true, width: 720, height: 1280 };
 
 const mqL = document.getElementById('mq-left');
 const mqR = document.getElementById('mq-right');
@@ -117,7 +117,16 @@ for (let i = 0; i < 24; i++) {
 
 window.configure = function(cues, opts = {}) {
   CUES = Array.isArray(cues) ? cues : [];
-  OPTS = Object.assign({ marquee: true, scanlines: true }, opts);
+  OPTS = Object.assign({ marquee: true, scanlines: true, width: 720, height: 1280 }, opts);
+  const sw = OPTS.width || 720, sh = OPTS.height || 1280;
+  document.documentElement.style.width = sw + 'px';
+  document.documentElement.style.height = sh + 'px';
+  document.body.style.width = sw + 'px';
+  document.body.style.height = sh + 'px';
+  const stage = document.getElementById('stage');
+  stage.style.width = sw + 'px';
+  stage.style.height = sh + 'px';
+  document.getElementById('card-wrap').style.left = Math.round((sw - 720) / 2) + 'px';
   document.getElementById('scanlines').style.display = OPTS.scanlines ? 'block' : 'none';
 };
 
@@ -193,7 +202,7 @@ window.renderFrame = function(frameIdx, fps) {
   const pulse = dt > 0.35 ? 1 + 0.015 * Math.sin((dt - 0.35) * 7.5) : 1;
   const sc = Math.max(0.05, sp * pulse);
   const tilt = cue.rib ? 0 : (cue.tilt ?? -2.4);
-  const cy = cue.y ?? 965;
+  const cy = cue.y ?? Math.round(965 * (OPTS.height || 1280) / 1280);
 
   cardWrap.style.display = 'flex';
   cardWrap.style.top = (cy - 120) + 'px';

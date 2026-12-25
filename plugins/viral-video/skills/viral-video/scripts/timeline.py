@@ -46,10 +46,12 @@ def timing(plan,src,init=False):
         c.update(row['subtitle'])
         accent=row['accent']
         c.setdefault('s',accent); c.setdefault('e',e)
+        ch=cfg['video']['canvas_h']
+        y_min,y_max=(150,1050) if ch==1280 else (round(ch*.10),round(ch*.92))
         if not (s<=accent<e and 0<=c['s']<c['e']<=duration+.03 and
                 abs(c['s']-accent)*1000<=cfg['sync_ms']+.001 and
                 (not cues or cues[-1]['e']<=c['s']) and 0<len(c['text'].strip())<=sub['max_chars']
-                and c['pal'] in ('blue','gold') and 150<=c['y']<=1050):
+                and c['pal'] in ('blue','gold') and y_min<=c['y']<=y_max):
             raise ValueError(f'Check wordart length, position, overlap or accent at {i}')
         cues.append(c)
     if renderer!='none' and not lines: raise ValueError('No speech cues')
