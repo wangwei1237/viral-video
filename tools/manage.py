@@ -1,12 +1,13 @@
 """Portable installer. No model calls or credentials."""
-import argparse,hashlib,json,os,shlex,shutil,subprocess as sp,sys,tempfile,time
+import argparse,hashlib,os,shlex,shutil,subprocess as sp,sys,tempfile,time
 from pathlib import Path
 if sys.version_info < (3,10): sys.exit('Python 3.10+ required')
 repo=Path(__file__).resolve().parents[1]
 home=Path.home()
 data=Path(os.environ.get('VIRAL_HOME',home/'.local/share/viral-video')).expanduser().absolute()
 spark=data/'spark-video'
-pin='11589d4336a0f2e04e5ee262a797b3dbe5f87cfd'
+spark_repo=os.environ.get('SPARK_VIDEO_REPO','https://github.com/wangwei1237/spark-video.git')
+spark_ref=os.environ.get('SPARK_VIDEO_REF','').strip()
 targets={'antigravity':'.gemini/config/skills','codex':'.agents/skills','claude':'.claude/skills','cursor':'.cursor/skills','gemini':'.gemini/skills'}
 marker='.viral-managed'
 os.environ['PATH']=os.pathsep.join(map(str,[data/'venv/bin',data/'bin',home/'.local/bin',os.environ['PATH']]))
@@ -64,20 +65,16 @@ def deps():
     if 'SPARK_VIDEO_SKILL_DIR' in os.environ or spark.exists() or spark.is_symlink():
         print('Keeping existing spark-video dependency')
         return
-    patch=(repo/'tools/spark-compat.json').read_bytes()
-    version=pin+hashlib.sha256(patch).hexdigest()
     with tempfile.TemporaryDirectory(dir=data) as tmp:
         new=Path(tmp)/'spark'
-        run('git','clone','-q','--no-checkout','https://github.com/JohnKeating1997/spark-video.git',new)
-        run('git','-C',new,'checkout','-q','--detach',pin)
+        if spark_ref:
+            run('git','clone','-q','--no-checkout',spark_repo,new)
+            run('git','-C',new,'checkout','-q','--detach',spark_ref)
+        else:
+            run('git','clone','-q','--depth','1',spark_repo,new)
+        version=sp.check_output(['git','-C',str(new),'rev-parse','HEAD'],text=True).strip()
         shutil.rmtree(new/'.git')
-        for name,spec in json.loads(patch).items():
-            f=new/name
-            if hashlib.sha256(f.read_bytes()).hexdigest()!=spec['sha256']: sys.exit('Unexpected upstream: '+name)
-            lines=f.read_text().splitlines(True)
-            for i,j,add in reversed(spec['edits']): lines[i:j]=[add]
-            f.write_text(''.join(lines))
-        (new/'.revision').write_text(version)
+        (new/'.revision').write_text(version+'\n')
         (new/marker).write_text(digest(new))
         new.rename(spark)
 def doctor():

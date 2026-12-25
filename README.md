@@ -128,18 +128,18 @@ bl auth login
 |---|---|
 | Python、Git、Bash | 用户预装。Debian/Ubuntu 还需要 python3-venv |
 | Pillow | 安装在独立 venv，不改系统 Python 包 |
-| spark-video | 单独拉取固定提交，校验并应用本机兼容改动，不修改已有安装 |
+| spark-video | 从 wangwei1237/spark-video 单独拉取（已内置 HappyWan、r2v 与导演字段适配），不修改已有安装 |
 | uv、FFmpeg、Node、OpenAI CLI | 有 Homebrew 时补装缺失命令，其他系统需自行安装 |
 | 百炼 CLI | 缺少 bl 且有 npm 时安装 bailian-cli@2.27.0 到独立目录 |
 | Chrome、中文字体 | 自行安装。完整 HTML 花字需要 Node 22+ 和 Chrome/Chromium。无浏览器时可降级为简化花字 |
 
 Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fontconfig、fonts-noto-cjk，再准备 [uv](https://docs.astral.sh/uv/)、Node/npm、[OpenAI CLI](https://developers.openai.com/api/reference/cli) 和 [百炼 CLI](https://bailian.aliyun.com/cli/install.md)。OpenAI CLI 必须支持 images generate 和 images edit。若 FFmpeg 自检显示缺少 libass，请换用含 ass 滤镜的构建。安装器不会自动使用 sudo 或替换 PATH 里已有的工具。
 
-特殊路径可设环境变量 CHROME_PATH、Y2K_FONT、SPARK_VIDEO_SKILL_DIR 或 VIRAL_HOME。自定义变量需同时传给安装终端与 Agent。自行指定 spark-video 时需自行保证 HappyWan 兼容。若字体缺失，按本机可用中文字体调整候选方案。
+特殊路径可设环境变量 CHROME_PATH、Y2K_FONT、SPARK_VIDEO_SKILL_DIR、SPARK_VIDEO_REPO、SPARK_VIDEO_REF 或 VIRAL_HOME。自定义变量需同时传给安装终端与 Agent。自行指定 spark-video 时需自行保证 HappyWan 兼容。若字体缺失，按本机可用中文字体调整候选方案。
 
 ## 制作与扩展
 
 - [创作入口](plugins/viral-video/skills/viral-video/SKILL.md) · [统一时间轴](plugins/viral-video/skills/viral-video/references/production.md) · [自适应字幕](plugins/viral-video/skills/viral-video/references/subtitle_design.md)
 - [风格注册表](plugins/viral-video/skills/viral-video/config/style_registry.json) · [千禧年广告包](plugins/viral-video/skills/viral-video/styles/y2k-tv-commercial/STYLE.md)
 - 仅希望看方案时在选题后加「只预览脚本，不调用付费模型」。千禧年生活怀旧与电视购物风格独立判断。自定义风格不会自动写回全局设置。
-- [spark-video 上游](https://github.com/JohnKeating1997/spark-video/tree/11589d4336a0f2e04e5ee262a797b3dbe5f87cfd) 单独下载。tools/spark-compat.json 记录针对该版本的 HappyWan 异步任务与导演字段适配。第三方工具、模型和素材遵循各自条款。
+- [spark-video 依赖仓库](https://github.com/wangwei1237/spark-video) 单独下载，已内置 HappyWan 异步任务、r2v 多模态参考与导演字段适配。第三方工具、模型和素材遵循各自条款。

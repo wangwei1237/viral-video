@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 source "$(dirname "$0")/env.sh"
+export SPARK_VIDEO_REPO="${SPARK_VIDEO_REPO:-https://github.com/wangwei1237/spark-video}"
 export SPARK_VIDEO_PROVIDER=bl SPARK_VIDEO_BL_MODEL=happywan SPARK_VIDEO_MAX_RETRY=1
 export SPARK_VIDEO_PROJECT="${1:?project required}" SPARK_VIDEO_EPISODE=001
 [[ "$1" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
@@ -9,8 +10,26 @@ s="$SPARK_VIDEO_SKILL_DIR/scripts"
 case "${1:-}" in
  check)
   for t in openai bl uv ffmpeg ffprobe python3; do command -v "$t" >/dev/null || { echo "missing $t" >&2; exit 1; }; done
-  for t in scaffold storyboard render_all stitch; do test -f "$s/$t.py" || exit 1; done
+  missing_spark=0
+  if [ ! -f "$s/doctor.sh" ]; then missing_spark=1; fi
+  for t in scaffold storyboard render_all stitch; do [ -f "$s/$t.py" ] || missing_spark=1; done
+  if [ "$missing_spark" -eq 1 ]; then
+    echo "missing or incomplete spark-video at $SPARK_VIDEO_SKILL_DIR" >&2
+    echo "install from $SPARK_VIDEO_REPO:" >&2
+    echo "  git clone $SPARK_VIDEO_REPO \"$SPARK_VIDEO_SKILL_DIR\"" >&2
+    echo "  # or: npx skills add $SPARK_VIDEO_REPO --skill spark-video -g -y" >&2
+    echo "  # or run: $0 $SPARK_VIDEO_PROJECT install-spark" >&2
+    exit 1
+  fi
   exec "$s/doctor.sh" --quick --json ;;
+ install-spark)
+  if [ -d "$SPARK_VIDEO_SKILL_DIR" ] && [ -n "$(ls -A "$SPARK_VIDEO_SKILL_DIR" 2>/dev/null || true)" ]; then
+    echo "spark-video directory already exists and is non-empty: $SPARK_VIDEO_SKILL_DIR" >&2
+    echo "Update manually or remove it before re-cloning from $SPARK_VIDEO_REPO" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$SPARK_VIDEO_SKILL_DIR")"
+  exec git clone "$SPARK_VIDEO_REPO" "$SPARK_VIDEO_SKILL_DIR" ;;
  compile)
   shift
   plan="projects/$SPARK_VIDEO_PROJECT/creative_plan.json"
@@ -26,5 +45,5 @@ case "${1:-}" in
   resolution=$(python3 -B "$(dirname "$0")/plan.py" "$plan" --field resolution)
   exec uv run "$s/render_all.py" --ratio "$ratio" --resolution "$resolution" "$@" ;;
  scaffold|storyboard|stitch) t=$1; shift; exec uv run "$s/$t.py" "$@" ;;
- *) echo 'spark PROJECT check|compile|scaffold|storyboard|render|stitch [options]' >&2; exit 2 ;;
+ *) echo 'spark PROJECT check|install-spark|compile|scaffold|storyboard|render|stitch [options]' >&2; exit 2 ;;
 esac
