@@ -1,6 +1,7 @@
 """Only built-in descriptors know vendor credentials, protocols and model defaults."""
 import os,subprocess as sp,sys
 from pathlib import Path
+from viral_video.core import settings
 BIN=Path(__file__).resolve().parent
 ALIASES={'bl':'happywan','happyhorse':'happywan','wan':'wan27','dashscope_wan27':'wan27','seedance':'seedance2'}
 BUILTINS={
@@ -29,7 +30,7 @@ def defaults(stage):
 def narration(key):
     default='qwen-tts-flash' if key=='qwen_tts' else ('cosyvoice-v3-flash' if key=='cosyvoice' else '')
     return dict(voice=os.getenv('VIRAL_NARRATOR_VOICE','longanyang' if key=='cosyvoice' else 'default'),
-                rate=float(os.getenv('VIRAL_NARRATOR_SPEECH_RATE','1.2')),
+                rate=settings.narrator_speech_rate(),
                 model=os.getenv('VIRAL_NARRATOR_TTS_MODEL',default))
 
 def service_call(key,stage,payload):
@@ -37,7 +38,7 @@ def service_call(key,stage,payload):
         from viral_video.adapters.review import score_clip
         return score_clip(**payload) or dict(verdict='PENDING',score=None)
     if key=='qwen':
-        cmd=[BIN/'bailian','text','chat','--model',os.getenv('VIRAL_TEXT_MODEL','qwen-plus'),'--message',payload['prompt']]
+        cmd=[BIN/'bailian','text','chat','--model',settings.text_model(),'--message',payload['prompt']]
     elif key in ('cosyvoice','qwen_tts'):
         cmd=[BIN/'bailian','speech','synthesize'] if key=='cosyvoice' else ['uv','run',BIN/'tts_qwen.py']
         cmd+=['--text',payload['text'],'--voice',payload['voice'],'--rate',str(payload.get('rate',1)),'--out',payload['output']]
@@ -62,7 +63,7 @@ def service_call(key,stage,payload):
 
 
 def model_id(name,kind,profile):
-    if name=='happywan': return os.environ.get('VIRAL_BL_MODEL','happywan')
+    if name=='happywan': return settings.bl_model()
     if name=='wan27': return {'t2v':'wan2.7-t2v-2026-04-25','i2v':'wan2.7-i2v-2026-04-25','r2v':'wan2.7-r2v'}[kind]
-    if name=='seedance2': return os.environ.get('SEEDANCE2_MODEL','doubao-seedance-2-0-260128')
+    if name=='seedance2': return settings.seedance2_model()
     return profile.get('model',name)

@@ -2,7 +2,7 @@
 
 每阶段按 [质量验收](quality.md) 执行，finish 会发起验收。
 
-所有子命令均加前缀 `"$R" "$P"`，工作目录始终为用户项目目录。E 为 projects/$P/episode-001，可在进入流程前导出 VIRAL_EPISODE=002 切换集数。项目级 creative_plan.json、media_sources.json、lore.md 与各集独立场景和产物分别保存。主选题原文放在 initialPrompt.md，分集可用 premise.md。角色档案、世界观、导演意图、连续性、分镜和审核按需查阅 studio/ 下的专业指南。使用 viewer --no-open 生成本地审片页。
+所有子命令均加前缀 `"$R" "$P"`，工作目录始终为用户项目目录。E 为 projects/$P/episode-001，可在进入流程前导出 VIRAL_EPISODE=002 切换集数。项目级 creative_plan.json、media_sources.json、lore.md 与各集独立场景和产物分别保存。主选题原文放在 initialPrompt.md，分集可用 premise.md。角色档案、世界观、导演意图、连续性、分镜和审核按需查阅 studio/ 下的专业指南。系统会在 compile、storyboard animatic、render/judge/review/recover、stitch、run delivery 及关键阶段验收 PASS 后自动静默刷新 `viewer.html`（不弹窗、不阻塞主流程，可设 `VIRAL_AUTO_VIEWER=0` 关闭）；随时可执行 `viewer` 打开页面或 `viewer --no-open` 手动刷新。
 
 ## 调度
 
@@ -34,7 +34,7 @@ compile 后对需要生成的 AI 镜头执行 storyboard animatic --shots-per-im
 
 ## 存储与迁移
 
-用 paths 确认实际路径。在工作区固定绝对路径 VIRAL_PROJECTS_DIR 和项目名 P，多集用 VIRAL_EPISODE=002 等编号。每项目一个 production.db，各表按 episode 隔离。默认工作区下的 projects 目录存产物，禁止将项目根目录设在技能或配置目录。用户配置位于 ~/.config/viral-video/，preferences.json 的 voices 按风格 ID、服务名设置 voice、rate、model。上层设置明确指定的音色优先。
+用 paths 确认实际路径。在工作区固定绝对路径 VIRAL_PROJECTS_DIR 和项目名 P，多集用 VIRAL_EPISODE=002 等编号。每项目一个 production.db，各表按 episode 隔离。默认工作区下的 projects 目录存产物，禁止将项目根目录设在技能或配置目录。用户配置目录统一通过 VIRAL_CONFIG_DIR 解析（回退顺序：VIRAL_CONFIG_DIR → $XDG_CONFIG_HOME/viral-video → ~/.config/viral-video/），其中 preferences.json 的 voices 按风格 ID、服务名设置 voice、rate、model。上层设置明确指定的音色优先。
 
 升级前关闭旧版工作进程，先备份整个项目。首次打开项目自动在事务内导入发现的旧分集库，保存只读来源的备份。逐集运行 migrate 复核并归档未修改的旧库，before-v2 下保留恢复副本。旧凭据缺少新版审查证据时重新审核，无须直接重做视频。不要并行运行两个版本。迁移失败保留原库，排查后再继续。
 

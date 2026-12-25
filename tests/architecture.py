@@ -26,6 +26,12 @@ def check_static_architecture():
         hits = legacy_re.findall(p.read_text())
         assert not hits, f'Legacy env var in {p.relative_to(V)}: {hits}'
 
+    # 2b. Single config directory source of truth (only core/settings.py may hardcode .config/viral-video)
+    for p in PKG.rglob('*.py'):
+        if p == PKG / 'core/settings.py':
+            continue
+        assert '.config/viral-video' not in p.read_text(), f'Hardcoded .config/viral-video outside core/settings.py: {p.relative_to(V)}'
+
     # 3. Dependency direction and acyclic import graph across viral_video
     edges = {}
     for p in sorted(PKG.rglob('*.py')):
@@ -350,6 +356,36 @@ print('{}')
         finally:
             os.environ.clear()
             os.environ.update(old_env)
+
+
+        # R10. Unified VIRAL_CONFIG_DIR and XDG_CONFIG_HOME resolution + write guard
+        custom_cfg = root / 'my-config'
+        custom_cfg.mkdir()
+        (custom_cfg / 'providers.json').write_text(json.dumps(dict(
+            adapters=dict(custom_probe=dict(command=[sys.executable, str(adapter)], capabilities=['text']))
+        )))
+        paths_out = json.loads(cli('paths', extra_env=dict(VIRAL_CONFIG_DIR=str(custom_cfg))))
+        assert Path(paths_out['config']) == custom_cfg.resolve()
+        provs_out = json.loads(cli('providers', extra_env=dict(VIRAL_CONFIG_DIR=str(custom_cfg))))
+        assert 'custom_probe' in provs_out
+        # Workspace inside VIRAL_CONFIG_DIR must be rejected by safe()
+        cli('paths', fail=True, extra_env=dict(VIRAL_CONFIG_DIR=str(custom_cfg), VIRAL_PROJECTS_DIR=str(custom_cfg)))
+        # XDG_CONFIG_HOME fallback when VIRAL_CONFIG_DIR is unset
+        xdg_root = root / 'xdg-home'
+        xdg_paths = json.loads(cli('paths', extra_env=dict(XDG_CONFIG_HOME=str(xdg_root))))
+        assert Path(xdg_paths['config']) == (xdg_root / 'viral-video').resolve()
+
+        # R11. Auto-viewer refreshes silently at visual milestones and respects VIRAL_AUTO_VIEWER=0
+        viewer_path = ep / 'viewer.html'
+        viewer_path.unlink(missing_ok=True)
+        compiled_out = json.loads(cli('compile'))
+        assert 'compiled' in compiled_out or 'reused' in compiled_out
+        assert viewer_path.is_file() and '<!doctype html>' in viewer_path.read_text().lower()
+        viewer_path.unlink()
+        json.loads(cli('compile', extra_env=dict(VIRAL_AUTO_VIEWER='0')))
+        assert not viewer_path.exists()
+        json.loads(cli('storyboard', 'animatic'))
+        assert viewer_path.is_file() and 'S01-001' in viewer_path.read_text()
 
 
 def check_distribution_archive():

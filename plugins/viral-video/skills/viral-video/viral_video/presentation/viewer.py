@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pydantic>=2.5"]
+# dependencies = []
 # ///
 """
 viewer.py — emit a self-contained 3.0 viewer.html for one episode.
@@ -1775,8 +1775,7 @@ document.querySelectorAll('.shot').forEach((node) => {{
 """
 
 
-def main() -> int:
-    project, episode, no_open = _resolve_ids()
+def render_viewer(project: str, episode: str, *, no_open: bool = True, quiet: bool = False) -> Path:
     ep_norm = normalize_episode_id(episode)
     ep_dir = episode_dir(project, episode)
     proj_dir = project_dir(project)
@@ -1861,15 +1860,45 @@ def main() -> int:
         "deliveries": _collect_deliveries(proj_dir, ep_dir, db_data),
     }
 
+    ep_dir.mkdir(parents=True, exist_ok=True)
     out = ep_dir / "viewer.html"
-    out.write_text(_html(payload), encoding="utf-8")
-    print(f"[viewer] wrote {out}")
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=ep_dir, prefix=".viewer.", suffix=".tmp", delete=False) as tf:
+        tmp = Path(tf.name)
+        try:
+            tf.write(_html(payload))
+            tf.flush()
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+    tmp.replace(out)
+    if not quiet:
+        print(f"[viewer] wrote {out}")
 
     if not no_open and platform.system() == "Darwin":
         try:
             subprocess.run(["open", str(out)], check=False)
         except Exception as e:
             print(f"[viewer] open failed: {e}", file=sys.stderr)
+    return out
+
+
+def refresh(*, quiet: bool = True) -> Path | None:
+    """Best-effort silent refresh for milestone hooks; never fails or writes to stdout."""
+    from viral_video.core import context, settings
+    if not settings.auto_viewer():
+        return None
+    try:
+        ctx = context.current()
+        return render_viewer(ctx.project.name, ctx.episode.name, no_open=True, quiet=quiet)
+    except Exception as e:
+        print(f"[viewer] auto-refresh skipped: {e}", file=sys.stderr)
+        return None
+
+
+def main() -> int:
+    project, episode, no_open = _resolve_ids()
+    render_viewer(project, episode, no_open=no_open, quiet=False)
     return 0
 
 

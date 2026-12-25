@@ -12,10 +12,11 @@ from pathlib import Path
 from viral_video.storage import ledger
 from viral_video.adapters import routing
 from viral_video.core.env import load_pwd_dotenv
+from viral_video.core.context import current
 
 if __name__=='__main__':
     load_pwd_dotenv()
-    plan,phase,remote,details=ledger.task(Path(os.environ['VIRAL_EP']),sys.argv[1])
+    plan,phase,remote,details=ledger.task(current().episode,sys.argv[1])
     if not remote or phase!='SUBMITTED': raise ValueError('No remote task')
     dest=Path(sys.argv[2])
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:

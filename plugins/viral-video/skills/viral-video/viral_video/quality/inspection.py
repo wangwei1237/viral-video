@@ -5,7 +5,7 @@ from viral_video.storage.registry import lock,read,write,sha
 from viral_video.storage import ledger
 from viral_video.quality import approval
 from viral_video.adapters import routing
-from viral_video.storage.database import CONFIG
+from viral_video.core.settings import preferences_file
 from viral_video.domain.style import resolve
 from viral_video.core.inputs import plan_hash
 
@@ -321,7 +321,7 @@ def decide(stage,result,graph,progress):
 
 def cycle(stage,args,graph,progress):
     """Optional trusted local reviewers. No arbitrary project commands or direct model writes."""
-    settings=read(CONFIG/'preferences.json',{}).get('quality',{})
+    settings=read(preferences_file(),{}).get('quality',{})
     reviewer=settings.get('reviewer')
     repair=settings.get('repair')
     for _ in range(LIMIT+1):

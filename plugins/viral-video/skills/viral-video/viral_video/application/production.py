@@ -335,12 +335,13 @@ def sync(action,argv):
     if args.plan_id and args.plan_id!=plan_id: raise ValueError('Execution plan changed')
     if plans:
         write(ep/'execution_plan.json',dict(plan_id=plan_id,shots=compiler.summary(plans)))
+    from viral_video.core import settings as runtime_settings
     if selected:
         seconds=sum(by_id[sid]['duration'] for sid,_ in selected)
-        if seconds>float(os.getenv('VIRAL_LONG_CONFIRM_S','600')): raise ValueError('Batch over duration budget')
+        if seconds>runtime_settings.long_confirm_s(): raise ValueError('Batch over duration budget')
         spent=sum(x['seconds'] for x in st.get('submissions',[]))
         if spent+seconds>p.get('max_ai_seconds',float('inf')): raise ValueError('AI duration budget exceeded')
-    if args.concurrency is None: args.concurrency=int(os.getenv('VIRAL_MAX_CONCURRENCY','4'))
+    if args.concurrency is None: args.concurrency=runtime_settings.max_concurrency()
     if args.concurrency<1: raise ValueError('Invalid concurrency')
     if args.dry_run or not selected:
         return {**compiler.estimate(plans,sb,args.concurrency),'plan_id':plan_id,'targets':targets,'seconds':seconds if selected else 0,'reserved_seconds':report['reserved_seconds'],'models':route,'submitted':False,'needs_animatic':missing_panels}
@@ -382,9 +383,14 @@ def sync(action,argv):
 
 if __name__=='__main__':
     try:
-        if sys.argv[1]=='capabilities': result=capabilities()
+        action=sys.argv[1]
+        argv=sys.argv[2:]
+        if action=='capabilities': result=capabilities()
         else:
-            with lock(state): result=sync(sys.argv[1],sys.argv[2:])
+            with lock(state): result=sync(action,argv)
+            if action in ('compile','render','judge','review','recover','resolve-task','adopt','stitch') and not (action=='render' and '--dry-run' in argv):
+                from viral_video.presentation import viewer
+                viewer.refresh(quiet=True)
         print(json.dumps(result,ensure_ascii=False,indent=2))
     except (ValueError,KeyError,OSError,sp.CalledProcessError) as e:
         sys.exit(str(e))

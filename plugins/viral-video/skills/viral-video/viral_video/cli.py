@@ -33,8 +33,8 @@ def main(name,command,*args):
             run('creation/storyboard',args,True)
     if command=='viewer':
         if (ctx.episode/'storyboard.json').exists():
-            subprocess.run([*entry,'status'],check=True,stdout=subprocess.DEVNULL)
-        run('presentation/viewer',args,True)
+            subprocess.run([*entry,'status'],check=False,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        run('presentation/viewer',args)
     if command=='scaffold': run('creation/scaffold',args,True)
     if command=='asset-check': run('quality/asset_check',[str(ctx.project),'--episode',os.environ['VIRAL_EPISODE'],*args])
     utilities={'media':'media/media_prep','motion':'media/kenburns','subtitles':'media/subtitle_designer',

@@ -3,8 +3,10 @@ import fcntl, json, os, re, sqlite3, tempfile
 from pathlib import Path
 from contextlib import contextmanager
 
+from viral_video.core.settings import config_dir
+
 SKILL=Path(__file__).resolve().parents[2]
-CONFIG=Path.home()/'.config/viral-video'
+CONFIG=config_dir()
 VERSION=300
 TABLES={
     'state':('id INTEGER,body TEXT NOT NULL','id'),
@@ -20,7 +22,7 @@ TABLES={
 
 def safe(path):
     path=Path(path).resolve()
-    if path.is_relative_to(SKILL) or path.is_relative_to(CONFIG.resolve()):
+    if path.is_relative_to(SKILL) or path.is_relative_to(config_dir()):
         raise ValueError('Use a workspace outside the skill and user configuration')
     return path
 

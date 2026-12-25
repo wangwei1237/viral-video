@@ -42,7 +42,7 @@ def load_pwd_dotenv(
 
         key, raw_value = stripped.split("=", 1)
         key = key.strip()
-        if not key.startswith(('VIRAL_', 'VIRAL_', 'ARK_', 'DASHSCOPE_', 'SEEDANCE2_', 'VOLCENGINE_', 'BAILIAN_')):
+        if not key.startswith(('VIRAL_', 'ARK_', 'DASHSCOPE_', 'SEEDANCE2_', 'VOLCENGINE_', 'BAILIAN_')):
             continue
         if not _KEY_RE.match(key):
             continue

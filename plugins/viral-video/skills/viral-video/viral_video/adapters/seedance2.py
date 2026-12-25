@@ -43,7 +43,8 @@ ARK_BASE = (
     or "https://ark.cn-beijing.volces.com/api/v3"
 ).rstrip("/")
 API_KEY = os.environ.get("ARK_API_KEY") or os.environ.get("VOLCENGINE_API_KEY")
-DEFAULT_MODEL = os.environ.get("SEEDANCE2_MODEL") or "doubao-seedance-2-0-260128"
+from viral_video.core import settings as _settings
+DEFAULT_MODEL = _settings.seedance2_model()
 
 _REMOTE_PREFIXES = ("http://", "https://", "asset://", "data:")
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -504,7 +505,7 @@ def render(
     extra = extra or {}
     out_path = Path(out_path)
 
-    model = str(extra.get("model") or DEFAULT_MODEL)
+    model = str(extra.get("model") or _settings.seedance2_model())
     duration = max(2, min(15, int(duration)))
     content = _build_content(
         kind=kind,
@@ -545,7 +546,8 @@ def render(
     task_id = _submit(model, body)
     from viral_video.storage.ledger import record_task
     record_task('seedance2','video',dict(task_id=str(task_id)),dict(model=model))
-    timeout_s = int(os.environ.get("VIRAL_RENDER_TIMEOUT_S", "900"))
+    from viral_video.core import settings
+    timeout_s = settings.render_timeout_s()
     final = _wait(task_id, model, timeout_s=timeout_s)
     video_url = _extract_video_url(final)
     if not video_url:
@@ -563,7 +565,8 @@ def render(
 
 
 def collect(task_id,out,details):
-    timeout=int(os.getenv('VIRAL_RENDER_TIMEOUT_S','900'))
+    from viral_video.core import settings
+    timeout=settings.render_timeout_s()
     url=_extract_video_url(_wait(task_id,details['model'],timeout_s=timeout))
     if not url: raise ValueError('Remote video not ready')
     _download(url,out)

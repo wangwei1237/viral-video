@@ -120,8 +120,9 @@ def _wait_and_download(
     base_url: str | None = None,
     config: str | None = None,
 ) -> None:
+    from viral_video.core import settings
     deadline = time.time() + timeout_s
-    poll_s = int(os.environ.get("VIRAL_RENDER_POLL_S", "15"))
+    poll_s = settings.render_poll_s()
 
     follow_up_flags: list[str] = []
     if base_url:
@@ -195,7 +196,8 @@ def render(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    explicit_model = extra.get("model") or os.environ.get("VIRAL_BL_MODEL","happywan")
+    from viral_video.core import settings
+    explicit_model = extra.get("model") or settings.bl_model()
 
     # HappyWan accepts integer durations 2–45s; legacy models cap at 15s.
     # Clamp; caller (worker) already checks, defense in depth.
@@ -281,7 +283,7 @@ def render(
     cmd = [cmd[0]] + ["--output", "json"] + cmd[1:]
 
     started = time.time()
-    timeout_s = int(os.environ.get("VIRAL_RENDER_TIMEOUT_S", "900"))
+    timeout_s = settings.render_timeout_s()
     proc = _run(cmd, timeout=120)
     data = _json_stdout(proc)
     output_obj = data.get("output") if isinstance(data.get("output"), dict) else {}
@@ -329,6 +331,7 @@ def _infer_default_model(kind: str) -> str:
 
 
 def collect(task_id,out,details):
-    timeout=int(os.getenv('VIRAL_RENDER_TIMEOUT_S','900'))
+    from viral_video.core import settings
+    timeout=settings.render_timeout_s()
     if details.get('manual'): raise ValueError('Private profile required. Verify task in CLI before resolve-task.')
     _wait_and_download(task_id,out,timeout_s=timeout,base_url=details.get('base_url'))

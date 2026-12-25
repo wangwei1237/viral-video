@@ -107,6 +107,8 @@ def stage(name,*args):
             accepted=snapshot()['quality']
             if str(master) not in accepted['files']: raise ValueError('Unreviewed master')
             run('deliver',plan,master)
+            from viral_video.presentation import viewer
+            viewer.refresh(quiet=True)
         else: run('timeline',plan,master,*(['--sync'] if name=='subtitle' else []))
     elif name in ('image','edit','speech','music','sound','asr','text','search','continuity'):
         if current().intent=='production' and plan.exists():
@@ -136,9 +138,19 @@ def main(cmd,*args):
         queue=[k for k,v in result.items() if v['status']=='READY']
         latest={r['stage']:r for r in quality.history()}
         return dict(ready=queue,stages=result,inspections={k:latest[k] for k in queue if k in latest and latest[k]['status']!='PASS'})
-    if cmd in ('finish','inspect'): return finish(*args)
+    if cmd in ('finish','inspect'):
+        res=finish(*args)
+        if isinstance(res,dict) and res.get('status')=='PASS' and res.get('stage') in ('assets','compile','animatic','render','review','editing','delivery'):
+            from viral_video.presentation import viewer
+            viewer.refresh(quiet=True)
+        return res
     if cmd=='require': return require(*args)
-    if cmd=='assess': return quality.decide(args[0],read(Path(args[1])),graph(),progress)
+    if cmd=='assess':
+        res=quality.decide(args[0],read(Path(args[1])),graph(),progress)
+        if isinstance(res,dict) and res.get('status')=='PASS' and res.get('stage') in ('assets','compile','animatic','render','review','editing','delivery'):
+            from viral_video.presentation import viewer
+            viewer.refresh(quiet=True)
+        return res
     if cmd=='history': return quality.history(*args)
     if cmd=='audit':
         stages=progress()
@@ -147,7 +159,9 @@ def main(cmd,*args):
     if cmd=='criteria': return {k:quality.criteria(k) for k in graph()}
     if cmd=='run': return stage(*args)
     if cmd=='estimate': return json.loads(sp.check_output([*entry,'render','--dry-run',*args]))
-    if cmd=='paths': return dict(project=str(project),episode=str(ep),database=str(project/'production.db'),config=str(Path.home()/'.config/viral-video'))
+    if cmd=='paths':
+        from viral_video.core.settings import config_dir
+        return dict(project=str(project),episode=str(ep),database=str(project/'production.db'),config=str(config_dir()))
     if cmd=='relocate':
         from viral_video.storage.database import relocate
         with lock(project/'relocate'): return relocate(project,args[0])

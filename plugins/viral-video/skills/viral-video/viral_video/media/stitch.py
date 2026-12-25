@@ -109,7 +109,8 @@ def narration_audio(ep,shot,sb,tmp):
     opts=narration(key)
     from viral_video.storage.registry import read
     style=read(ep.parent/'creative_plan.json').get('style_id','custom')
-    profiles=read(Path.home()/'.config/viral-video/preferences.json',{})
+    from viral_video.core.settings import preferences_file
+    profiles=read(preferences_file(),{})
     profile=profiles.get('voices',{}).get(style,{}).get(key,{})
     opts.update({k:profile[k] for k in ('voice','rate','model') if k in profile})
     if sb.narrator_voice: opts['voice']=sb.narrator_voice

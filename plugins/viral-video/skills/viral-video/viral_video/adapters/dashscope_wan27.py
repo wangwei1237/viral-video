@@ -188,7 +188,8 @@ def render(
     task_id = _submit(model, body)
     from viral_video.storage.ledger import record_task
     record_task('dashscope_wan27','video',dict(task_id=str(task_id)))
-    timeout_s = int(os.environ.get("VIRAL_RENDER_TIMEOUT_S", "900"))
+    from viral_video.core import settings
+    timeout_s = settings.render_timeout_s()
     video_url = _wait(task_id, timeout_s=timeout_s)
     _download(video_url, out_path)
     elapsed = time.time() - started
@@ -202,5 +203,6 @@ def render(
 
 
 def collect(task_id,out,details):
-    timeout=int(os.getenv('VIRAL_RENDER_TIMEOUT_S','900'))
+    from viral_video.core import settings
+    timeout=settings.render_timeout_s()
     _download(_wait(task_id,timeout_s=timeout),out)

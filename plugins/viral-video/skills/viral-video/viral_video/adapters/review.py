@@ -57,29 +57,21 @@ _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 
 # --------------------------------------------------------------------------- config
 
-def _env(*names: str, default: str = "") -> str:
-    """First non-None env var among names (VIRAL_* beats VIRAL_*)."""
-    for n in names:
-        v = os.environ.get(n)
-        if v is not None:
-            return v
-    return default
+def _env(name: str, default: str = "") -> str:
+    v = os.environ.get(name)
+    return default if v is None else v
 
 
 def review_enabled() -> bool:
-    """Review runs unless the review model is explicitly cleared.
-
-    Mirrors the .env.example contract: ``VIRAL_REVIEW_MODEL=""`` disables
-    review. ``VIRAL_REVIEW_MODEL`` takes precedence when set.
-    """
-    raw = _env("VIRAL_REVIEW_MODEL", "VIRAL_REVIEW_MODEL", default="__unset__")
+    """Review runs unless VIRAL_REVIEW_MODEL is explicitly cleared to ''."""
+    raw = _env("VIRAL_REVIEW_MODEL", default="__unset__")
     if raw == "__unset__":
         return True  # default-on
     return bool(raw.strip())
 
 
 def threshold() -> float:
-    raw = _env("VIRAL_REVIEW_THRESHOLD", "VIRAL_REVIEW_THRESHOLD", default="7.0")
+    raw = _env("VIRAL_REVIEW_THRESHOLD", default="7.0")
     try:
         return float(raw)
     except (TypeError, ValueError):
@@ -93,7 +85,7 @@ def _veto_floor() -> float:
     (e.g. wrong action, broken anatomy, wrong identity) that should not pass
     regardless of how high other axes score.
     """
-    raw = _env("VIRAL_REVIEW_VETO_FLOOR", "VIRAL_REVIEW_VETO_FLOOR", default="5.0")
+    raw = _env("VIRAL_REVIEW_VETO_FLOOR", default="5.0")
     try:
         return float(raw)
     except (TypeError, ValueError):
@@ -101,11 +93,8 @@ def _veto_floor() -> float:
 
 
 def _timeout_s() -> int:
-    try:
-        return int(_env("VIRAL_REVIEW_TIMEOUT_S",
-                        "VIRAL_REVIEW_TIMEOUT_S", default="300"))
-    except (TypeError, ValueError):
-        return 300
+    from viral_video.core.settings import review_timeout_s
+    return review_timeout_s()
 
 
 def _omni_model_override() -> str | None:

@@ -16,7 +16,7 @@ run image request.json 接收 directory、name、prompt，按需传 size、model
 
 ## 增加适配器
 
-只在可信用户配置 ~/.config/viral-video/providers.json 或环境变量 VIRAL_PROVIDERS_FILE 指向的配置中注册，勿执行来源不明的项目脚本。示意配置如下。
+只在可信用户配置目录（`VIRAL_CONFIG_DIR` / `$XDG_CONFIG_HOME/viral-video` / `~/.config/viral-video/`）下的 `providers.json` 或环境变量 `VIRAL_PROVIDERS_FILE` 指向的配置中注册，勿执行来源不明的项目脚本。示意配置如下。
 
 ```json
 {"defaults":{"review":"agent"},"priority":{"video":["studio","happywan"]},"adapters":{"studio":{"command":["/absolute/path/to/adapter"],"capabilities":["video"],"kinds":["r2v"],"features":["audio_ref"],"seconds":[3,10],"ratios":["9:16"],"resolutions":["720P"],"timeout":900}}}

@@ -48,10 +48,8 @@ def estimate_narration_audio_seconds(
     Used by Storyboard's validation pass to warn when a narration shot's
     duration is way under the TTS length.
     """
-    import os
-    rate = speech_rate if speech_rate is not None else float(
-        os.environ.get("VIRAL_NARRATOR_SPEECH_RATE", "1.2")
-    )
+    from viral_video.core.settings import narrator_speech_rate
+    rate = speech_rate if speech_rate is not None else narrator_speech_rate()
     rate = max(0.05, float(rate))
     s = (text or "").strip()
     if not s:

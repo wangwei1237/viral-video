@@ -4,16 +4,17 @@ from pathlib import Path
 from typing import Protocol
 
 from viral_video.storage.ledger import record_task
+from viral_video.core import settings
 
 ROOT=Path(__file__).resolve().parents[2]
 from viral_video.adapters.catalog import ALIASES, BUILTINS, SERVICES, describe, defaults
 
 def worker_timeout(name):
-    child=external().get(name,{}).get('timeout',int(os.getenv('VIRAL_RENDER_TIMEOUT_S','900')))
-    return int(child)+int(os.getenv('VIRAL_REVIEW_TIMEOUT_S','300'))+600
+    child=external().get(name,{}).get('timeout',settings.render_timeout_s())
+    return int(child)+settings.review_timeout_s()+600
 
 def config():
-    p=Path(os.environ.get('VIRAL_PROVIDERS_FILE',Path.home()/'.config/viral-video/providers.json'))
+    p=settings.providers_file()
     return json.loads(p.read_text()) if p.exists() else {}
 
 def external():

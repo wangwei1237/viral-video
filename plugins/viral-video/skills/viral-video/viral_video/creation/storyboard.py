@@ -370,10 +370,10 @@ def _lore_default_resolution(ep_dir: Path) -> str | None:
 
 
 def _resolve_compile_ratio(cli_ratio: str | None, ep_dir: Path) -> str:
+    from viral_video.core import settings
     for candidate in (
         cli_ratio,
-        os.environ.get("VIRAL_RATIO"),
-        os.environ.get("VIRAL_DEFAULT_RATIO"),
+        settings.default_ratio(),
         _lore_front_value(ep_dir, "default_ratio"),
     ):
         if candidate and str(candidate).strip():
@@ -382,10 +382,10 @@ def _resolve_compile_ratio(cli_ratio: str | None, ep_dir: Path) -> str:
 
 
 def _resolve_compile_resolution(cli_resolution: str | None, ep_dir: Path) -> str:
+    from viral_video.core import settings
     for candidate in (
         cli_resolution,
-        os.environ.get("VIRAL_RESOLUTION"),
-        os.environ.get("VIRAL_DEFAULT_RESOLUTION"),
+        settings.default_resolution(),
         _lore_default_resolution(ep_dir),
     ):
         norm = _normalise_resolution(candidate)
@@ -903,7 +903,7 @@ def cmd_animatic(args: argparse.Namespace) -> int:
         "confirmed": confirm_path.exists(),
         "next": (
             "Review generated panel images, then run "
-            "`uv run scripts/storyboard.py animatic --confirm` before video render."
+            "`viral PROJECT storyboard animatic --confirm` before video render."
         ),
     }, ensure_ascii=False, indent=2))
     return 0
@@ -992,7 +992,11 @@ def main() -> int:
     p_gr.set_defaults(fn=cmd_graph)
 
     args = ap.parse_args()
-    return args.fn(args)
+    rc = args.fn(args)
+    if rc == 0 and args.cmd == "animatic":
+        from viral_video.presentation import viewer
+        viewer.refresh(quiet=True)
+    return rc
 
 
 if __name__ == "__main__":
