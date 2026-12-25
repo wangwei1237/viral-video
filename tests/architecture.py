@@ -94,9 +94,9 @@ def check_static_architecture():
         assert (V / 'styles/y2k-tv-commercial' / fname).is_file(), f'Missing y2k style file {fname}'
 
     # 5. Documentation consistency (no dead Spark execution instructions)
-    dead_doc_re = re.compile(r'SPARK_VIDEO_|VIDEOGEN_|scripts/spark|uv run scripts/|render_shot\.py|render_all\.py|gate\.py|scripts/env\.sh')
+    dead_doc_re = re.compile(r'SPARK_VIDEO_|VIDEOGEN_|scripts/spark|spark <P>|uv run scripts/|render_shot\.py|render_all\.py|gate\.py|scripts/env\.sh')
     doc_files = [V / 'SKILL.md', V / 'references/operations.md', V / 'references/providers.md',
-                 V / 'references/quality.md', V / 'references/studio/manual.md']
+                 V / 'references/quality.md', V / 'references/media_sourcing.md', V / 'references/studio/manual.md']
     doc_files.extend((V / 'references/studio').glob('*/guide.md'))
     for doc in doc_files:
         hits = dead_doc_re.findall(doc.read_text())
