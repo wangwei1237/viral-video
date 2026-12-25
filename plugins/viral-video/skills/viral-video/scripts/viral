@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+export VIRAL_HOME="${VIRAL_HOME:-$HOME/.local/share/viral-video}"
+export PATH="$VIRAL_HOME/venv/bin:$VIRAL_HOME/bin:$PATH:$HOME/.local/bin"
+export PYTHONDONTWRITEBYTECODE=1
+exec python3 -B "$root/viral_video/cli.py" "$@"

@@ -159,7 +159,7 @@ try {
     "-loglevel", "error", "-y",
     "-i", cleanSrc,
     "-f", "image2pipe", "-vcodec", "png", "-r", String(FPS), "-i", "pipe:0",
-    "-filter_complex", `[0:v]scale=${W}:${H},setsar=1,fps=${FPS}[base];[1:v]scale=${W}:${H}[ov];[base][ov]overlay=0:0:shortest=1[v]`,
+    "-filter_complex", `[0:v]scale=${W}:${H},setsar=1,fps=${FPS}[base];[1:v]scale=${W}:${H}[ov];[base][ov]overlay=0:0:eof_action=pass:repeatlast=0[v]`,
     "-map", "[v]", "-map", "0:a:0",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:v", bitrate,
     "-c:a", "copy",

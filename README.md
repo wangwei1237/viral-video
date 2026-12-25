@@ -6,7 +6,7 @@
 /viral-video 假如 2001 年的电视购物开始推销一台会写代码的电脑
 ```
 
-默认交付 720×1280、30 fps 的字幕版与无后期文字版，以及封面、时间轴、字幕和发布文案。不会自动发布。图片由 OpenAI CLI 生成和编辑，分镜与合成使用 spark-video，视频模型指定 HappyWan。需要允许 Agent 执行本地命令。
+独立的 3.0.0 统一架构版本。采用模块化单体分层（`viral_video/`）、统一公共入口 `scripts/viral`、六个独立创作模式包（`modes/`）与专业风格包（`styles/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
 
 ## 原生插件版（推荐）
 
@@ -68,7 +68,7 @@ codex plugin add viral-video@viral-video-market
 
 ### 发布维护
 
-插件唯一源码在 plugins/viral-video/skills/viral-video。修改后同步递增 plugins/viral-video 下三个隐藏清单的 version，运行 `python3 tools/package.py` 重建 Antigravity 版本包和目录，保留历史版本 ZIP。运行 `python3 -B tests/native.py`、`bash tests/upgrade.sh`、`claude plugin validate .claude-plugin/marketplace.json` 和 `agy plugin validate plugins/viral-video --strict`。将清单、源码和新 ZIP 一起提交。远程目录校验需等 ZIP 推送后进行。
+插件唯一源码在 plugins/viral-video/skills/viral-video。修改后同步递增 plugins/viral-video 下三个隐藏清单的 version，运行 `python3 tools/package.py` 重建 Antigravity 版本包和目录，保留历史版本 ZIP。运行 `python3 -B tests/architecture.py`、`python3 -B tests/native.py`、`bash tests/upgrade.sh`、`claude plugin validate .claude-plugin/marketplace.json` 和 `agy plugin validate plugins/viral-video --strict`。将清单、源码和新 ZIP 一起提交。远程目录校验需等 ZIP 推送后进行。
 
 ## 传统目录版安装（兼容 Cursor / Gemini CLI）
 
@@ -96,14 +96,14 @@ git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./
 安装、自检和升级不会生成视频。正式制作会把选题、参考素材等发给所用模型服务，可能产生图片、配音和视频费用。确认素材权限和账号额度后再开始。安装器不收集凭据。不要在仓库中保存密钥、配置文件或个人音色 ID。
 
 ```bash
-source plugins/viral-video/skills/viral-video/scripts/env.sh
+export PATH="$HOME/.local/share/viral-video/venv/bin:$HOME/.local/share/viral-video/bin:$PATH:$HOME/.local/bin"
 openai help setup
 openai auth status
 bl auth login
 ./install.sh doctor
 ```
 
-按 OpenAI CLI 的 setup 帮助配置自己的账号，并确保百炼账号有 HappyWan 和所需语音权限。自检通过不代表模型授权或余额充足。
+按所选适配器配置对应账号。以上命令适用于 OpenAI 和百炼。自检通过不代表模型授权或余额充足。
 
 ## 传统目录版管理与升级
 
@@ -128,18 +128,34 @@ bl auth login
 |---|---|
 | Python、Git、Bash | 用户预装。Debian/Ubuntu 还需要 python3-venv |
 | Pillow | 安装在独立 venv，不改系统 Python 包 |
-| spark-video | 从 wangwei1237/spark-video 单独拉取（已内置 HappyWan、r2v 与导演字段适配），不修改已有安装 |
+| 模型与分镜 | 已内置。首次使用 uv run 时需获得脚本声明的 Python 依赖，离线时须提前缓存 |
 | uv、FFmpeg、Node、OpenAI CLI | 有 Homebrew 时补装缺失命令，其他系统需自行安装 |
 | 百炼 CLI | 缺少 bl 且有 npm 时安装 bailian-cli@2.27.0 到独立目录 |
 | Chrome、中文字体 | 自行安装。完整 HTML 花字需要 Node 22+ 和 Chrome/Chromium。无浏览器时可降级为简化花字 |
 
 Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fontconfig、fonts-noto-cjk，再准备 [uv](https://docs.astral.sh/uv/)、Node/npm、[OpenAI CLI](https://developers.openai.com/api/reference/cli) 和 [百炼 CLI](https://bailian.aliyun.com/cli/install.md)。OpenAI CLI 必须支持 images generate 和 images edit。若 FFmpeg 自检显示缺少 libass，请换用含 ass 滤镜的构建。安装器不会自动使用 sudo 或替换 PATH 里已有的工具。
 
-特殊路径可设环境变量 CHROME_PATH、Y2K_FONT、SPARK_VIDEO_SKILL_DIR、SPARK_VIDEO_REPO、SPARK_VIDEO_REF 或 VIRAL_HOME。自定义变量需同时传给安装终端与 Agent。自行指定 spark-video 时需自行保证 HappyWan 兼容。若字体缺失，按本机可用中文字体调整候选方案。
+可通过 CHROME_PATH、Y2K_FONT、VIRAL_PROVIDERS_FILE 或 VIRAL_HOME 自定义路径。
 
 ## 制作与扩展
 
 - [创作入口](plugins/viral-video/skills/viral-video/SKILL.md) · [统一时间轴](plugins/viral-video/skills/viral-video/references/production.md) · [自适应字幕](plugins/viral-video/skills/viral-video/references/subtitle_design.md)
 - [风格注册表](plugins/viral-video/skills/viral-video/config/style_registry.json) · [千禧年广告包](plugins/viral-video/skills/viral-video/styles/y2k-tv-commercial/STYLE.md)
 - 仅希望看方案时在选题后加「只预览脚本，不调用付费模型」。千禧年生活怀旧与电视购物风格独立判断。自定义风格不会自动写回全局设置。
-- [spark-video 依赖仓库](https://github.com/wangwei1237/spark-video) 单独下载，已内置 HappyWan 异步任务、r2v 多模态参考与导演字段适配。第三方工具、模型和素材遵循各自条款。
+- [模型适配](plugins/viral-video/skills/viral-video/references/providers.md) · [工作流与迁移](plugins/viral-video/skills/viral-video/references/operations.md)
+
+## 本地验证
+
+在仓库根目录运行以下测试。independence 使用临时 HOME 和已缓存的 uv 环境。首次准备可运行各脚本的 --help 预热缓存。测试不需要模型密钥。
+
+```bash
+python3 -B tests/workflow.py
+python3 -B tests/independence.py
+uv run tests/contracts.py
+python3 -B tests/native.py
+bash tests/upgrade.sh
+```
+
+## 2.2 本地工作流
+
+一个项目共用一个 SQLite，分集、任务、审核和预算独立。旧项目先备份并逐集执行 migrate。用户配置独立于插件目录，升级不触碰用户项目和模型工具。查看 [存储与迁移](plugins/viral-video/skills/viral-video/references/operations.md) 和 [质量验收及返工协议](plugins/viral-video/skills/viral-video/references/quality.md)。finish 现在会发起验收，PENDING 需要宿主审查，audit 的 accepted 表示当前交付是否通过。

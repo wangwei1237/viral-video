@@ -5,9 +5,6 @@ if sys.version_info < (3,10): sys.exit('Python 3.10+ required')
 repo=Path(__file__).resolve().parents[1]
 home=Path.home()
 data=Path(os.environ.get('VIRAL_HOME',home/'.local/share/viral-video')).expanduser().absolute()
-spark=data/'spark-video'
-spark_repo=os.environ.get('SPARK_VIDEO_REPO','https://github.com/wangwei1237/spark-video.git')
-spark_ref=os.environ.get('SPARK_VIDEO_REF','').strip()
 targets={'antigravity':'.gemini/config/skills','codex':'.agents/skills','claude':'.claude/skills','cursor':'.cursor/skills','gemini':'.gemini/skills'}
 marker='.viral-managed'
 os.environ['PATH']=os.pathsep.join(map(str,[data/'venv/bin',data/'bin',home/'.local/bin',os.environ['PATH']]))
@@ -42,7 +39,7 @@ def install(agent):
     dst.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dst.parent) as tmp:
         new=Path(tmp)/'skill'
-        shutil.copytree(repo/'plugins/viral-video/skills/viral-video',new,ignore=shutil.ignore_patterns('__pycache__','.DS_Store'))
+        shutil.copytree(repo/'plugins/viral-video/skills/viral-video',new,ignore=shutil.ignore_patterns('__pycache__','.DS_Store','projects','*.db','*.log','.env','*.pyc'))
         p=new/'SKILL.md'
         p.write_text(p.read_text().replace('"${VIRAL_SKILL_DIR:?请提供当前 SKILL.md 所在目录}"',shlex.quote(str(dst))))
         (new/marker).write_text(digest(new))
@@ -62,21 +59,6 @@ def deps():
     if not py.exists(): run(sys.executable,'-m','venv',data/'venv')
     if sp.run([py,'-c','import PIL'],stderr=sp.DEVNULL).returncode:
         run(py,'-m','pip','install','Pillow>=10,<13')
-    if 'SPARK_VIDEO_SKILL_DIR' in os.environ or spark.exists() or spark.is_symlink():
-        print('Keeping existing spark-video dependency')
-        return
-    with tempfile.TemporaryDirectory(dir=data) as tmp:
-        new=Path(tmp)/'spark'
-        if spark_ref:
-            run('git','clone','-q','--no-checkout',spark_repo,new)
-            run('git','-C',new,'checkout','-q','--detach',spark_ref)
-        else:
-            run('git','clone','-q','--depth','1',spark_repo,new)
-        version=sp.check_output(['git','-C',str(new),'rev-parse','HEAD'],text=True).strip()
-        shutil.rmtree(new/'.git')
-        (new/'.revision').write_text(version+'\n')
-        (new/marker).write_text(digest(new))
-        new.rename(spark)
 def doctor():
     ok=True
     def check(label,passed):
@@ -86,18 +68,14 @@ def doctor():
     def probe(*cmd):
         try: return sp.check_output(cmd,stderr=sp.STDOUT,text=True,timeout=20)
         except (OSError,sp.SubprocessError): return ''
-    for name in ['git','uv','ffmpeg','ffprobe','bl','openai']: check(name,shutil.which(name))
+    for name in ['git','uv','ffmpeg','ffprobe']: check(name,shutil.which(name))
     check('Pillow',probe('python3','-c','import PIL; print(PIL.__version__)'))
     check('FFmpeg libass',' ass ' in probe('ffmpeg','-hide_banner','-filters'))
-    for action in ('generate','edit'): check('openai images '+action,'--prompt' in probe('openai','images',action,'--help'))
-    s=Path(os.getenv('SPARK_VIDEO_SKILL_DIR',spark))
-    check('HappyWan adapter',(s/'scripts/providers/bl.py').exists() and 'SPARK_VIDEO_BL_MODEL' in (s/'scripts/providers/bl.py').read_text())
-    if (s/'scripts/doctor.sh').is_file():
-        with tempfile.TemporaryDirectory() as tmp:
-            check('spark-video quick doctor',sp.run([s/'scripts/doctor.sh','--quick','--json'],cwd=tmp,stdout=sp.DEVNULL).returncode==0)
+    for tool in ('bl','openai'):
+        print('Optional:',tool,'available' if shutil.which(tool) else 'not installed')
     if not probe('node','-p','typeof WebSocket').strip()=='function' or not (Path(os.getenv('CHROME_PATH','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')).is_file() or shutil.which('chromium') or shutil.which('google-chrome')):
         print('Optional: Node 22+ / Chrome missing; Y2K uses simplified fallback')
-    print('Check provider access separately: openai auth status, bl auth login')
+    print('Check only the selected provider credentials separately.')
     return ok
 parser=argparse.ArgumentParser()
 parser.add_argument('action',choices=['install','upgrade','doctor','deps'],nargs='?',default='install')

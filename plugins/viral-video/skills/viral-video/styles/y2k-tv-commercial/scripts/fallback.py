@@ -43,7 +43,7 @@ def layer(c):
 
 
 tiles = [layer(c) for c in cues]
-filt = f'[1:v]scale={W}:{H}[ov];[0:v][ov]overlay=shortest=1[v]' if (CW, CH) != (W, H) else '[0:v][1:v]overlay=shortest=1[v]'
+filt = f'[1:v]scale={W}:{H}[ov];[0:v][ov]overlay=eof_action=pass:repeatlast=0[v]' if (CW, CH) != (W, H) else '[0:v][1:v]overlay=eof_action=pass:repeatlast=0[v]'
 cmd = [
     'ffmpeg', '-v', 'error', '-n', '-i', source,
     '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{CW}x{CH}', '-r', '30', '-i', 'pipe:0',

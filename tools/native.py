@@ -40,6 +40,11 @@ def installed(agent):
     rows=query('codex','plugin','list','-m',MARKET)['installed']
     return next((r for r in rows if r['pluginId']==ID),None)
 
+def restore_executables(plugin):
+    from distribution import EXECUTABLES
+    for name in EXECUTABLES:
+        (plugin/'skills/viral-video'/name).chmod(0o755)
+
 def agy_install(current):
     with tempfile.TemporaryDirectory() as tmp:
         tmp=Path(tmp)
@@ -65,7 +70,7 @@ def agy_install(current):
             z.extractall(plugin)
         meta=json.loads((plugin/'.antigravity-plugin/plugin.json').read_text())
         if meta['name']!=NAME or meta['version']!=entry['version']: raise ValueError('Invalid archive')
-        (plugin/'skills/viral-video/scripts/spark').chmod(0o755)
+        restore_executables(plugin)
         run('agy','plugin','validate',str(plugin),'--strict')
         run('agy','plugin','install',str(plugin))
         if (installed('antigravity') or {}).get('version')!=entry['version']:
@@ -113,6 +118,7 @@ def schedule(agent,action):
     file.parent.mkdir(parents=True,exist_ok=True)
     # Schedule a fixed copy; refreshing the skill never replaces updater code.
     shutil.copyfile(__file__,dest/'native.py')
+    shutil.copyfile(Path(__file__).with_name('distribution.py'),dest/'distribution.py')
     env={'PATH':':'.join(p for p in os.environ['PATH'].split(':') if p.startswith('/')),'GIT_TERMINAL_PROMPT':'0'}
     spec=dict(Label=label,ProgramArguments=[sys.executable,'-B',str(dest/'native.py'),'upgrade','--agent',agent],
               StartInterval=86400,EnvironmentVariables=env,StandardOutPath=str(dest/'out.log'),StandardErrorPath=str(dest/'error.log'))
