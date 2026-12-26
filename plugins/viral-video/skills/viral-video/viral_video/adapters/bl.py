@@ -270,8 +270,12 @@ def render(
             cmd += ["--resolution", res]
     if extra.get("ratio"):
         cmd += ["--ratio", str(extra["ratio"])]
+    is_happywan = not explicit_model or str(explicit_model).lower().startswith("happywan")
     if extra.get("seed") is not None:
-        cmd += ["--seed", str(extra["seed"])]
+        if is_happywan:
+            print("bl: happywan does not support --seed; omitting seed flag", file=sys.stderr)
+        else:
+            cmd += ["--seed", str(extra["seed"])]
     if explicit_model:
         cmd += ["--model", str(explicit_model)]
     if extra.get("base_url"):

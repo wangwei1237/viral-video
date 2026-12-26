@@ -126,8 +126,12 @@ def sources(stage,args):
         for name in ('storyboard.json','continuity.json','continuity_prompt.txt'):
             if not (EP/name).is_file(): raise ValueError('Invalid production artifact '+str(EP/name))
     if stage=='delivery':
+        by_name={f.name:f for f in explicit}
+        deliv_dir=next((f.parent for f in explicit if f.name in ('final.mp4','final_clean.mp4')),Path.cwd())
         for name in ('final.mp4','final_clean.mp4'):
-            if not Path(name).resolve().is_file(): raise ValueError('Invalid production artifact '+str(Path(name).resolve()))
+            target=by_name.get(name) or (deliv_dir/name).resolve()
+            if not target.is_file(): raise ValueError('Invalid production artifact '+str(target))
+            if target not in imp and target not in explicit: imp.append(target)
     files=list(dict.fromkeys([*explicit,*imp]))
     if not files or (stage!='creative' and files==[PLAN.resolve()]): raise ValueError('Supply stage-specific evidence')
     for file in files:
@@ -195,11 +199,12 @@ def checks(stage,files,explicit=None):
                 if row['status'] not in allowed: issues.append(row['id']+' '+row['status'])
                 if row['status']=='ACCEPT': files.append(Path(row['path']).resolve())
     if stage=='timeline':
-        timeline=read(Path('timeline.json'),{})
+        tf=next((f for f in files if f.name=='timeline.json'),Path('timeline.json'))
+        timeline=read(tf,{})
         shots=timeline.get('shots',[])
         if not shots: issues.append('Missing timeline shots')
         else:
-            files.append(Path('timeline.json').resolve())
+            files.append(tf.resolve())
             expected=[s['id'] for s in read(EP/'storyboard.json')['shots']]
             if [s['shot'] for s in shots]!=expected: issues.append('Timeline does not match storyboard order')
             last=0
@@ -221,12 +226,14 @@ def checks(stage,files,explicit=None):
                     meta=probe(f)
                     if not meta['audio']: issues.append('Missing master audio stream')
     if stage=='subtitle' and resolve(read(PLAN))['subtitle']['renderer']!='none':
-        cues=Path('speech.srt').resolve()
+        cues=next((f for f in files if f.name=='speech.srt'),Path('speech.srt')).resolve()
         if not cues.is_file() or not cues.read_text().strip(): issues.append('Missing captions')
         else: files.append(cues)
     if stage=='delivery':
+        by_name={f.name:f for f in files}
         for name in ('final.mp4','final_clean.mp4'):
-            sp.run([sys.executable,ROOT/'viral_video/quality/verify.py',name,PLAN],check=True,stdout=sp.DEVNULL)
+            target=by_name.get(name,Path(name))
+            sp.run([sys.executable,ROOT/'viral_video/quality/verify.py',str(target),PLAN],check=True,stdout=sp.DEVNULL)
     return warnings,issues
 
 def _rework_state(previous):

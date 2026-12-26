@@ -179,7 +179,7 @@ def check_runtime_regressions():
         reuse_ticket = json.loads(cli('finish', 'character', script_file))
         assert reuse_ticket['status'] == 'REWORK' and any('Duplicate artifact' in i for i in reuse_ticket['issues'])
 
-        for stg in ('character', 'scene', 'prop'):
+        for stg in ('character', 'scene', 'prop', 'voice', 'sound'):
             f = ep / f'{stg}-bible.md'
             f.write_text(f'Detailed {stg} specification and visual continuity rules.')
             approve(stg, f)
@@ -209,7 +209,7 @@ def check_runtime_regressions():
         # R5. Targeted invalidation: changing subtitle_options keeps upstream DONE, changing duration invalidates creative
         plan.write_text(json.dumps(dict(base_plan, subtitle_options=dict(color='#FFE600', size=42))))
         stages_after_sub = json.loads(cli('resume'))['stages']
-        for upstream in ('creative', 'script', 'character', 'scene', 'prop', 'storyboard'):
+        for upstream in ('creative', 'script', 'character', 'scene', 'prop', 'voice', 'sound', 'storyboard'):
             assert stages_after_sub[upstream]['status'] == 'DONE', f'{upstream} should not invalidate on subtitle_options change'
 
         plan.write_text(json.dumps(dict(base_plan, duration=12)))
@@ -415,7 +415,7 @@ def check_distribution_archive():
                      capture_output=True, text=True, timeout=30)
         assert res.returncode == 0, (res.stdout, res.stderr)
         info = json.loads(res.stdout)
-        assert info['version'] == manifest['version'] == '3.0.1'
+        assert info['version'] == manifest['version'] == '3.0.2'
 
 
 if __name__ == '__main__':

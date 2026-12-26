@@ -82,7 +82,7 @@ R="$V/scripts/viral"
      - **真实视频片段**：用 `"$R" "$P" media video <源> <输出.mp4> --start <秒> --duration <秒>` 本地剪辑。`--mode ref` 可写入分镜 `ref_videos` 供 已选视频模型 `r2v`（`--ref-video`）参考动作、运镜或实景；`--mode clip --plan "$PLAN" --register-shot <shot_id> --episode-dir projects/$P/episode-001` 可直接成镜参与 `stitch` 混剪；也可用 `"$R" "$P" media frame` 抽高清关键帧归档进三库或作参考图。
      - **真实音频素材**：用 `"$R" "$P" media audio <源> <输出.wav|.mp3> --start <秒> --duration <秒> --trim-silence` 从音频或视频提取干净片段，写入 `cast/<角色>/voice.mp3` 或分镜 `ref_audios` 作为 已选视频模型 参考音色（`--image-voice`/`--video-voice`）或音色克隆源，也可直接用于原声、音效或 BGM 混音。
    - **AI 生图与修图**：先用 run image 生成标准设定图归档至三库，运行 `"$R" "$P" scaffold manifests` 后，用 run edit 引用标准图生成关键帧。默认 OpenAI，亦可按用户配置选择其他支持对应能力的工具。按实际画幅留裁切与字幕空间，文字优先后期排版。
-4. 通常 8–16 镜，每镜 2–6 秒，随内容调整。另存镜头表，列出时间码、叙事目的、旁白字幕、景别、运镜、动作起止、光影、参考图、音效、转场、图像与视频提示词及负面约束。每镜一个主动作和主要运镜，优先 i2v/r2v，引用已验收图片，连续动作衔接前镜尾帧。核查模型支持和真实 schema，不强塞未知字段。避免脸漂移、肢体错误、穿模、闪烁、乱码、水印及静态幻灯片。
+4. 通常 8–16 镜，每镜 2–6 秒，随内容调整。另存镜头表，列出时间码、叙事目的、旁白字幕、景别、运镜、动作起止、光影、参考图、音效、转场、图像与视频提示词及负面约束。每镜一个主动作和主要运镜，优先 i2v/r2v，引用已验收图片，连续动作衔接前镜尾帧。核查模型支持和真实 schema，不强塞未知字段：**`shot_group_role` 固定使用中文枚举（`建立`/`递进`/`反应`/`对比`/`收尾`）；路由至 `happywan` 时 `seed` 与 `negative_prompt` 一律设 `null`（禁止项写入正面 `prompt`）**。避免脸漂移、肢体错误、穿模、闪烁、乱码、水印及静态幻灯片。
 
 ## 渲染与后期
 
@@ -93,7 +93,7 @@ R="$V/scripts/viral"
 
 ## 验收交付
 
-后期统一从 run timeline、run subtitle、run delivery 进入。遵守 references/quality.md 的阶段顺序。
+后期统一在交付目录内（先 `cd "$DELIV"`）从 run timeline、run subtitle、run delivery 进入；写完 `speech.srt` 先自检每条严格 `≤14` 字符（含空格与标点）。遵守 references/quality.md 的阶段顺序，同层多个 `READY` 门禁合并批量 `finish` / `assess` 以减少回合往返。
 
 执行 `"$R" "$P" verify 成片路径 "$PLAN"` 进行规格及解码检查（自动按 `creative_plan.json` 校验宽高、时长上限与编码）。逐镜查看首中尾帧、转场和字幕，检查黑帧、重复帧、异常静音、主体连续性、音画语义及发音。未能检查的项目注明。开场、准确性、叙事、美感各15分，一致性、音画、剪辑各10分，传播潜力、技术各5分。目标90分，事实错误、变形、错位、规格错误必须修复复验，无法解决则标记未通过。
 

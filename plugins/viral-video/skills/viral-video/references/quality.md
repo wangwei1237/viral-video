@@ -4,7 +4,7 @@
 
 ## 工作流程
 
-1. 运行 paths 确认项目和分集路径。读 workflow、criteria、resume。按 ready 顺序执行，优先并行同层的独立任务。结合主模式、副模式、风格包和实际内容做专业判断。额外约束写进 style_brief 和对应阶段证据。技术规范、真实性、授权和用户明确偏好优先。风格包未启用的设计不强加到成片。
+1. 运行 paths 确认项目和分集路径。读 workflow、criteria、resume。按 ready 顺序执行，优先并行同层的独立任务。**减少回合往返**：当 `resume` 返回多个同层 `READY` 阶段（如 `creative`+`research`、`scene`+`character`+`prop`+`voice`+`sound`、`sound`+`factcheck`、`graphics`+`assets`）时，在单条命令内批量执行它们的 `finish`，同一回合并行写入各阶段评估 JSON，再在单条命令内批量执行 `assess` 与下一层准备，避免逐个门禁空耗回合。结合主模式、副模式、风格包和实际内容做专业判断。额外约束写进 style_brief 和对应阶段证据。技术规范、真实性、授权和用户明确偏好优先。风格包未启用的设计不强加到成片。
 2. 每个就绪阶段完成后执行 `finish STAGE FILE ...`，传实际产物的绝对路径，可加决策文件。不能用同一份计划或单字符占位文件代替不同阶段产物。不适用的环节写明理由和替代方案，例如无对白作品如何通过环境音推进情绪。读返回 JSON 的 status，进程成功仅表示请求已受理。系统自动发现动态输入集合（例如新增或删除 `scene-*.json` 时 `resume` 立即令 `storyboard` 失效），并实现精准定向失效（仅改 `subtitle_options` 不失效上游镜头）。
 3. PENDING 时读取 files 全文、图片原图和实际音视频，逐个回答 criteria 中的键。核实每条 warnings，不能只采信生成者描述。对 compile 必读完整 continuity_prompt.txt、continuity.json 和原始剧本。逐镜记录镜号与证据，长片分场审查再核对跨场交接。检查动作起止、入出画、道具状态、空间轴线、景别、视线、口型、时长、节奏、运镜和转场。无法判断的项写回返工请求，禁止假填通过。
 4. 将审查结果写到单独的 JSON，执行 `assess STAGE 结果文件.json`。id 原样使用当前验收单的 id。evidence 的键须覆盖本次全部 criteria。responses 与 warnings 一一对应，说明如何核查或为什么保留有意设计。每条 fixes 给出精确目标、问题和修改方案。示例如下，请按真实证据填写，未启用的模式键不要照抄。

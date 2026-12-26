@@ -77,9 +77,9 @@ Schema:
       "set_id": "<override scene.set_id, or null to inherit>",
       "use_prev_last_frame_as_first": true,
       "shot_group_id": "G01",
-      "shot_group_role": "establish",
-      "negative_prompt": "...",
-      "seed": <int|null>,
+      "shot_group_role": "建立",
+      "negative_prompt": null,
+      "seed": null,
       "candidates": 1
     }
   ]
@@ -107,6 +107,16 @@ If omitted, `storyboard.py animatic` derives the static panel from
 **Shot id convention**: `S<NN>-<ZZZ>` where `NN` is scene number and
 `ZZZ` is 1-based shot index inside that scene (`S01-001`, `S01-002`,
 `S02-001`, …). This makes the chain-DAG renderer's grouping reliable.
+
+**`shot_group_role` enum (strict)**: MUST be one of the 5 Chinese literals
+`'建立'`, `'递进'`, `'反应'`, `'对比'`, `'收尾'` (never English words like
+`"establish"` or `"action"`).
+
+**HappyWan parameter guardrail**: when routing to `happywan`, always set
+`"negative_prompt": null` and `"seed": null` (both scene-level and shot-level);
+encode forbidden imagery directly inside the positive `prompt`. Setting a
+non-null `negative_prompt` fails capability filtering on `happywan`, and
+`happywan` does not support `--seed`.
 
 ### Continuity flag — `use_prev_last_frame_as_first`
 
@@ -239,7 +249,8 @@ fat at the storyboard level, not in post.**
 |---|---|---|---|---|
 | `r2v` first-frame chain (cast images + prev last-frame) | partial — chain works but cast image priority is limited | ✅ full | ✅ via `first_frame` plus references | The dispatcher demotes to plain `i2v` (drops cast images, keeps the chain). Prefer breaking the chain + fresh `r2v` if a key character must be visible. |
 | `r2v` reference voice (`--image-voice`) | ✅ | ✅ | ✅ as `reference_audio` URL / asset | n/a — all current providers support a voice/audio reference path, but seedance2 local audio must be uploaded first. |
-| `negative_prompt` | ❌ ignored by happyhorse | ✅ wan2.7 | ❌ ignored | Encode forbidden imagery in the positive prompt when unsupported. |
+| `negative_prompt` | ❌ rejected by happywan capability filter | ✅ wan2.7 | ❌ ignored | Leave `negative_prompt: null` on happywan; encode forbidden imagery in the positive prompt. |
+| `seed` | ❌ unsupported by happywan (`bl` rejects `--seed`) | ✅ wan2.7 | ✅ | Leave `seed: null` on happywan (adapter also omits `--seed` defensively). |
 | `prompt_extend` | ❌ ignored | ✅ wan2.7 | ❌ ignored | Write fully-specified prompts; don't rely on auto-elaboration. |
 | Reference syntax in r2v prompts | `[Image 1] / [Image 2]` (happyhorse), `图1 / 图2` (wan2.6) | `图1 / 图2 / 视频1` (wan2.7) | `图1 / 图2 / 视频1 / 音频1` | Default to `[Image 1]` style when unsure — bl/happyhorse rejects 图1. |
 | Duration floor / ceiling | 3s / 15s (happyhorse) | 2s / 15s | 2s / 15s | Dispatcher clamps and warns. |

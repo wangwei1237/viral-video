@@ -61,11 +61,11 @@ else: print(json.dumps(dict(text='OK')))
         put(plan,dict(data,primary=mode))
         assert 'delivery' in json.loads(call('workflow'))
     put(plan,data)
-    assert json.loads(call('resume'))['ready']==['creative']
+    assert json.loads(call('resume'))['ready']==['creative','research']
     accept(call,ep,'creative',plan)
     assert json.loads(call('resume'))['ready']==['research']
     put(plan,dict(data,duration=7))
-    assert json.loads(call('resume'))['ready']==['creative']
+    assert json.loads(call('resume'))['ready']==['creative','research']
     put(plan,data)
     call('compile')
     call('storyboard','validate')

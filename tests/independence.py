@@ -69,11 +69,15 @@ else: print(json.dumps(dict(text='OK')))
         put(plan,dict(data,primary=mode))
         assert 'delivery' in json.loads(call('workflow'))
     put(plan,data)
-    assert json.loads(call('resume'))['ready']==['creative']
+    assert json.loads(call('resume'))['ready']==['creative','research']
+    put(tmp/'voice.json',dict(text='test',voice='test',output=str(tmp/'voice.wav')))
+    call('run','speech',tmp/'voice.json',fail=True)
+    call('preview','speech',tmp/'voice.json')
+    assert (tmp/'voice.wav').stat().st_size>100
     accept(call,ep,'creative',plan)
     assert json.loads(call('resume'))['ready']==['research']
     put(plan,dict(data,duration=7))
-    assert json.loads(call('resume'))['ready']==['creative']
+    assert json.loads(call('resume'))['ready']==['creative','research']
     put(plan,data)
     call('compile')
     call('storyboard','validate')
@@ -133,10 +137,6 @@ else: print(json.dumps(dict(text='OK')))
     ready()
     call('render','--shot',ids[0],'--retry')
     call('render','--shot',ids[0],'--retry','--dry-run',fail=True)
-    put(tmp/'voice.json',dict(text='test',voice='test',output=str(tmp/'voice.wav')))
-    call('run','speech',tmp/'voice.json',fail=True)
-    call('preview','speech',tmp/'voice.json')
-    assert (tmp/'voice.wav').stat().st_size>100
     conf=json.loads(cfg.read_text())
     for item in conf['adapters'].values():
         item['async']=True
