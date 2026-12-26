@@ -1,5 +1,21 @@
 {
   "name": "viral-video",
-  "version": "4.0.0",
-  "description": "从选题到竖版视频，支持自主导演、短剧、千禧年广告与自适应字幕"
+  "displayName": "Viral Video",
+  "version": "4.0.1",
+  "description": "从选题到竖版视频，支持自主导演、短剧、千禧年广告与自适应字幕",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "wangwei1237",
+    "url": "https://github.com/wangwei1237"
+  },
+  "homepage": "https://github.com/wangwei1237/viral-video",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wangwei1237/viral-video.git"
+  },
+  "suggestedPrompts": [
+    "/viral-video 假如 2001 年的电视购物开始推销一台会写代码的电脑",
+    "/viral-video 小奶猫对着小奶狗发出三种不同情绪叫声，反差萌拉满",
+    "/viral-video 用 45 秒纪录片讲清空间站宇航员如何喝咖啡（只预览脚本，不调用付费模型）"
+  ]
 }

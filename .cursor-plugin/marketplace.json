@@ -1,0 +1,13 @@
+{
+  "name": "viral-video-market",
+  "owner": {
+    "name": "wangwei1237"
+  },
+  "plugins": [
+    {
+      "name": "viral-video",
+      "source": "plugins/viral-video",
+      "description": "从选题到竖版视频，支持自主导演、短剧、千禧年广告与自适应字幕"
+    }
+  ]
+}

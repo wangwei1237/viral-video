@@ -1,5 +1,8 @@
 {
   "name": "viral-video-market",
+  "interface": {
+    "displayName": "Viral Video Marketplace"
+  },
   "plugins": [
     {
       "name": "viral-video",

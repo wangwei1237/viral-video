@@ -218,7 +218,7 @@ def check_static_architecture() -> None:
     for craft in ("screenwriting.md", "art_direction.md", "cinematography.md", "review_rubric.md"):
         assert (V / "references/craft" / craft).is_file(), f"Missing references/craft/{craft}"
 
-    # 9. Full-skill zero legacy/dead string hygiene across ALL .py, .md, .json, .sh files (except NOTICE.md)
+    # 9. Full-skill zero legacy/dead string hygiene across ALL .py, .md, .json, .sh files (including NOTICE.md)
     legacy_re = re.compile(
         r"(?:SPARK_VIDEO_|VIDEOGEN_|spark-video|spark <P>|\bvideogen\b|shanyin|\.spark-video|before-v2|"
         r"render --shot --shot|was bl|\buv run\b|scripts/spark|render_shot\.py|render_all\.py|gate\.py|"
@@ -227,13 +227,15 @@ def check_static_architecture() -> None:
         re.IGNORECASE,
     )
     for f in sorted(V.rglob("*")):
-        if not f.is_file() or "__pycache__" in f.parts or "vendor" in f.parts or f.name == "NOTICE.md":
+        if not f.is_file() or "__pycache__" in f.parts or "vendor" in f.parts:
             continue
         if f.suffix in (".py", ".md", ".json", ".sh", ".mjs", ".html") or f.name == "viral":
             hits = legacy_re.findall(f.read_text(encoding="utf-8", errors="replace"))
             assert not hits, f"Legacy residue in {f.relative_to(V)}: {hits}"
 
-    assert (V / "NOTICE.md").is_file() and "JohnKeating1997/spark-video" in (V / "NOTICE.md").read_text(encoding="utf-8")
+    notice_text = (V / "NOTICE.md").read_text(encoding="utf-8")
+    assert "marked" in notice_text and "Christopher Jeffrey" in notice_text and "MIT" in notice_text
+    assert "spark-video" not in notice_text.lower()
 
 
 def check_runtime_regressions() -> None:
@@ -687,7 +689,8 @@ def check_distribution_archive() -> None:
         )
         assert res.returncode == 0, (res.stdout, res.stderr)
         info = json.loads(res.stdout)
-        assert info["version"] == manifest["version"] == "4.0.0"
+        from viral_video.core.version import VERSION
+        assert info["version"] == manifest["version"] == VERSION
 
 
 if __name__ == "__main__":

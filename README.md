@@ -70,22 +70,23 @@
 
 ### 一键安装
 
-首次安装并准备缺失依赖，已有依赖可跳过 `./install.sh deps`。默认针对 PATH 中可用的 agy、claude 和 codex，限定一个客户端可在最后加 `--agent codex`、`--agent claude` 或 `--agent antigravity`。
+安装前会自动检测必需依赖（`git`、`ffmpeg`/`ffprobe` 含 `libass`、`Pillow` 独立 venv、远程安装所需的 `curl`）及常用模型 CLI（`bl`、`openai`、`node`），**若缺少依赖会先自动补装并复核，必需项未就绪则中止安装**。默认针对 PATH 中可用的 `agy`、`claude` 和 `codex`，限定单个客户端可在末尾加 `--agent codex`、`--agent claude` 或 `--agent antigravity`；本地未推送版本可用 `--local` 从当前仓库直接安装，离线/手动管理环境可用 `--skip-deps` 跳过依赖检查。
 
 ```bash
-git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./install.sh deps && ./marketplace.sh install
+git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./marketplace.sh install
 ```
 
-已有仓库先执行 git pull --ff-only 获取管理脚本。在仓库目录执行以下命令。
+已有仓库先执行 `git pull --ff-only` 获取最新管理脚本。在仓库目录执行以下命令：
 
 ```bash
 ./marketplace.sh install --agent claude
+./marketplace.sh install --agent antigravity --local
 ./marketplace.sh status
 ./marketplace.sh upgrade
 ./marketplace.sh upgrade --agent codex
 ```
 
-**升级仅操作已安装、已启用的 viral-video 插件。** 不安装缺失客户端，不执行 deps、doctor 或软件包管理器，不更新本地仓库及管理脚本。插件缓存由客户端维护，不要直接在缓存里修改。安装后重开会话，在插件或技能列表中确认入口。Claude Code 的插件命令可能带命名空间，例如 `/viral-video:viral-video`，Codex 可从技能列表选择。
+**升级仅操作已安装、已启用的 viral-video 插件。** 不安装缺失客户端，不执行 deps、doctor 或软件包管理器，不更新本地仓库及管理脚本。插件缓存由客户端维护，不要直接在缓存里修改。安装或升级后重开会话（Claude Code 可执行 `/reload-plugins`），在插件或技能列表中确认入口。Claude Code 的插件命令可能带命名空间，例如 `/viral-video:viral-video`，Codex 可从技能列表选择。
 
 ### 客户端原生命令
 
@@ -96,7 +97,7 @@ git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./
 /plugin install viral-video@viral-video-market
 ```
 
-在 `/plugin` → Marketplaces → viral-video-market 启用市场自动更新。该市场仅含本插件。手动更新使用 `claude plugin marketplace update viral-video-market && claude plugin update viral-video@viral-video-market`。详见 [Claude Code 文档](https://code.claude.com/docs/en/plugins/install)。
+在 `/plugin` → Marketplaces → viral-video-market 启用市场自动更新。该市场仅含本插件。手动更新使用 `claude plugin marketplace update viral-video-market && claude plugin update viral-video@viral-video-market`，随后执行 `/reload-plugins` 或重开会话。详见 [Claude Code 文档](https://code.claude.com/docs/en/plugins/install)。
 
 **Codex** 使用 [.agents/plugins/marketplace.json](.agents/plugins/marketplace.json)。原生 CLI 安装：
 
@@ -107,7 +108,11 @@ codex plugin add viral-video@viral-video-market
 
 更新用 `codex plugin marketplace upgrade viral-video-market && codex plugin add viral-video@viral-video-market`。第一步刷新快照，第二步让插件缓存使用新版。[官方插件市场文档](https://developers.openai.com/plugins/build/plugins)
 
-**Antigravity** 的自定义目录为 [.antigravity-plugin/marketplace.json](.antigravity-plugin/marketplace.json)，可用 `agy plugin validate .antigravity-plugin/marketplace.json --strict` 检查。当前 agy 未提供注册自定义市场或独立 update 的子命令。适配器从同一 Git 提交读取本仓库目录和 ZIP，校验 SHA256 与版本，再用原生 agy plugin install 安装或替换。不会把自定义目录加入 Google 官方商店。只需要安装本地插件时也可执行 `agy plugin install "$PWD/plugins/viral-video"`。[官方插件文档](https://antigravity.google/docs/plugins/)
+**Antigravity** 的自定义目录为 [.antigravity-plugin/marketplace.json](.antigravity-plugin/marketplace.json)，插件清单包含图标与快捷提示，可用 `agy plugin validate plugins/viral-video --strict` 与 `agy plugin validate .antigravity-plugin/marketplace.json --strict` 检查。当前 `agy` 未提供注册第三方自定义市场或独立 `update` 子命令，因此适配器从同一 Git 提交读取本仓库目录和 ZIP，校验 SHA256 与版本，再用原生 `agy plugin install` 安装或替换（不会将自定义目录加入 Google 官方商店）。本地安装或测试未推送改动时可直接执行 `./marketplace.sh install --agent antigravity --local` 或 `agy plugin install "$PWD/plugins/viral-video"`。[官方插件文档](https://antigravity.google/docs/plugins/)
+
+**Cursor** 已提供原生插件清单 [.cursor-plugin/marketplace.json](.cursor-plugin/marketplace.json) 与 [plugins/viral-video/.cursor-plugin/plugin.json](plugins/viral-video/.cursor-plugin/plugin.json)，可在 Cursor 的 Customize / `/plugin` 面板从本仓库接入，或使用下方传统目录版安装（`./install.sh install --agent cursor`）。
+
+**提示**：若跳过 `./marketplace.sh install` 直接通过客户端原生市场安装，请在首次制片前运行一次 `./install.sh deps` 补全本地 FFmpeg/Pillow/模型 CLI 依赖。
 
 ### 可选每日更新
 
@@ -124,15 +129,15 @@ codex plugin add viral-video@viral-video-market
 
 ### 发布维护
 
-插件唯一源码在 plugins/viral-video/skills/viral-video。修改后同步递增 plugins/viral-video 下三个隐藏清单的 version，运行 `python3 tools/package.py` 重建 Antigravity 版本包和目录，保留历史版本 ZIP。运行 `python3 -B tests/architecture.py`、`python3 -B tests/native.py`、`bash tests/upgrade.sh`、`claude plugin validate .claude-plugin/marketplace.json` 和 `agy plugin validate plugins/viral-video --strict`。将清单、源码和新 ZIP 一起提交。远程目录校验需等 ZIP 推送后进行。
+插件唯一源码在 `plugins/viral-video/skills/viral-video`。修改后同步递增 `viral_video/core/version.py` 与 `plugins/viral-video` 下四个隐藏清单（`.antigravity-plugin`、`.claude-plugin`、`.codex-plugin`、`.cursor-plugin`）的 `version`，运行 `python3 -B tools/package.py` 重建 Antigravity 版本包和目录（保留历史版本 ZIP）。运行 `python3 -B tests/architecture.py`、`python3 -B tests/native.py`、`bash tests/upgrade.sh`、`agy plugin validate plugins/viral-video --strict` 及 `claude plugin validate .claude-plugin/marketplace.json`。将清单、源码和新 ZIP 一起提交。远程目录校验需等 ZIP 推送后进行。
 
 ## 传统目录版安装（兼容 Cursor / Gemini CLI）
 
 
-适用于 macOS、Linux 与 WSL 的 Bash 环境，先准备 Git、Python 3.10+（含 venv）。macOS 建议先准备 Homebrew。复制下面一行安装到表中全部目录。已有手动安装请先看下方的迁移说明。
+适用于 macOS、Linux 与 WSL 的 Bash 环境，先准备 Git、Python 3.10+（含 venv）。macOS 建议先准备 Homebrew。安装前会自动检测依赖工具与模型 CLI，先补装缺失依赖并复核通过后再写入技能目录。已有手动安装请先看下方的迁移说明。
 
 ```bash
-git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./install.sh install --with-deps
+git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./install.sh install
 ```
 
 只装一个时，在上面命令末尾追加 `--agent codex` 等参数。默认 all 会创建全部目录，包括尚未安装的 Agent。重开 Agent 会话后，按客户端的技能列表调用。
@@ -168,25 +173,25 @@ bl auth login
 ```bash
 ./install.sh doctor
 ./install.sh deps
-./install.sh install --agent antigravity --with-deps
+./install.sh install --agent antigravity
 ./install.sh upgrade --agent antigravity
 ./install.sh upgrade
 ```
 
-- install 先检查环境，再写入技能。普通安装允许缺依赖；install --with-deps 先补缺失项，必需项检查失败则不写入技能。deps 可单独补缺。现有依赖如需升级请独立管理。
-- upgrade 先对当前分支执行 git pull --ff-only，再同步已有受管安装。upgrade 不接受 --with-deps。建议保留 main 分支。无变化时跳过替换。
-- 已有手动安装或本地修改会中止覆盖。检查差异后可运行 `./install.sh install --agent antigravity --replace --with-deps`。替换前会将旧目录移动到安装根目录上一级的 viral-video-backups/时间戳/。不跟随目标符号链接。还原时先移走新版，再把备份放回原位置。
-- 卸载时移走表中对应的 viral-video 文件夹。共享运行环境位于 ~/.local/share/viral-video，确认没有其他客户端使用后再移走。不会自动删除系统工具。
+- `install` 默认先检查依赖与模型 CLI，缺失时先自动补装依赖并复核，必需项未就绪则中止安装且不写入技能文件（`--with-deps` 保留为兼容别名；如需手动管理依赖可显式加 `--skip-deps`）。`deps` 可单独补缺。现有依赖如需升级请独立管理。
+- `upgrade` 先对当前分支执行 `git pull --ff-only`，再同步已有受管安装。`upgrade` 不接受 `--with-deps` 或 `--skip-deps`。建议保留 `main` 分支。无变化时跳过替换。
+- 已有手动安装或本地修改会中止覆盖。检查差异后可运行 `./install.sh install --agent antigravity --replace`。替换前会将旧目录移动到安装根目录上一级的 `viral-video-backups/时间戳/`。不跟随目标符号链接。还原时先移走新版，再把备份放回原位置。
+- 卸载时移走表中对应的 `viral-video` 文件夹。共享运行环境位于 `~/.local/share/viral-video`，确认没有其他客户端使用后再移走。不会自动删除系统工具。
 
 ## 依赖如何准备
 
-| 组件 | --with-deps / deps 行为 |
+| 组件 | 安装前自动检查与补装行为 |
 |---|---|
-| Python、Git、Bash | 用户预装。Debian/Ubuntu 还需要 python3-venv |
-| Pillow | 安装在独立 venv，不改系统 Python 包 |
+| Python、Git、Bash | 用户预装。Debian/Ubuntu 还需要 `python3-venv` |
+| Pillow | 缺失时在独立 venv 中自动安装，不改系统 Python 包 |
 | 模型与分镜 | 已内置，零第三方 pip 依赖（纯 Python 3.10+ 标准库 + Pillow），离线开箱即用 |
-| FFmpeg、Node、OpenAI CLI | 有 Homebrew 时补装缺失命令，其他系统需自行安装 |
-| 百炼 CLI | 缺少 bl 且有 npm 时安装 bailian-cli@2.27.0 到独立目录 |
+| FFmpeg、Node、OpenAI CLI | 缺失且有 Homebrew 时自动补装（并校验 `ffmpeg` 的 `libass` 滤镜与 `openai images generate/edit`）；其他系统输出对应安装指引 |
+| 百炼 CLI | 缺少 `bl` 且有 `npm` 时自动安装 `bailian-cli`（可用 `VIRAL_BAILIAN_CLI_SPEC` 指定版本）到独立目录 |
 | Chrome、中文字体 | 自行安装。完整 HTML 花字需要 Node 22+ 和 Chrome/Chromium。无浏览器时可降级为简化花字 |
 
 Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fontconfig、fonts-noto-cjk，再准备 [uv](https://docs.astral.sh/uv/)、Node/npm、[OpenAI CLI](https://developers.openai.com/api/reference/cli) 和 [百炼 CLI](https://bailian.aliyun.com/cli/install.md)。OpenAI CLI 必须支持 images generate 和 images edit。若 FFmpeg 自检显示缺少 libass，请换用含 ass 滤镜的构建。安装器不会自动使用 sudo 或替换 PATH 里已有的工具。

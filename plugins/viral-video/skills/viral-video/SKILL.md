@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 ## 运行环境
 
-插件版从本次加载的 `SKILL.md` 实际文件路径获取父目录，先设置并导出 `VIRAL_SKILL_DIR`（Claude Code 可用插件根目录下的 `skills/viral-video`）。若客户端给出的是插件根目录，先确认 `skills/viral-video/SKILL.md` 存在，再使用对应目录。不得猜测缓存目录或写入插件目录。缺依赖时告知用户在仓库目录运行 `./install.sh deps`；插件安装与升级不负责安装或升级外部依赖。保持当前项目为工作目录。以下 `V` 为本技能绝对路径，`P` 每次新建唯一项目名；跨 shell 保持同一组值，续作沿用已有 `P`。不要把选题拼成 shell 命令。
+插件版从本次加载的 `SKILL.md` 实际文件路径获取父目录，先设置并导出 `VIRAL_SKILL_DIR`（Claude Code 可用插件根目录下的 `skills/viral-video`）。若客户端给出的是插件根目录，先确认 `skills/viral-video/SKILL.md` 存在，再使用对应目录。不得猜测缓存目录或写入插件目录。通过 `./marketplace.sh install` 安装时会自动先检测并补装缺失依赖；若通过客户端原生市场直接安装而缺少运行依赖，告知用户在仓库目录运行 `./install.sh deps` 补装；插件升级与自动更新不负责安装或升级外部依赖。保持当前项目为工作目录。以下 `V` 为本技能绝对路径，`P` 每次新建唯一项目名；跨 shell 保持同一组值，续作沿用已有 `P`。不要把选题拼成 shell 命令。
 
 ```bash
 V="${VIRAL_SKILL_DIR:?请提供当前 SKILL.md 所在目录}"
