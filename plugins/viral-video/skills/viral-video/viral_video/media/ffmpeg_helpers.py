@@ -3,13 +3,9 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import urllib.request
 from pathlib import Path
 from typing import Literal
-
-import httpx
-from rich.console import Console
-
-console = Console()
 
 
 def _ensure_ffmpeg() -> None:
@@ -19,11 +15,12 @@ def _ensure_ffmpeg() -> None:
 
 def download(url: str, dest: Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(timeout=300.0, follow_redirects=True) as c, dest.open("wb") as f:
-        with c.stream("GET", url) as r:
-            r.raise_for_status()
-            for chunk in r.iter_bytes(chunk_size=1 << 20):
-                f.write(chunk)
+    with urllib.request.urlopen(url, timeout=300) as r, dest.open("wb") as f:
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            f.write(chunk)
     return dest
 
 
@@ -530,7 +527,7 @@ def xfade_continuation(
     that share the same reference images. This helper splices them with a
     crossfade so downstream narration muxing sees a single source.
 
-    Audio is dropped (``-an``): the producer re-mounts narration in a later
+    Audio is dropped (``-an``): narration is muxed in a subsequent
     pass anyway, and keeping the model-generated ambient noise across the
     splice would just add an audible jump.
 

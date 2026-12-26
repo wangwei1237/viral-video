@@ -1,35 +1,8 @@
-"""
-review.py — deterministic per-clip scoring (the engineering spine of Zone 3).
+"""6-axis video clip review modality adapter (rubric assembly, portrait binding, and veto scoring).
 
-Historically the *mechanics* of scoring a rendered clip (build the
-``./scripts/bl omni`` call, attach the right cast reference images, parse the
-6-axis JSON, average it, decide ACCEPT/REJECT by threshold) lived only as
-prose in ``references/studio/clip-review/guide.md``. Weak agents
-sometimes skipped it entirely and a clip would sail through unscored.
-
-This module moves all of that *non-judgment* work into deterministic code
-so it cannot be skipped. The agent keeps the judgment: *how* to rewrite a
-failing prompt, *when* to escalate, *what* to tell the director.
-
-What stays the agent's job (NOT here):
-  * rewriting the prompt on REJECT (creative, failure-mode specific)
-  * writing the escalation report for the director
-  * deciding best-of-N vs re-cut-the-shot-group when retries are exhausted
-
-Design notes:
-  * This module is imported by ``viral_video/application/worker.py``, whose uv env
-    only declares ``requests`` — so we deliberately avoid importing
-    the unified context. Config is read straight from the environment here,
-    after loading ``Path.cwd() / ".env"`` via the stdlib-only helper.
-  * We NEVER write ``shots_state.json`` (that file has exactly one writer,
-    ``worker.py``, guarded by flock). We only write the per-attempt
-    sidecar ``reviews/<shot>-ver<N>.json`` and return the review dict for
-    the caller to embed into the locked state update.
-
-Public API:
-    review_enabled() -> bool
-    threshold() -> float
-    score_clip(...) -> dict | None
+Sub-tier 3.1 branch rules:
+- Zero imports from sibling modality adapters (`video`, `multimodal`).
+- Zero direct subprocess execution; VLM transport is delegated to `providers`.
 """
 from __future__ import annotations
 
@@ -40,22 +13,17 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Mapping
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_BL_WRAPPER = _REPO_ROOT / "viral_video" / "adapters" / "bailian"
-_RUBRIC = _REPO_ROOT / "references" / "studio" / "clip-review" / "rubric.md"
+from viral_video.adapters.models.catalog import ModelProfile
+from viral_video.adapters.providers.registry import get_provider
+from viral_video.core import settings
+from viral_video.ports.contracts import ServiceRequest
 
-from viral_video.core.env import load_pwd_dotenv  # noqa: E402
-
-load_pwd_dotenv()
-
-# The six axes, in the canonical order the rubric emits them.
+_RUBRIC = settings.SKILL_ROOT / "references" / "craft" / "review_rubric.md"
 AXES = ("logic", "proportion", "physics", "style", "cast_match", "dialog_attribution")
-
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 
-
-# --------------------------------------------------------------------------- config
 
 def _env(name: str, default: str = "") -> str:
     v = os.environ.get(name)
@@ -63,60 +31,51 @@ def _env(name: str, default: str = "") -> str:
 
 
 def review_enabled() -> bool:
-    """Review runs unless VIRAL_REVIEW_MODEL is explicitly cleared to ''."""
     raw = _env("VIRAL_REVIEW_MODEL", default="__unset__")
-    if raw == "__unset__":
-        return True  # default-on
-    return bool(raw.strip())
+    return True if raw == "__unset__" else bool(raw.strip())
 
 
 def threshold() -> float:
-    raw = _env("VIRAL_REVIEW_THRESHOLD", default="7.0")
     try:
-        return float(raw)
+        return float(_env("VIRAL_REVIEW_THRESHOLD", default="7.0"))
     except (TypeError, ValueError):
         return 7.0
 
 
 def _veto_floor() -> float:
-    """Any single axis scoring at or below this floor triggers an automatic REJECT.
-
-    Default 5.0 — a score of 5 or below on any axis means a critical defect
-    (e.g. wrong action, broken anatomy, wrong identity) that should not pass
-    regardless of how high other axes score.
-    """
-    raw = _env("VIRAL_REVIEW_VETO_FLOOR", default="5.0")
     try:
-        return float(raw)
+        return float(_env("VIRAL_REVIEW_VETO_FLOOR", default="5.0"))
     except (TypeError, ValueError):
         return 5.0
 
 
-def _timeout_s() -> int:
-    from viral_video.core.settings import review_timeout_s
-    return review_timeout_s()
-
-
 def _omni_model_override() -> str | None:
-    """Advanced override: pass a concrete --model to ``bl omni``.
-
-    Off by default — the documented working call lets the ``omni``
-    subcommand pick its own model. Power users who want to pin a specific
-    multimodal judge set ``VIRAL_REVIEW_OMNI_MODEL``.
-    """
     v = _env("VIRAL_REVIEW_OMNI_MODEL", default="").strip()
     return v or None
 
 
-# ------------------------------------------------------------ cast references
+def validate_review(data: Mapping[str, Any]) -> dict[str, Any]:
+    score = float(data["score"])
+    if not 0 <= score <= 10 or not str(data.get("critique", "")).strip():
+        raise ValueError("Review requires evidence and score 0–10")
+    return dict(
+        data,
+        score=score,
+        verdict="ACCEPT" if score >= 7 and data.get("verdict", "ACCEPT") == "ACCEPT" else "REJECT",
+    )
+
+
+def _scan_for_portrait(ep_dir: Path, character: str) -> Path | None:
+    for folder in (ep_dir / "cast" / character, ep_dir.parent / "cast" / character):
+        if not folder.is_dir():
+            continue
+        imgs = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in _IMAGE_EXTS)
+        if imgs:
+            return imgs[0]
+    return None
+
 
 def _resolve_cast_portraits(ep_dir: Path, characters: list[str]) -> tuple[list[Path], list[str]]:
-    """Map shot.characters → cast reference image paths via cast.json.
-
-    Returns (resolved_paths, missing_names). Reuses the exact ``image_local``
-    the renderer fed the model so cast_match compares like-for-like. Falls
-    back to scanning cast folders if cast.json lacks an entry.
-    """
     if not characters:
         return [], []
     cast_path = ep_dir / "cast.json"
@@ -124,11 +83,15 @@ def _resolve_cast_portraits(ep_dir: Path, characters: list[str]) -> tuple[list[P
     if cast_path.exists():
         try:
             data = json.loads(cast_path.read_text(encoding="utf-8"))
-            for c in data.get("characters", []) or []:
-                name = c.get("name")
-                img = c.get("image_local")
-                if name and img:
-                    by_name[name] = img
+            if isinstance(data, dict):
+                records = data.get("characters") if isinstance(data.get("characters"), list) else list(data.values())
+                for c in records:
+                    if not isinstance(c, dict):
+                        continue
+                    name = c.get("name")
+                    img = c.get("image_local") or ((c.get("images") or [None])[0])
+                    if name and img:
+                        by_name[name] = img
         except (json.JSONDecodeError, OSError):
             pass
 
@@ -148,29 +111,8 @@ def _resolve_cast_portraits(ep_dir: Path, characters: list[str]) -> tuple[list[P
     return resolved, missing
 
 
-def _scan_for_portrait(ep_dir: Path, character: str) -> Path | None:
-    """Best-effort: find a cast reference under cast/<character>/ (episode then project)."""
-    candidates = [
-        ep_dir / "cast" / character,
-        ep_dir.parent / "cast" / character,
-    ]
-    for folder in candidates:
-        if not folder.is_dir():
-            continue
-        imgs = sorted(p for p in folder.iterdir()
-                      if p.is_file() and p.suffix.lower() in _IMAGE_EXTS)
-        if imgs:
-            return imgs[0]
-    return None
-
-
-# ------------------------------------------------------------------- omni parsing
-
-def _coerce_scores(obj: object) -> dict | None:
-    """If obj is a mapping carrying all six axes, normalise it; else None."""
-    if not isinstance(obj, dict):
-        return None
-    if not all(k in obj for k in AXES):
+def _coerce_scores(obj: object) -> dict[str, Any] | None:
+    if not isinstance(obj, dict) or not all(k in obj for k in AXES):
         return None
     breakdown: dict[str, float] = {}
     for k in AXES:
@@ -188,7 +130,6 @@ def _coerce_scores(obj: object) -> dict | None:
 
 
 def _iter_json_objects(text: str):
-    """Yield top-level balanced ``{...}`` substrings from arbitrary text."""
     depth = 0
     start = -1
     in_str = False
@@ -212,11 +153,10 @@ def _iter_json_objects(text: str):
             if depth > 0:
                 depth -= 1
                 if depth == 0 and start >= 0:
-                    yield text[start:i + 1]
+                    yield text[start : i + 1]
 
 
-def _search_scores(node: object, _depth: int = 0) -> dict | None:
-    """Recursively hunt for the 6-axis object inside parsed/embedded JSON."""
+def _search_scores(node: object, _depth: int = 0) -> dict[str, Any] | None:
     if _depth > 6:
         return None
     direct = _coerce_scores(node)
@@ -233,9 +173,7 @@ def _search_scores(node: object, _depth: int = 0) -> dict | None:
             if found:
                 return found
     elif isinstance(node, str):
-        s = node.strip()
-        # strip ```json fences the model sometimes adds despite instructions
-        s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s).strip()
+        s = re.sub(r"^```(?:json)?\s*|\s*```$", "", node.strip()).strip()
         if "{" in s:
             try:
                 return _search_scores(json.loads(s), _depth + 1)
@@ -250,12 +188,7 @@ def _search_scores(node: object, _depth: int = 0) -> dict | None:
     return None
 
 
-def parse_omni_output(stdout: str) -> dict | None:
-    """Extract the 6-axis review from ``bl omni`` stdout, however it's wrapped.
-
-    Handles: raw model JSON, ``--output json`` envelopes that nest the model
-    text under content/text/output/..., and fenced or prose-wrapped JSON.
-    """
+def parse_omni_output(stdout: str) -> dict[str, Any] | None:
     text = (stdout or "").strip()
     if not text:
         return None
@@ -263,7 +196,6 @@ def parse_omni_output(stdout: str) -> dict | None:
         return _search_scores(json.loads(text))
     except (json.JSONDecodeError, ValueError):
         pass
-    # Not valid JSON as a whole — scan for embedded objects.
     for cand in _iter_json_objects(text):
         try:
             got = _coerce_scores(json.loads(cand))
@@ -274,10 +206,7 @@ def parse_omni_output(stdout: str) -> dict | None:
     return None
 
 
-# ------------------------------------------------------------------------- scoring
-
-def _build_message(*, shot_id: str, characters: list[str], prompt: str,
-                   duration: int, thr: float) -> str:
+def _build_message(*, shot_id: str, characters: list[str], prompt: str, duration: int, thr: float) -> str:
     chars = ", ".join(characters) if characters else "no specified characters (cast_match: undeclared characters should not appear)"
     return (
         f"Score this video on 6 axes (0-10). Output strict JSON: "
@@ -288,13 +217,8 @@ def _build_message(*, shot_id: str, characters: list[str], prompt: str,
     )
 
 
-def _run_omni(cmd: list[str], *, timeout: int) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        cmd, capture_output=True, text=True, timeout=timeout, cwd=str(_REPO_ROOT),
-    )
-
-
 def score_clip(
+    profile: ModelProfile,
     *,
     ep_dir: Path,
     shot_id: str,
@@ -303,119 +227,100 @@ def score_clip(
     characters: list[str] | None,
     prompt: str,
     duration: int,
-) -> dict | None:
-    """Score one rendered clip on the 6 rubric axes via ``./scripts/bl omni``.
-
-    Returns a review dict ready to embed into the shot's attempt record, or
-    ``None`` when review is disabled. On any hard failure it returns a review
-    with ``verdict="ERROR"`` (and ``score=None``) rather than raising — a
-    render must never be *lost* just because the judge was unreachable; the
-    unified quality gate surfaces ERROR/UNKNOWN reviews so they aren't
-    silently treated as passes.
-
-    Side effect: writes the sidecar ``reviews/<shot>-ver<N>.json``.
-    """
+) -> dict[str, Any] | None:
     if not review_enabled():
         return None
 
-    characters = characters or []
+    char_list = characters or []
     thr = threshold()
     ts = datetime.now(timezone.utc).isoformat()
     reviews_dir = ep_dir / "reviews"
     reviews_dir.mkdir(parents=True, exist_ok=True)
 
-    def _finalize(review: dict) -> dict:
-        review.setdefault("shot_id", shot_id)
-        review.setdefault("version", version)
-        review.setdefault("ts", ts)
-        review.setdefault("threshold", thr)
+    def _finalize(rev: dict[str, Any]) -> dict[str, Any]:
+        rev.setdefault("shot_id", shot_id)
+        rev.setdefault("version", version)
+        rev.setdefault("ts", ts)
+        rev.setdefault("threshold", thr)
         try:
             (reviews_dir / f"{shot_id}-ver{version}.json").write_text(
-                json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8",
+                json.dumps(rev, ensure_ascii=False, indent=2),
+                encoding="utf-8",
             )
         except OSError as e:
-            print(f"warn: could not write review sidecar for {shot_id} v{version}: {e}",
-                  file=sys.stderr)
-        return review
+            print(f"warn: could not write review sidecar for {shot_id} v{version}: {e}", file=sys.stderr)
+        return rev
 
     if not _RUBRIC.exists():
-        return _finalize({
-            "score": None, "verdict": "ERROR",
-            "error": f"rubric not found at {_RUBRIC}",
-        })
-    if not _BL_WRAPPER.exists():
-        return _finalize({
-            "score": None, "verdict": "ERROR",
-            "error": f"bl wrapper not found at {_BL_WRAPPER}",
-        })
+        return _finalize({"score": None, "verdict": "ERROR", "error": f"rubric not found at {_RUBRIC}"})
     if not Path(video_path).exists():
-        return _finalize({
-            "score": None, "verdict": "ERROR",
-            "error": f"clip not found at {video_path}",
-        })
+        return _finalize({"score": None, "verdict": "ERROR", "error": f"clip not found at {video_path}"})
 
-    portraits, missing = _resolve_cast_portraits(ep_dir, characters)
+    portraits, missing = _resolve_cast_portraits(ep_dir, char_list)
     if missing:
-        print(f"warn: review {shot_id} v{version}: no cast reference image for {missing} "
-              f"(cast_match will be weaker)", file=sys.stderr)
+        print(f"warn: review {shot_id} v{version}: no cast reference image for {missing}", file=sys.stderr)
 
-    cmd: list[str] = [str(_BL_WRAPPER), "omni"]
-    model = _omni_model_override()
-    if model:
-        cmd += ["--model", model]
-    cmd += ["--system", _RUBRIC.read_text(encoding="utf-8")]
-    cmd += ["--message", _build_message(
-        shot_id=shot_id, characters=characters, prompt=prompt,
-        duration=duration, thr=thr,
-    )]
-    cmd += ["--video", str(Path(video_path).resolve())]
-    for p in portraits:
-        cmd += ["--image", str(p.resolve())]
-    cmd += ["--text-only", "--output", "json"]
-
-    # Tag the bl-wrapper log line as a review call.
     os.environ["VIRAL_PHASE"] = "review"
     os.environ["VIRAL_SHOT"] = shot_id
     os.environ["VIRAL_ATTEMPT"] = str(version)
 
-    timeout = _timeout_s()
+    provider = get_provider(profile.provider)
+    model_override = _omni_model_override()
+    rubric_text = _RUBRIC.read_text(encoding="utf-8")
+    message = _build_message(shot_id=shot_id, characters=char_list, prompt=prompt, duration=duration, thr=thr)
+    timeout = settings.review_timeout_s()
+
     last_err = ""
-    # Up to 2 attempts: the model occasionally emits malformed / 5-axis JSON.
-    for attempt in range(2):
+    for _ in range(2):
+        req_payload = {
+            "shot_id": shot_id,
+            "model": model_override,
+            "system": rubric_text,
+            "message": message,
+            "video_path": str(Path(video_path).resolve()),
+            "images": [str(p.resolve()) for p in portraits],
+            "timeout": timeout,
+        }
         try:
-            proc = _run_omni(cmd, timeout=timeout)
+            res = provider.invoke_service(profile, "review", req_payload)
         except subprocess.TimeoutExpired:
-            last_err = f"bl omni timed out after {timeout}s"
+            last_err = f"omni review timed out after {timeout}s"
             continue
-        if proc.returncode != 0:
-            last_err = f"bl omni exited {proc.returncode}: {proc.stderr[-500:].strip()}"
-            # If the model flag was rejected, retry once without it.
-            if model and "--model" in cmd and "model" in (proc.stderr or "").lower():
-                idx = cmd.index("--model")
-                del cmd[idx:idx + 2]
-                model = None
+        except RuntimeError as exc:
+            last_err = str(exc)
+            if model_override and "model" in last_err.lower():
+                model_override = None
             continue
-        parsed = parse_omni_output(proc.stdout)
+        stdout = str(res.get("text") or "")
+        parsed = parse_omni_output(stdout)
         if parsed:
             breakdown = parsed["breakdown"]
             score = round(sum(breakdown.values()) / len(AXES), 2)
-            # Single-axis veto: any axis <= 5 forces REJECT regardless of avg.
-            veto_floor = _veto_floor()
-            vetoed_axes = [k for k, v in breakdown.items() if v <= veto_floor]
-            if vetoed_axes:
-                verdict = "REJECT"
-            elif score >= thr:
-                verdict = "ACCEPT"
-            else:
-                verdict = "REJECT"
-            return _finalize({
-                "score": score,
-                "breakdown": breakdown,
-                "verdict": verdict,
-                "model_verdict": parsed.get("verdict") or None,
-                "critique": parsed.get("critique", ""),
-                "vetoed_axes": vetoed_axes if vetoed_axes else None,
-            })
-        last_err = f"could not parse 6-axis JSON from omni output: {proc.stdout[-400:].strip()}"
+            vetoed_axes = [k for k, v in breakdown.items() if v <= _veto_floor()]
+            verdict = "REJECT" if vetoed_axes or score < thr else "ACCEPT"
+            return _finalize(
+                {
+                    "score": score,
+                    "breakdown": breakdown,
+                    "verdict": verdict,
+                    "model_verdict": parsed.get("verdict") or None,
+                    "critique": parsed.get("critique", ""),
+                    "vetoed_axes": vetoed_axes if vetoed_axes else None,
+                }
+            )
+        last_err = f"could not parse 6-axis JSON from omni output: {stdout[-400:].strip()}"
 
     return _finalize({"score": None, "verdict": "ERROR", "error": last_err})
+
+
+def execute_review(profile: ModelProfile | None, **kwargs: Any) -> dict[str, Any]:
+    if profile is None or profile.provider == "agent":
+        return dict(verdict="PENDING", score=None)
+    req = ServiceRequest("review", kwargs)
+    req.validate()
+    if profile.key == "omni":
+        data = score_clip(profile, **kwargs) or dict(verdict="PENDING", score=None)
+    else:
+        data = get_provider(profile.provider).invoke_service(profile, "review", kwargs)
+        req.verify(data)
+    return data if data.get("verdict") in ("PENDING", "ERROR") else validate_review(data)

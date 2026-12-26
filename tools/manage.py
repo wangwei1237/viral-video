@@ -50,7 +50,7 @@ def deps():
     os.environ["HOMEBREW_NO_AUTO_UPDATE"]="1"
     os.environ["HOMEBREW_NO_INSTALL_UPGRADE"]="1"
     brew=shutil.which('brew')
-    for tool,formula in [('uv','uv'),('ffmpeg','ffmpeg'),('node','node'),('openai','openai')]:
+    for tool,formula in [('ffmpeg','ffmpeg'),('node','node'),('openai','openai')]:
         if not shutil.which(tool) and brew:
             run(brew,'install',*(['--cask'] if tool=='openai' else []),formula)
     if not shutil.which('bl') and shutil.which('npm'):
@@ -68,7 +68,7 @@ def doctor():
     def probe(*cmd):
         try: return sp.check_output(cmd,stderr=sp.STDOUT,text=True,timeout=20)
         except (OSError,sp.SubprocessError): return ''
-    for name in ['git','uv','ffmpeg','ffprobe']: check(name,shutil.which(name))
+    for name in ['git','ffmpeg','ffprobe']: check(name,shutil.which(name))
     check('Pillow',probe('python3','-c','import PIL; print(PIL.__version__)'))
     check('FFmpeg libass',' ass ' in probe('ffmpeg','-hide_banner','-filters'))
     for tool in ('bl','openai'):

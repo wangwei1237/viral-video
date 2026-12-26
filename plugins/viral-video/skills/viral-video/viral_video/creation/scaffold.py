@@ -1,67 +1,13 @@
-# /// script
-# requires-python = ">=3.10"
-# dependencies = []
-# ///
-"""
-scaffold.py — generate templates for episodes, scenes, lore, cast, sets, props.
-
-Subcommands:
-    episode --init          mkdir scaffold for projects/<p>/<ep>/
-    lore --title "<title>"  scaffold projects/<p>/lore.md
-    scene --num N           scaffold scenes/scene-NN.md (mode-specific)
-    cast --name "陆辰"      scaffold cast folder + cast.md template
-    cast --fork --name "陆辰" --drop-portraits   copy project cast to episode tier
-                                                and optionally delete copied reference images
-    set --name "客栈-白天"   scaffold movie-set folder + set.md
-    prop --name "红包-完整"  scaffold prop folder + prop.md
-    cast-init               rebuild cast.json from project + episode tiers
-    set-init                rebuild movie_set.json
-    prop-init               rebuild props.json
-    manifests               cast-init + set-init + prop-init
-    mood-anchor             print lore.mood_anchor for piping into bl prompts
-
-Respects VIRAL_PROJECT / VIRAL_EPISODE env vars.
-Pass --episode to flag cast/set/prop as episode-tier.
-"""
+"""Project and episode template scaffolding and three-pillar manifest indexing."""
 from __future__ import annotations
 
-if __name__ == '__main__':
-    import sys
-    from pathlib import Path
-    sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 import argparse
 import json
-import os
 import shutil
 import sys
 from pathlib import Path
 
-_HERE = Path(__file__).resolve().parent
-
-from viral_video.core.env import load_pwd_dotenv  # noqa: E402
-
-load_pwd_dotenv()
-
-
-from viral_video.core.context import current
-
-def _project_dir(): return current().project
-def _episode_dir(required=True): return current().episode
-def _projects_root(): return current().project.parent
-
-def cmd_episode(args: argparse.Namespace) -> int:
-    ep_dir = _episode_dir()
-    for sub in ("scenes", "clips", "frames", "reviews", "logs", "final",
-                "cast", "movie-set", "props"):
-        (ep_dir / sub).mkdir(parents=True, exist_ok=True)
-    proj_dir = _project_dir()
-    for sub in ("cast", "movie-set", "props", "bgm"):
-        (proj_dir / sub).mkdir(parents=True, exist_ok=True)
-    print(f"scaffold ready at {ep_dir}/")
-    return 0
-
-
-# ---------------------------------------------------------------------- lore
+from viral_video.core.context import ProductionContext
 
 LORE_TEMPLATE = """\
 ---
@@ -69,7 +15,7 @@ title: "{title}"
 mood_anchor: "TBD — one-line visual style anchor, appended to every shot prompt"
 visual_style: "TBD — overall art direction (photoreal / cartoon / painterly / cyberpunk / ...)"
 genre: "TBD"
-duration_target_s: 180
+duration_target_s: 45
 forbidden:
   - gore
   - explicit content
@@ -86,64 +32,20 @@ imagery_system:
 
 ## Protagonist arc
 
-(Each character's core drive and long-term arc.)
+(Each character's core drive and narrative arc.)
 
 ## Visual anchor
 
-`mood_anchor` is this project's most important visual-consistency lever — it is
-appended to **every** shot prompt. Write it like a product tagline:
-- Too broad: "cinematic"
-- Too specific: "50mm lens, F1.8, 5600K white balance, Bayer filter"
-- Just right: "warm streetlamps + shallow depth of field + wet pavement reflections, 90s Hong Kong film texture"
+`mood_anchor` is appended to every shot prompt for cross-shot visual cohesion.
+Example: "warm streetlamps + shallow depth of field + wet pavement reflections, 90s Hong Kong film texture"
 """
-
-
-def cmd_lore(args: argparse.Namespace) -> int:
-    proj_dir = _project_dir()
-    proj_dir.mkdir(parents=True, exist_ok=True)
-    lore = proj_dir / "lore.md"
-    if lore.exists() and not args.force:
-        print(f"{lore} already exists. Use --force to overwrite.", file=sys.stderr)
-        return 1
-    lore.write_text(LORE_TEMPLATE.format(title=args.title or proj_dir.name))
-    print(f"wrote {lore} — edit mood_anchor before any drafting")
-    return 0
-
-
-def cmd_mood_anchor(args: argparse.Namespace) -> int:
-    """Print lore.mood_anchor for piping into bl prompts."""
-    lore = _project_dir() / "lore.md"
-    if not lore.exists():
-        print("", end="")
-        return 0
-    # Crude frontmatter parse — no PyYAML dep
-    text = lore.read_text()
-    if not text.startswith("---"):
-        return 0
-    try:
-        end = text.index("---", 3)
-        fm = text[3:end]
-    except ValueError:
-        return 0
-    for line in fm.splitlines():
-        line = line.strip()
-        if line.startswith("mood_anchor:"):
-            val = line.split(":", 1)[1].strip()
-            if val.startswith('"') and val.endswith('"'):
-                val = val[1:-1]
-            print(val, end="")
-            return 0
-    return 0
-
-
-# --------------------------------------------------------------------- scene
 
 DRAMA_TEMPLATE = """\
 ## Scene {n} — <location> (<time of day>)
 
 **Characters**: <characters from cast.json>
 **Pacing**: <external pace> (external) + <internal pace> (internal)
-**Estimated duration**: 30s
+**Estimated duration**: 15s
 **Backstory**: <one sentence — what characters carry into this scene>
 
 **Plot**:
@@ -159,40 +61,23 @@ NARRATION_TEMPLATE = """\
 
 **Type**: narration
 **Characters**: <characters appearing in any beat>
-**Estimated duration**: 30s
+**Estimated duration**: 15s
 **Backstory**: <one sentence>
 
 **Beats**:
-1. **Narration**: "<≤60 words, third-person narration>"
+1. **Narration**: "<concise narration beat>"
    **Visual**: <filmable action + suggested duration 4s>
 2. **Dialogue**:
    - <Character>: "<line>"
-   **Visual**: <filmable action + suggested duration 12s>
+   **Visual**: <filmable action + suggested duration 8s>
 """
-
-
-def cmd_scene(args: argparse.Namespace) -> int:
-    ep_dir = _episode_dir()
-    (ep_dir / "scenes").mkdir(parents=True, exist_ok=True)
-    n = int(args.num)
-    f = ep_dir / "scenes" / f"scene-{n:02d}.md"
-    if f.exists() and not args.force:
-        print(f"{f} already exists. Use --force to overwrite.", file=sys.stderr)
-        return 1
-    tpl = NARRATION_TEMPLATE if args.mode == "narration" else DRAMA_TEMPLATE
-    f.write_text(tpl.format(n=n))
-    print(f"wrote {f}")
-    return 0
-
-
-# ---------------------------------------------------------------------- cast
 
 CAST_MD_TEMPLATE = """\
 ---
 name: "{name}"
 age: "TBD"
 gender: "TBD"
-visual_anchor: "TBD — one-line appearance for cast reference-sheet t2i"
+visual_anchor: "TBD — one-line appearance for cast reference-sheet generation"
 voice_traits: "TBD"
 dont:
   - "forbidden looks / wardrobe"
@@ -202,63 +87,12 @@ dont:
 
 ## Personality
 
-(A few sentences on personality arc, catchphrases, and motivation.)
+(A few sentences on personality, speech habits, and motivation.)
 
 ## Visual anchor
 
-`visual_anchor` should paste directly into a t2i prompt.
-Default to a full-body standing character sheet / three-view reference,
-not a face-only or front-only portrait.
-Example: "a three-view drawing of a person and annotate it with an AI-generated, non-real-person watermark on the bottom, 28-year-old man, short hair, dark T-shirt, full-body character reference sheet, front view, side view, back view, same face and costume in all views, plain background, no other readable text."
+`visual_anchor` describes a full-body standing character reference sheet (front, side, back views, consistent face and wardrobe, clean neutral background, no text overlays).
 """
-
-
-def cmd_cast(args: argparse.Namespace) -> int:
-    if args.fork:
-        return _cast_fork(args)
-    base = _episode_dir() if args.episode else _project_dir()
-    cast_dir = base / "cast" / args.name
-    cast_dir.mkdir(parents=True, exist_ok=True)
-    md = cast_dir / "cast.md"
-    if md.exists() and not args.force:
-        print(f"{md} already exists. Use --force to overwrite.", file=sys.stderr)
-        return 1
-    md.write_text(CAST_MD_TEMPLATE.format(name=args.name))
-    print(f"scaffolded {cast_dir}/")
-    print(f"  → edit {md}")
-    print(f"  → drop one or more cast reference images into {cast_dir}/")
-    print(f"  → then run: uv run scripts/scaffold.py cast-init")
-    return 0
-
-
-def _cast_fork(args: argparse.Namespace) -> int:
-    if not args.name:
-        print("ERROR: --name required for --fork", file=sys.stderr)
-        return 2
-    src = _project_dir() / "cast" / args.name
-    dst = _episode_dir() / "cast" / args.name
-    if not src.exists():
-        print(f"ERROR: project cast {src} does not exist", file=sys.stderr)
-        return 2
-    if dst.exists() and not args.force:
-        print(f"{dst} already exists. Use --force to overwrite.", file=sys.stderr)
-        return 1
-    if dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(src, dst)
-    if args.drop_portraits:
-        for png in dst.glob("*.png"):
-            png.unlink()
-        for jpg in dst.glob("*.jpg"):
-            jpg.unlink()
-        print(f"  dropped cast reference images from {dst}/")
-    print(f"forked {src} → {dst}")
-    print(f"  next: ./scripts/bl image edit ... --out-dir {dst}/")
-    print(f"        uv run scripts/scaffold.py cast-init")
-    return 0
-
-
-# ---------------------------------------------------------------------- set
 
 SET_MD_TEMPLATE = """\
 ---
@@ -274,27 +108,8 @@ weather: "TBD"
 
 ## Set description
 
-(Materials, layout, key props, visual signature. One sentence reusable in a t2i prompt is ideal.)
+(Materials, spatial layout, key architectural elements, and lighting signature.)
 """
-
-
-def cmd_set(args: argparse.Namespace) -> int:
-    base = _episode_dir() if args.episode else _project_dir()
-    set_dir = base / "movie-set" / args.name
-    set_dir.mkdir(parents=True, exist_ok=True)
-    md = set_dir / "set.md"
-    if md.exists() and not args.force:
-        print(f"{md} already exists. Use --force to overwrite.", file=sys.stderr)
-        return 1
-    md.write_text(SET_MD_TEMPLATE.format(name=args.name))
-    print(f"scaffolded {set_dir}/")
-    print(f"  → edit {md} (pin time_of_day / lighting / color_grade)")
-    print(f"  → drop a reference image into {set_dir}/ (or use bl image generate)")
-    print(f"  → then run: uv run scripts/scaffold.py set-init")
-    return 0
-
-
-# --------------------------------------------------------------------- prop
 
 PROP_MD_TEMPLATE = """\
 ---
@@ -306,51 +121,29 @@ state: "TBD — intact / crumpled / torn / closed / open / ..."
 
 ## Prop description
 
-(Material, color, shape, key details.)
-
-⚠ One folder = one narrative state. If the same item has multiple states
-   (intact → crumpled → torn), each state is a **separate folder**:
-   红包-完整 / 红包-起皱 / 红包-撕碎.
+(Material, color, shape, scale, and distinguishing details. One folder = one narrative state.)
 """
 
 
-def cmd_prop(args: argparse.Namespace) -> int:
-    base = _episode_dir() if args.episode else _project_dir()
-    prop_dir = base / "props" / args.name
-    prop_dir.mkdir(parents=True, exist_ok=True)
-    md = prop_dir / "prop.md"
-    if md.exists() and not args.force:
-        print(f"{md} already exists. Use --force to overwrite.", file=sys.stderr)
-        return 1
-    md.write_text(PROP_MD_TEMPLATE.format(name=args.name))
-    print(f"scaffolded {prop_dir}/")
-    print(f"  → edit {md}")
-    print(f"  → drop a reference image into {prop_dir}/ (or use bl image generate)")
-    print(f"  → then run: uv run scripts/scaffold.py prop-init")
-    return 0
-
-
-# ------------------------------------------------- manifest rebuild commands
-
 def _scan_tier_folders(tier_dir: Path, key_files: list[str]) -> dict[str, dict]:
-    """Scan tier/<name>/ folders, return {name: {md_path, images, voice?}}."""
     out: dict[str, dict] = {}
     if not tier_dir.exists():
         return out
     for sub in sorted(tier_dir.iterdir()):
-        if not sub.is_dir():
+        if not sub.is_dir() or sub.name.startswith("."):
             continue
-        md = None
-        for kf in key_files:
-            cand = sub / kf
-            if cand.exists():
-                md = cand
-                break
-        images = sorted([str(p) for p in sub.glob("*.png")] +
-                        [str(p) for p in sub.glob("*.jpg")])
-        voices = sorted([str(p) for p in sub.glob("*.mp3")] +
-                        [str(p) for p in sub.glob("*.wav")] +
-                        [str(p) for p in sub.glob("*.m4a")])
+        md = next((sub / kf for kf in key_files if (sub / kf).exists()), None)
+        images = sorted(
+            [str(p) for p in sub.glob("*.png")]
+            + [str(p) for p in sub.glob("*.jpg")]
+            + [str(p) for p in sub.glob("*.jpeg")]
+            + [str(p) for p in sub.glob("*.webp")]
+        )
+        voices = sorted(
+            [str(p) for p in sub.glob("*.mp3")]
+            + [str(p) for p in sub.glob("*.wav")]
+            + [str(p) for p in sub.glob("*.m4a")]
+        )
         out[sub.name] = {
             "name": sub.name,
             "md_path": str(md) if md else None,
@@ -361,108 +154,184 @@ def _scan_tier_folders(tier_dir: Path, key_files: list[str]) -> dict[str, dict]:
     return out
 
 
-def _merge_tiers(project_tier: dict, episode_tier: dict) -> dict:
-    """Episode tier overrides project tier on name collision."""
-    merged = dict(project_tier)
-    merged.update(episode_tier)
-    return merged
+def build_manifests(ctx: ProductionContext, *, pillars: tuple[str, ...] = ("cast", "set", "prop")) -> dict[str, Path]:
+    proj_dir = ctx.project
+    ep_dir = ctx.episode
+    ep_dir.mkdir(parents=True, exist_ok=True)
+    written: dict[str, Path] = {}
+    specs = {
+        "cast": ("cast", ["cast.md", "soul.md"], "cast.json", "characters"),
+        "set": ("movie-set", ["set.md"], "movie_set.json", "sets"),
+        "prop": ("props", ["prop.md"], "props.json", "props"),
+    }
+    for key in pillars:
+        folder, cards, out_name, label = specs[key]
+        merged = {
+            **_scan_tier_folders(proj_dir / folder, cards),
+            **_scan_tier_folders(ep_dir / folder, cards),
+        }
+        out_path = ep_dir / out_name
+        out_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"wrote {out_path} ({len(merged)} {label})")
+        written[key] = out_path
+    return written
 
 
-def cmd_cast_init(args: argparse.Namespace) -> int:
-    proj = _scan_tier_folders(_project_dir() / "cast", ["cast.md", "soul.md"])
-    ep_dir = _episode_dir(required=False) if os.environ.get("VIRAL_EPISODE") else None
-    epi = _scan_tier_folders(ep_dir / "cast", ["cast.md", "soul.md"]) if ep_dir else {}
-    merged = _merge_tiers(proj, epi)
-    out_path = (ep_dir or _project_dir()) / "cast.json"
-    out_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2))
-    print(f"wrote {out_path} ({len(merged)} characters)")
-    return 0
+def run_scaffold(ctx: ProductionContext, argv: list[str] | tuple[str, ...]) -> int:
+    proj_dir = ctx.project
+    ep_dir = ctx.episode
+    proj_name = proj_dir.name
 
-
-def cmd_set_init(args: argparse.Namespace) -> int:
-    proj = _scan_tier_folders(_project_dir() / "movie-set", ["set.md"])
-    ep_dir = _episode_dir(required=False) if os.environ.get("VIRAL_EPISODE") else None
-    epi = _scan_tier_folders(ep_dir / "movie-set", ["set.md"]) if ep_dir else {}
-    merged = _merge_tiers(proj, epi)
-    out_path = (ep_dir or _project_dir()) / "movie_set.json"
-    out_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2))
-    print(f"wrote {out_path} ({len(merged)} sets)")
-    return 0
-
-
-def cmd_prop_init(args: argparse.Namespace) -> int:
-    proj = _scan_tier_folders(_project_dir() / "props", ["prop.md"])
-    ep_dir = _episode_dir(required=False) if os.environ.get("VIRAL_EPISODE") else None
-    epi = _scan_tier_folders(ep_dir / "props", ["prop.md"]) if ep_dir else {}
-    merged = _merge_tiers(proj, epi)
-    out_path = (ep_dir or _project_dir()) / "props.json"
-    out_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2))
-    print(f"wrote {out_path} ({len(merged)} props)")
-    return 0
-
-
-def cmd_manifests(args: argparse.Namespace) -> int:
-    rc = cmd_cast_init(args)
-    rc |= cmd_set_init(args)
-    rc |= cmd_prop_init(args)
-    return rc
-
-
-# ----------------------------------------------------------------------- main
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description="Scaffold episode folders, cards, and three-pillar manifests.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_ep = sub.add_parser("episode")
     p_ep.add_argument("--init", action="store_true")
-    p_ep.set_defaults(fn=cmd_episode)
 
     p_lore = sub.add_parser("lore")
     p_lore.add_argument("--title", default=None)
     p_lore.add_argument("--force", action="store_true")
-    p_lore.set_defaults(fn=cmd_lore)
 
     p_scene = sub.add_parser("scene")
     p_scene.add_argument("--num", required=True, type=int)
     p_scene.add_argument("--mode", choices=["drama", "narration"], default="drama")
     p_scene.add_argument("--force", action="store_true")
-    p_scene.set_defaults(fn=cmd_scene)
 
     p_cast = sub.add_parser("cast")
     p_cast.add_argument("--name", required=True)
-    p_cast.add_argument("--episode", action="store_true",
-                        help="put under episode tier instead of project tier")
-    p_cast.add_argument("--fork", action="store_true",
-                        help="copy project cast to episode tier")
-    p_cast.add_argument("--drop-portraits", action="store_true",
-                        help="when --fork, delete copied cast reference images to force regen")
+    p_cast.add_argument("--episode", action="store_true")
+    p_cast.add_argument("--fork", action="store_true")
+    p_cast.add_argument("--drop-portraits", action="store_true")
     p_cast.add_argument("--force", action="store_true")
-    p_cast.set_defaults(fn=cmd_cast)
 
     p_set = sub.add_parser("set")
     p_set.add_argument("--name", required=True)
     p_set.add_argument("--episode", action="store_true")
     p_set.add_argument("--force", action="store_true")
-    p_set.set_defaults(fn=cmd_set)
 
     p_prop = sub.add_parser("prop")
     p_prop.add_argument("--name", required=True)
     p_prop.add_argument("--episode", action="store_true")
     p_prop.add_argument("--force", action="store_true")
-    p_prop.set_defaults(fn=cmd_prop)
 
-    for name, fn in [("cast-init", cmd_cast_init), ("set-init", cmd_set_init),
-                     ("prop-init", cmd_prop_init), ("manifests", cmd_manifests)]:
-        p = sub.add_parser(name)
-        p.set_defaults(fn=fn)
+    for name in ("cast-init", "set-init", "prop-init", "manifests", "mood-anchor"):
+        sub.add_parser(name)
 
-    p_ma = sub.add_parser("mood-anchor")
-    p_ma.set_defaults(fn=cmd_mood_anchor)
+    args = ap.parse_args(list(argv))
 
-    args = ap.parse_args()
-    return args.fn(args)
+    if args.cmd == "episode":
+        for folder in ("scenes", "clips", "frames", "reviews", "logs", "final", "cast", "movie-set", "props"):
+            (ep_dir / folder).mkdir(parents=True, exist_ok=True)
+        for folder in ("cast", "movie-set", "props", "bgm"):
+            (proj_dir / folder).mkdir(parents=True, exist_ok=True)
+        print(f"scaffold ready at {ep_dir}/")
+        return 0
 
+    if args.cmd == "lore":
+        proj_dir.mkdir(parents=True, exist_ok=True)
+        lore = proj_dir / "lore.md"
+        if lore.exists() and not args.force:
+            print(f"{lore} already exists. Use --force to overwrite.", file=sys.stderr)
+            return 1
+        lore.write_text(LORE_TEMPLATE.format(title=args.title or proj_name), encoding="utf-8")
+        print(f"wrote {lore} — edit mood_anchor before drafting scenes")
+        return 0
 
-if __name__ == "__main__":
-    sys.exit(main())
+    if args.cmd == "mood-anchor":
+        lore = proj_dir / "lore.md"
+        if lore.exists():
+            text = lore.read_text(encoding="utf-8")
+            if text.startswith("---"):
+                try:
+                    end = text.index("---", 3)
+                    for line in text[3:end].splitlines():
+                        line = line.strip()
+                        if line.startswith("mood_anchor:"):
+                            val = line.split(":", 1)[1].strip().strip('"')
+                            print(val, end="")
+                            break
+                except ValueError:
+                    pass
+        return 0
+
+    if args.cmd == "scene":
+        (ep_dir / "scenes").mkdir(parents=True, exist_ok=True)
+        f = ep_dir / "scenes" / f"scene-{int(args.num):02d}.md"
+        if f.exists() and not args.force:
+            print(f"{f} already exists. Use --force to overwrite.", file=sys.stderr)
+            return 1
+        tpl = NARRATION_TEMPLATE if args.mode == "narration" else DRAMA_TEMPLATE
+        f.write_text(tpl.format(n=int(args.num)), encoding="utf-8")
+        print(f"wrote {f}")
+        return 0
+
+    if args.cmd == "cast":
+        if args.fork:
+            src = proj_dir / "cast" / args.name
+            dst = ep_dir / "cast" / args.name
+            if not src.exists():
+                print(f"ERROR: project cast {src} does not exist", file=sys.stderr)
+                return 2
+            if dst.exists() and not args.force:
+                print(f"{dst} already exists. Use --force to overwrite.", file=sys.stderr)
+                return 1
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+            if args.drop_portraits:
+                for ext in ("*.png", "*.jpg", "*.jpeg", "*.webp"):
+                    for img in dst.glob(ext):
+                        img.unlink()
+                print(f"  dropped cast reference images from {dst}/")
+            print(f"forked {src} -> {dst}")
+            print(f"  next: generate/edit reference image into {dst}/ and run `viral {proj_name} scaffold manifests`")
+            return 0
+        base = ep_dir if args.episode else proj_dir
+        target_dir = base / "cast" / args.name
+        target_dir.mkdir(parents=True, exist_ok=True)
+        md = target_dir / "cast.md"
+        if md.exists() and not args.force:
+            print(f"{md} already exists. Use --force to overwrite.", file=sys.stderr)
+            return 1
+        md.write_text(CAST_MD_TEMPLATE.format(name=args.name), encoding="utf-8")
+        print(f"scaffolded {target_dir}/ (next: add reference image and run `viral {proj_name} scaffold manifests`)")
+        return 0
+
+    if args.cmd == "set":
+        base = ep_dir if args.episode else proj_dir
+        target_dir = base / "movie-set" / args.name
+        target_dir.mkdir(parents=True, exist_ok=True)
+        md = target_dir / "set.md"
+        if md.exists() and not args.force:
+            print(f"{md} already exists. Use --force to overwrite.", file=sys.stderr)
+            return 1
+        md.write_text(SET_MD_TEMPLATE.format(name=args.name), encoding="utf-8")
+        print(f"scaffolded {target_dir}/ (next: add reference image and run `viral {proj_name} scaffold manifests`)")
+        return 0
+
+    if args.cmd == "prop":
+        base = ep_dir if args.episode else proj_dir
+        target_dir = base / "props" / args.name
+        target_dir.mkdir(parents=True, exist_ok=True)
+        md = target_dir / "prop.md"
+        if md.exists() and not args.force:
+            print(f"{md} already exists. Use --force to overwrite.", file=sys.stderr)
+            return 1
+        md.write_text(PROP_MD_TEMPLATE.format(name=args.name), encoding="utf-8")
+        print(f"scaffolded {target_dir}/ (next: add reference image and run `viral {proj_name} scaffold manifests`)")
+        return 0
+
+    if args.cmd == "cast-init":
+        build_manifests(ctx, pillars=("cast",))
+        return 0
+    if args.cmd == "set-init":
+        build_manifests(ctx, pillars=("set",))
+        return 0
+    if args.cmd == "prop-init":
+        build_manifests(ctx, pillars=("prop",))
+        return 0
+    if args.cmd == "manifests":
+        build_manifests(ctx, pillars=("cast", "set", "prop"))
+        return 0
+
+    return 0

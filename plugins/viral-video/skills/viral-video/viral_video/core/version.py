@@ -1,2 +1,2 @@
-VERSION="3.0.3"
-COMPILER_VERSION="storyboard-3.0"
+VERSION = "4.0.0"
+COMPILER_VERSION = "storyboard-4.0"

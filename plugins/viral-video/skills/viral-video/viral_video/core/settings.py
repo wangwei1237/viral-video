@@ -1,8 +1,10 @@
-"""Single source of truth for user configuration paths and runtime defaults."""
+"""Single source of truth for skill root, user config paths, workspace guards, and runtime defaults."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
+
+SKILL_ROOT: Path = Path(__file__).resolve().parents[2]
 
 
 def config_dir() -> Path:
@@ -12,8 +14,16 @@ def config_dir() -> Path:
         return Path(explicit).expanduser().resolve()
     xdg = os.getenv("XDG_CONFIG_HOME", "").strip()
     if xdg:
-        return (Path(xdg).expanduser().resolve() / "viral-video")
+        return Path(xdg).expanduser().resolve() / "viral-video"
     return (Path.home() / ".config/viral-video").resolve()
+
+
+def safe_workspace_path(path: Path | str) -> Path:
+    """Ensure project workspaces never write inside the skill directory or user config directory."""
+    resolved = Path(path).resolve()
+    if resolved.is_relative_to(SKILL_ROOT) or resolved.is_relative_to(config_dir()):
+        raise ValueError("Use a workspace outside the skill and user configuration")
+    return resolved
 
 
 def providers_file() -> Path:

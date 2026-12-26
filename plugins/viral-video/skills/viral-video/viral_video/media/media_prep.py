@@ -1,35 +1,18 @@
-"""Local preparation, trimming, framing, and registration of real image/video/audio media.
-
-Agent-first sourcing: the host agent retrieves real image/video/audio assets via its own
-web search / browser / download capabilities; this script performs deterministic local
-validation, trimming, framing, frame extraction, audio extraction, manifest logging, and
-optional shot registration into Viral's review queue.
-
-Subcommands:
-  image  <src_path_or_url> <out_img>  [--plan P] [--fit keep|cover|contain] [--min-side 480] [--manifest M]
-  video  <src_path_or_url> <out_mp4>  [--start S] [--end E | --duration D] [--mode ref|clip] [--plan P] [--fit keep|cover|contain] [--no-audio] [--register-shot ID --episode-dir DIR] [--manifest M]
-  audio  <src_path_or_url> <out_aud>  [--start S] [--end E | --duration D] [--trim-silence] [--normalize] [--sample-rate 48000] [--manifest M]
-  frame  <src_video>       <out_img>  [--time S] [--plan P] [--fit keep|cover|contain] [--manifest M]
-"""
+"""Local preparation, trimming, framing, and registration of real image/video/audio media."""
 from __future__ import annotations
 
-if __name__ == '__main__':
-    import sys
-    from pathlib import Path
-    sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 import argparse
 import datetime as dt
 import json
-import shutil
 import subprocess as sp
-import sys
 import tempfile
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from PIL import Image, ImageFilter, ImageOps
 
 from viral_video.domain.plan import mode, video_spec
+from viral_video.media.primitives import frame_image
+from viral_video.storage.registry import manifest as _append_manifest, register as _register_clip_shot
 
 UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -56,7 +39,7 @@ def _resolve_input(src: str, tmp_dir: Path, *, referer: str = "", timeout: int =
         return _download_to(src, tmp_dir / f"source{ext}", referer=referer, timeout=timeout)
     p = Path(src).expanduser().resolve()
     if not p.exists():
-        raise SystemExit(f"Input file not found: {p}")
+        raise ValueError(f"Input file not found: {p}")
     return p
 
 
@@ -68,45 +51,30 @@ def _probe(path: Path) -> dict:
     return json.loads(out)
 
 
-def frame_image(img: Image.Image, target_w: int, target_h: int, fit: str) -> Image.Image:
-    img = ImageOps.exif_transpose(img).convert("RGB")
-    if fit == "keep":
-        return img
-    if fit == "cover":
-        return ImageOps.fit(img, (target_w, target_h), method=Image.Resampling.LANCZOS, centering=(0.5, 0.35))
-    if fit == "contain":
-        bg = ImageOps.fit(img, (target_w, target_h), method=Image.Resampling.LANCZOS)
-        bg = bg.filter(ImageFilter.GaussianBlur(radius=max(18, round(min(target_w, target_h) / 36))))
-        fg = ImageOps.contain(img, (target_w, target_h), method=Image.Resampling.LANCZOS)
-        bg.paste(fg, ((target_w - fg.width) // 2, (target_h - fg.height) // 2))
-        return bg
-    raise ValueError(f"Unsupported fit mode: {fit}")
-
-
-from viral_video.storage.registry import manifest as _append_manifest, register as _register_clip_shot
-
 def _trim_flags(start: float | None, end: float | None, duration: float | None) -> tuple[list[str], list[str]]:
     if end is not None and duration is not None:
-        raise SystemExit("Specify at most one of --end or --duration")
+        raise ValueError("Specify at most one of --end or --duration")
     pre: list[str] = []
     post: list[str] = []
     if start is not None:
         if start < 0:
-            raise SystemExit("--start must be >= 0")
+            raise ValueError("--start must be >= 0")
         pre += ["-ss", f"{start:.3f}"]
     if end is not None:
         s0 = start or 0.0
         if end <= s0:
-            raise SystemExit("--end must be greater than --start")
+            raise ValueError("--end must be greater than --start")
         post += ["-t", f"{end - s0:.3f}"]
     elif duration is not None:
         if duration <= 0:
-            raise SystemExit("--duration must be > 0")
+            raise ValueError("--duration must be > 0")
         post += ["-t", f"{duration:.3f}"]
     return pre, post
 
 
-def cmd_image(args: argparse.Namespace) -> int:
+def _cmd_image(args: argparse.Namespace) -> dict:
+    from PIL import Image, ImageOps
+
     with tempfile.TemporaryDirectory(prefix="viral-media-") as td:
         src_path = _resolve_input(args.source, Path(td), referer=args.referer, timeout=args.timeout)
         with Image.open(src_path) as raw:
@@ -114,7 +82,7 @@ def cmd_image(args: argparse.Namespace) -> int:
             img = ImageOps.exif_transpose(raw)
             orig_w, orig_h = img.size
             if min(orig_w, orig_h) < args.min_side:
-                raise SystemExit(f"Image too small ({orig_w}x{orig_h} < min_side={args.min_side})")
+                raise ValueError(f"Image too small ({orig_w}x{orig_h} < min_side={args.min_side})")
             if args.plan and args.fit != "keep":
                 spec = video_spec(json.loads(Path(args.plan).read_text(encoding="utf-8")))
                 framed = frame_image(img, spec["width"], spec["height"], args.fit)
@@ -136,11 +104,10 @@ def cmd_image(args: argparse.Namespace) -> int:
     }
     if args.manifest:
         _append_manifest(Path(args.manifest).resolve(), record)
-    print(json.dumps(record, ensure_ascii=False, indent=2))
-    return 0
+    return record
 
 
-def cmd_video(args: argparse.Namespace) -> int:
+def _cmd_video(args: argparse.Namespace) -> dict:
     out_path = Path(args.out).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     pre, post = _trim_flags(args.start, args.end, args.duration)
@@ -151,7 +118,7 @@ def cmd_video(args: argparse.Namespace) -> int:
         mode(plan_obj)
         spec = video_spec(plan_obj)
     elif args.mode == "clip":
-        raise SystemExit("--plan is required when --mode clip")
+        raise ValueError("--plan is required when --mode clip")
 
     with tempfile.TemporaryDirectory(prefix="viral-media-") as td:
         src_path = _resolve_input(args.source, Path(td), referer=args.referer, timeout=args.timeout)
@@ -160,12 +127,9 @@ def cmd_video(args: argparse.Namespace) -> int:
         v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
         a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
         if not v_stream:
-            raise SystemExit(f"No video stream found in {args.source}")
+            raise ValueError(f"No video stream found in {args.source}")
 
-        fit = args.fit
-        if args.mode == "clip" and fit == "keep":
-            fit = "cover"
-
+        fit = "cover" if (args.mode == "clip" and args.fit == "keep") else args.fit
         filter_complex = None
         vf = None
         bitrate = "6M"
@@ -191,7 +155,6 @@ def cmd_video(args: argparse.Namespace) -> int:
         cmd = ["ffmpeg", "-v", "error", "-y", *pre, "-i", str(src_path)]
         if synthesize_silence:
             cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-
         if filter_complex:
             cmd += ["-filter_complex", filter_complex, "-map", "[v]"]
         else:
@@ -204,13 +167,7 @@ def cmd_video(args: argparse.Namespace) -> int:
         else:
             cmd += ["-an"]
 
-        cmd += [
-            *post,
-            "-r", "30",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:v", bitrate,
-            "-movflags", "+faststart",
-            str(out_path),
-        ]
+        cmd += [*post, "-r", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:v", bitrate, "-movflags", "+faststart", str(out_path)]
         sp.run(cmd, check=True)
 
     out_info = _probe(out_path)
@@ -228,16 +185,14 @@ def cmd_video(args: argparse.Namespace) -> int:
     }
     if args.register_shot:
         if not args.episode_dir:
-            raise SystemExit("--episode-dir is required when using --register-shot")
-        reg = _register_clip_shot(Path(args.episode_dir), args.register_shot, out_path, args.source, "trimmed-video")
-        record["registered"] = reg
+            raise ValueError("--episode-dir is required when using --register-shot")
+        record["registered"] = _register_clip_shot(Path(args.episode_dir), args.register_shot, out_path, args.source, "trimmed-video")
     if args.manifest:
         _append_manifest(Path(args.manifest).resolve(), record)
-    print(json.dumps(record, ensure_ascii=False, indent=2))
-    return 0
+    return record
 
 
-def cmd_audio(args: argparse.Namespace) -> int:
+def _cmd_audio(args: argparse.Namespace) -> dict:
     out_path = Path(args.out).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     pre, post = _trim_flags(args.start, args.end, args.duration)
@@ -247,7 +202,7 @@ def cmd_audio(args: argparse.Namespace) -> int:
         info = _probe(src_path)
         a_stream = next((s for s in (info.get("streams") or []) if s.get("codec_type") == "audio"), None)
         if not a_stream:
-            raise SystemExit(f"No audio stream found in {args.source}")
+            raise ValueError(f"No audio stream found in {args.source}")
 
         filters: list[str] = []
         if args.trim_silence:
@@ -266,7 +221,6 @@ def cmd_audio(args: argparse.Namespace) -> int:
             if ext in (".m4a", ".aac")
             else ["-c:a", "pcm_s16le"]
         )
-
         cmd = ["ffmpeg", "-v", "error", "-y", *pre, "-i", str(src_path), "-vn", *post]
         if filters:
             cmd += ["-af", ",".join(filters)]
@@ -285,21 +239,18 @@ def cmd_audio(args: argparse.Namespace) -> int:
     }
     if args.manifest:
         _append_manifest(Path(args.manifest).resolve(), record)
-    print(json.dumps(record, ensure_ascii=False, indent=2))
-    return 0
+    return record
 
 
-def cmd_frame(args: argparse.Namespace) -> int:
+def _cmd_frame(args: argparse.Namespace) -> dict:
+    from PIL import Image
+
     out_path = Path(args.out).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="viral-media-") as td:
         src_path = _resolve_input(args.source, Path(td), referer=args.referer, timeout=args.timeout)
         raw_png = Path(td) / "frame.png"
-        sp.run([
-            "ffmpeg", "-v", "error", "-y",
-            "-ss", f"{args.time:.3f}", "-i", str(src_path),
-            "-frames:v", "1", str(raw_png),
-        ], check=True)
+        sp.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{args.time:.3f}", "-i", str(src_path), "-frames:v", "1", str(raw_png)], check=True)
         with Image.open(raw_png) as raw:
             raw.load()
             orig_w, orig_h = raw.size
@@ -324,17 +275,16 @@ def cmd_frame(args: argparse.Namespace) -> int:
     }
     if args.manifest:
         _append_manifest(Path(args.manifest).resolve(), record)
-    print(json.dumps(record, ensure_ascii=False, indent=2))
-    return 0
+    return record
 
 
-def main() -> int:
+def run_media_prep(argv: list[str] | tuple[str, ...]) -> dict:
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p_i = sub.add_parser("image", help="Validate/download and optionally frame a real photo")
-    p_i.add_argument("source", help="Local path or http(s) URL")
-    p_i.add_argument("out", help="Output image path")
+    p_i = sub.add_parser("image")
+    p_i.add_argument("source")
+    p_i.add_argument("out")
     p_i.add_argument("--plan", default=None)
     p_i.add_argument("--fit", choices=["keep", "cover", "contain"], default="keep")
     p_i.add_argument("--min-side", type=int, default=480)
@@ -342,11 +292,11 @@ def main() -> int:
     p_i.add_argument("--note", default="")
     p_i.add_argument("--manifest", default=None)
     p_i.add_argument("--timeout", type=int, default=30)
-    p_i.set_defaults(fn=cmd_image)
+    p_i.set_defaults(fn=_cmd_image)
 
-    p_v = sub.add_parser("video", help="Trim and prepare a real video clip (reference or direct clip)")
-    p_v.add_argument("source", help="Local path or http(s) URL")
-    p_v.add_argument("out", help="Output MP4 path")
+    p_v = sub.add_parser("video")
+    p_v.add_argument("source")
+    p_v.add_argument("out")
     p_v.add_argument("--start", type=float, default=None)
     p_v.add_argument("--end", type=float, default=None)
     p_v.add_argument("--duration", type=float, default=None)
@@ -360,11 +310,11 @@ def main() -> int:
     p_v.add_argument("--note", default="")
     p_v.add_argument("--manifest", default=None)
     p_v.add_argument("--timeout", type=int, default=60)
-    p_v.set_defaults(fn=cmd_video)
+    p_v.set_defaults(fn=_cmd_video)
 
-    p_a = sub.add_parser("audio", help="Extract/trim audio from audio or video source")
-    p_a.add_argument("source", help="Local audio/video path or http(s) URL")
-    p_a.add_argument("out", help="Output audio path (.wav/.mp3/.m4a)")
+    p_a = sub.add_parser("audio")
+    p_a.add_argument("source")
+    p_a.add_argument("out")
     p_a.add_argument("--start", type=float, default=None)
     p_a.add_argument("--end", type=float, default=None)
     p_a.add_argument("--duration", type=float, default=None)
@@ -376,11 +326,11 @@ def main() -> int:
     p_a.add_argument("--note", default="")
     p_a.add_argument("--manifest", default=None)
     p_a.add_argument("--timeout", type=int, default=45)
-    p_a.set_defaults(fn=cmd_audio)
+    p_a.set_defaults(fn=_cmd_audio)
 
-    p_f = sub.add_parser("frame", help="Extract a keyframe from a video")
-    p_f.add_argument("source", help="Local video path or http(s) URL")
-    p_f.add_argument("out", help="Output image path")
+    p_f = sub.add_parser("frame")
+    p_f.add_argument("source")
+    p_f.add_argument("out")
     p_f.add_argument("--time", type=float, default=0.5)
     p_f.add_argument("--plan", default=None)
     p_f.add_argument("--fit", choices=["keep", "cover", "contain"], default="keep")
@@ -388,11 +338,7 @@ def main() -> int:
     p_f.add_argument("--note", default="")
     p_f.add_argument("--manifest", default=None)
     p_f.add_argument("--timeout", type=int, default=45)
-    p_f.set_defaults(fn=cmd_frame)
+    p_f.set_defaults(fn=_cmd_frame)
 
-    args = ap.parse_args()
+    args = ap.parse_args(list(argv))
     return args.fn(args)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

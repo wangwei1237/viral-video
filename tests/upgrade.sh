@@ -4,14 +4,13 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" VIRAL_HOME="$tmp/external" GIT_CONFIG_NOSYSTEM=1
-mkdir -p "$HOME" "$VIRAL_HOME/spark-video/scripts" "$tmp/bin"
+mkdir -p "$HOME" "$tmp/bin"
 echo 'echo touched >> "$HOME/calls"; exit 1' > "$tmp/bin/stub"
 sed -i.bak '1i\
 #!/bin/sh
 ' "$tmp/bin/stub"
 chmod +x "$tmp/bin/stub"
-for name in bl openai ffmpeg ffprobe uv brew npm node; do ln -s stub "$tmp/bin/$name"; done
-cp "$tmp/bin/stub" "$VIRAL_HOME/spark-video/scripts/doctor.sh"
+for name in bl openai ffmpeg ffprobe brew npm node; do ln -s stub "$tmp/bin/$name"; done
 export PATH="$tmp/bin:$PATH"
 git init -q -b main "$tmp/upstream"
 cp -R tools plugins install.sh "$tmp/upstream/"

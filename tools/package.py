@@ -20,7 +20,7 @@ with zipfile.ZipFile(archive,'w') as z:
             rel=f.relative_to(plugin/folder)
             if folder=='skills':
                 if rel.parts[0]!='viral-video' or rel.parts[1] not in ('SKILL.md','NOTICE.md','viral_video','modes','scripts','config','references','styles'): continue
-                if f.suffix not in ('.md','.py','.js','.json','.html','.sh','.mjs','.css','.svg','.txt') and f.name not in ('viral','bailian'): continue
+                if f.suffix not in ('.md','.py','.js','.json','.html','.sh','.mjs','.css','.svg','.txt') and f.name not in ('viral',): continue
                 if any(part.startswith('.') for part in rel.parts): continue
             elif rel.as_posix()!='plugin.json': continue
             item=zipfile.ZipInfo(f.relative_to(plugin).as_posix())

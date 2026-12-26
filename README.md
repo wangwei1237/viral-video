@@ -6,7 +6,7 @@
 /viral-video 假如 2001 年的电视购物开始推销一台会写代码的电脑
 ```
 
-独立的 3.0 统一架构版本。采用模块化单体分层（`viral_video/`）、统一公共入口 `scripts/viral`、六个独立创作模式包（`modes/`）与专业风格包（`styles/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
+独立的 4.0 严格树状架构版本。采用五层单向树状分层（`cli` → `application` → `creation | quality | media | presentation` → `adapters | storage | probing` → `domain | ports | core`，同层零互调、零第三方 Python pip 依赖，仅需标准库与 Pillow）、唯一公共树根入口 `scripts/viral`、六个自包含创作模式包（`modes/`）、专业风格包（`styles/`）与纯净工艺规范树（`references/craft/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
 
 ## 实际效果与交付能力
 
@@ -85,7 +85,7 @@ git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./
 ./marketplace.sh upgrade --agent codex
 ```
 
-**升级仅操作已安装、已启用的 viral-video 插件。** 不安装缺失客户端，不执行 deps、doctor、软件包管理器或 spark-video 脚本，不更新本地仓库及管理脚本。插件缓存由客户端维护，不要直接在缓存里修改。安装后重开会话，在插件或技能列表中确认入口。Claude Code 的插件命令可能带命名空间，例如 `/viral-video:viral-video`，Codex 可从技能列表选择。
+**升级仅操作已安装、已启用的 viral-video 插件。** 不安装缺失客户端，不执行 deps、doctor 或软件包管理器，不更新本地仓库及管理脚本。插件缓存由客户端维护，不要直接在缓存里修改。安装后重开会话，在插件或技能列表中确认入口。Claude Code 的插件命令可能带命名空间，例如 `/viral-video:viral-video`，Codex 可从技能列表选择。
 
 ### 客户端原生命令
 
@@ -163,7 +163,7 @@ bl auth login
 
 ## 传统目录版管理与升级
 
-在克隆目录执行。**升级只同步已受管的 viral-video 文件**。不会安装到新客户端，不执行依赖自检，不安装、更新或替换任何外部工具和 spark-video。首次从旧版迁移建议先运行 `git pull --ff-only`。
+在克隆目录执行。**升级只同步已受管的 viral-video 文件**。不会安装到新客户端，不执行依赖自检，不安装、更新或替换任何外部工具。首次升级建议先运行 `git pull --ff-only`。
 
 ```bash
 ./install.sh doctor
@@ -173,7 +173,7 @@ bl auth login
 ./install.sh upgrade
 ```
 
-- install 先检查环境，再写入技能。普通安装允许缺依赖；install --with-deps 先补缺失项，必需项检查失败则不写入技能。deps 可单独补缺，不替换已有 spark-video。现有依赖如需升级请独立管理。
+- install 先检查环境，再写入技能。普通安装允许缺依赖；install --with-deps 先补缺失项，必需项检查失败则不写入技能。deps 可单独补缺。现有依赖如需升级请独立管理。
 - upgrade 先对当前分支执行 git pull --ff-only，再同步已有受管安装。upgrade 不接受 --with-deps。建议保留 main 分支。无变化时跳过替换。
 - 已有手动安装或本地修改会中止覆盖。检查差异后可运行 `./install.sh install --agent antigravity --replace --with-deps`。替换前会将旧目录移动到安装根目录上一级的 viral-video-backups/时间戳/。不跟随目标符号链接。还原时先移走新版，再把备份放回原位置。
 - 卸载时移走表中对应的 viral-video 文件夹。共享运行环境位于 ~/.local/share/viral-video，确认没有其他客户端使用后再移走。不会自动删除系统工具。
@@ -184,8 +184,8 @@ bl auth login
 |---|---|
 | Python、Git、Bash | 用户预装。Debian/Ubuntu 还需要 python3-venv |
 | Pillow | 安装在独立 venv，不改系统 Python 包 |
-| 模型与分镜 | 已内置。首次使用 uv run 时需获得脚本声明的 Python 依赖，离线时须提前缓存 |
-| uv、FFmpeg、Node、OpenAI CLI | 有 Homebrew 时补装缺失命令，其他系统需自行安装 |
+| 模型与分镜 | 已内置，零第三方 pip 依赖（纯 Python 3.10+ 标准库 + Pillow），离线开箱即用 |
+| FFmpeg、Node、OpenAI CLI | 有 Homebrew 时补装缺失命令，其他系统需自行安装 |
 | 百炼 CLI | 缺少 bl 且有 npm 时安装 bailian-cli@2.27.0 到独立目录 |
 | Chrome、中文字体 | 自行安装。完整 HTML 花字需要 Node 22+ 和 Chrome/Chromium。无浏览器时可降级为简化花字 |
 
@@ -202,16 +202,21 @@ Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fon
 
 ## 本地验证
 
-在仓库根目录运行以下测试。independence 使用临时 HOME 和已缓存的 uv 环境。首次准备可运行各脚本的 --help 预热缓存。测试不需要模型密钥。
+在仓库根目录运行以下测试。全套测试均直接基于标准 `python3 -B` 离线运行，不需要模型密钥或额外虚拟环境缓存。
 
 ```bash
+python3 -B tests/architecture.py
 python3 -B tests/workflow.py
 python3 -B tests/independence.py
-uv run tests/contracts.py
+python3 -B tests/chain.py
+python3 -B tests/narration.py
+python3 -B tests/quality.py
+python3 -B tests/storage.py
+python3 -B tests/contracts.py
 python3 -B tests/native.py
 bash tests/upgrade.sh
 ```
 
-## 2.2 本地工作流
+## 4.0 本地工作流与账本
 
-一个项目共用一个 SQLite，分集、任务、审核和预算独立。旧项目先备份并逐集执行 migrate。用户配置独立于插件目录，升级不触碰用户项目和模型工具。查看 [存储与迁移](plugins/viral-video/skills/viral-video/references/operations.md) 和 [质量验收及返工协议](plugins/viral-video/skills/viral-video/references/quality.md)。finish 现在会发起验收，PENDING 需要宿主审查，audit 的 accepted 表示当前交付是否通过。
+一个项目共用一个根目录 `production.db` SQLite 账本，分集、任务、审核和预算按 `episode` 隔离，移动项目文件夹后可用 `relocate` 一键重绑定路径。用户配置独立于插件目录，升级不触碰用户项目和模型工具。查看 [生产与调度协议](plugins/viral-video/skills/viral-video/references/operations.md) 和 [质量验收与返工协议](plugins/viral-video/skills/viral-video/references/quality.md)。`finish` 发起验收（支持 `--assess` 单轮过审），`audit` 的 `accepted` 表示整片全链路门禁是否通过。

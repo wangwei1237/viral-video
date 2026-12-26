@@ -1,9 +1,9 @@
-# 自主字幕设计
+# 自适应 ASS 字幕设计与视觉避让
 
-仅在计划启用字幕且有语音时执行。无需用户选样。V、PLAN、MASTER 均为绝对路径，在新交付目录执行。准备纯文本 speech.srt，须有 Python Pillow 和 FFmpeg ass 滤镜。用 fc-list :lang=zh family 或系统字体册核对中文字体。确认试渲染无缺字、无意外回退。
+仅在 `creative_plan.json` 启用字幕（`subtitles: true`）、存在对白或旁白且 `resolved_style.json` 的 `subtitle.renderer == "ass"` 时执行。无需用户选样。`PLAN` 与 `MASTER` 均使用绝对路径，在新建的交付目录（`cd "$DELIV"`）内执行。需已安装 Python Pillow 与含 `libass` 滤镜的 FFmpeg；可用 `fc-list :lang=zh family` 或系统字体册确认可用中文字体，确保试渲染无缺字方块。
 
-1. 读 config/subtitle_presets.json 的 order，按题材、年代、情绪、受众自定三套差异明确的候选。可在交付目录用 subtitle_candidates.json 覆盖任一预设，如 {"warm":["STSong",34,"FFF2DC",false]}。四项为字体、短边 720 基准画布（默认 720×1280，横屏 16:9 为 1280×720）设计字号 28–40、RGB、粗体。保持克制，不做花字。人文可选宋体，科技倾向冷白，喜剧可加粗，最终以实拍效果为准。
-2. 执行 `python3 -B "$V/scripts/subtitle_designer.py" "$PLAN" "$MASTER" preview`。脚本取每条中点测灰度均值和标准差，建议位置、描边、阴影，按时间均匀抽最多8条试渲染。检查 preview/subjects*.png（每页15条，逐行排列）和 preview/compare.png（三列依 candidates，行依 sample_ids）。补看未覆盖的极亮、暗、运动和转场帧。重跑 preview 会重建计划，先保留人工调整。
-3. 由 Agent 视觉判断每条是否遮脸、嘴、手、视线、产品、图表、场景文字及平台控件。脚本未自动识别人脸。对运动镜头补查起末帧。编辑 subtitle_plan.json 中对应 cues 的 y（中心纵坐标180–990，默认968），outline（1–4）和 shadow（0–2）。以一场一位置为主，宁可整场挪动也不要逐句跳动。高亮或复杂背景加强深描边。避让仍失败则缩短断句或换构图。
-4. 在 scores 填入每个候选名对应的六项实际得分数组，依次为可读性25、风格协调20、主体避让20、美感15、手机阅读10、一致性10。淘汰遮挡、缺字和不可读方案，selected 填最适合的候选名，reason 简记视觉依据。看不到图时不得伪造评分。三套均不合适时修改候选并重新预览。
-5. 执行 `python3 -B "$V/scripts/subtitle_designer.py" "$PLAN" "$MASTER" apply` 生成 speech.ass。在预览帧上用 FFmpeg ass 滤镜按实际时间复查所有被移动的字幕，再运行 deliver.py（自动重复 apply）。成片复查字幕时序、全片一致性和干净版，无需重渲染 HappyWan。修改母版、SRT 或创意配置后重新 preview。
+1. **拟定三套差异化候选**：阅读 `config/subtitle_presets.json` 的 `order`，按题材、年代、情绪与受众选定三套候选样式；如需自定义覆盖，可在当前交付目录写入 `subtitle_candidates.json`（如 `{"warm":["STSong",34,"FFF2DC",false]}`，四项依次为字体名、短边 720 基准画布字号 `28–40`、六位十六进制 RGB 颜色、是否粗体）。保持克制耐看，不做花哨浮层。
+2. **抽帧测光与对比图渲染**：执行 `"$R" "$P" subtitles "$PLAN" "$MASTER" preview`。系统自动对每条字幕时间中点抽帧测量安全区灰度均值与标准差，计算推荐纵坐标 `y`、描边与阴影，并输出主体抽检页 `preview/subjects*.png`（每页最多 15 帧）及三列候选对比图 `preview/compare.png`（最多均匀抽取 8 条实帧渲染 ASS 效果）。注意重跑 `preview` 会重置 `subtitle_plan.json`，人工微调前先完成初评。
+3. **逐条视觉避让核查**：由宿主 Agent 直接查看 `preview/subjects*.png` 与 `preview/compare.png`，逐条判断字幕是否遮挡人脸、嘴部、手部动作、关键道具、产品主体或画面内固有文字；运动镜头补查起止帧。若存在遮挡或高反差背景难以辨认，编辑 `subtitle_plan.json` 对应 `cues` 的 `y`（720×1280 竖屏安全范围 `180–990`，默认 `968`）、`outline`（`1–4`）和 `shadow`（`0–2`）。坚持“一场戏固定一个高度”，宁可整场统一上移也不要逐句上下跳动。
+4. **六维实测评分与定稿**：在 `subtitle_plan.json` 的 `scores` 中填入三套候选各自的六项实测得分数组（依次为：可读性25、风格协调20、主体避让20、美感15、手机阅读体验10、全片一致性10），淘汰任何缺字或遮脸方案，将最优方案名填入 `selected`，并在 `reason` 写明具体视觉依据（未看实图严禁伪造评分）。
+5. **应用与成片复验**：执行 `"$R" "$P" subtitles "$PLAN" "$MASTER" apply` 生成 `speech.ass`（后续执行 `"$R" "$P" run delivery "$MASTER"` 时亦会自动校核并应用该 `subtitle_plan.json`，无需重跑视频渲染）。导出后抽帧复核成片字幕时序、位置一致性以及 `final_clean.mp4` 的零字纯净度。

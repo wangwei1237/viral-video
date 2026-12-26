@@ -1,89 +1,143 @@
-"""Project-local file registry and media probing."""
-import hashlib, json, os, re, shutil, subprocess, tempfile
-from pathlib import Path
-import sys
-from viral_video.storage import ledger
-from viral_video.storage.database import lock, safe
+"""Project-local file registry, input fingerprinting, and local shot candidate registration."""
+from __future__ import annotations
 
-def sha(path):
-    h=hashlib.sha256()
-    with open(path,'rb') as f:
-        for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from viral_video.domain.plan import plan_hash
+from viral_video.probing.media import probe_video
+from viral_video.storage import ledger
+from viral_video.storage.database import lock
+
+
+def sha(path: Path | str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
     return h.hexdigest()
 
-def read(path,default=None):
-    return json.loads(path.read_text()) if path.exists() else default
 
-def write(path,value):
-    path.parent.mkdir(parents=True,exist_ok=True)
-    with tempfile.NamedTemporaryFile('w',dir=path.parent,delete=False) as f:
-        tmp=Path(f.name)
+def read(path: Path | str, default: Any = None) -> Any:
+    p = Path(path)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+
+
+def write(path: Path | str, value: Any) -> None:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=p.parent, delete=False) as f:
+        tmp = Path(f.name)
         try:
-            json.dump(value,f,indent=2,ensure_ascii=False,allow_nan=False)
+            json.dump(value, f, indent=2, ensure_ascii=False, allow_nan=False)
             f.flush()
             os.fsync(f.fileno())
         except Exception:
-            tmp.unlink()
+            tmp.unlink(missing_ok=True)
             raise
-    tmp.replace(path)
+    tmp.replace(p)
 
-def manifest(path,record):
-    with lock(path):
-        data=read(path,{} if path.name=='media_sources.json' else [])
-        if isinstance(data,list) and path.name=='media_sources.json':
-            data={'assets':data}
-        entries=data.setdefault('assets',[]) if isinstance(data,dict) else data
-        if not isinstance(entries,list): raise ValueError('Invalid asset list')
-        item=dict(record)
-        local=Path(item['local_path'])
-        if local.is_file(): item['sha256']=sha(local)
-        entries[:]=[e for e in entries if e.get('local_path')!=item['local_path']]
+
+def manifest(path: Path | str, record: dict[str, Any]) -> None:
+    p = Path(path)
+    with lock(p):
+        data = read(p, {} if p.name == "media_sources.json" else [])
+        if isinstance(data, list) and p.name == "media_sources.json":
+            data = {"assets": data}
+        entries = data.setdefault("assets", []) if isinstance(data, dict) else data
+        if not isinstance(entries, list):
+            raise ValueError("Invalid asset list")
+        item = dict(record)
+        local = Path(item["local_path"])
+        if local.is_file():
+            item["sha256"] = sha(local)
+        entries[:] = [e for e in entries if e.get("local_path") != item["local_path"]]
         entries.append(item)
-        write(path,data)
+        write(p, data)
 
-def valid(sid):
-    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}',sid): raise ValueError('Invalid shot ID')
+
+def valid(sid: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", sid):
+        raise ValueError("Invalid shot ID")
     return sid
 
-def probe(path):
-    stream=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(path)]))['streams']
-    v=next(s for s in stream if s['codec_type']=='video')
-    if float(v['duration'])<=0: raise ValueError('Empty video')
-    return dict(width=v['width'],height=v['height'],duration=float(v['duration']),audio=any(s['codec_type']=='audio' for s in stream))
 
-def register(ep,sid,clip,source,method):
+def probe(path: Path | str) -> dict[str, Any]:
+    return probe_video(path)
+
+
+def project_inputs(project: Path, ep: Path) -> dict[str, str]:
+    """Compute deterministic content fingerprint of all compile-relevant project/episode inputs."""
+    candidates = [project / "creative_plan.json", project / "media_sources.json", project / "lore.md"]
+    candidates += [ep / n for n in ("cast.json", "movie_set.json", "props.json", "production_plan.json")]
+    candidates += list((ep / "scenes").glob("scene-*.*"))
+    for root in (project, ep):
+        for name in ("cast", "movie-set", "props"):
+            folder = root / name
+            if folder.is_dir():
+                candidates.extend(f for f in folder.rglob("*") if f.is_file() and not f.name.startswith("."))
+    result: dict[str, str] = {}
+    plan_path = (project / "creative_plan.json").resolve()
+    for f in sorted(candidates):
+        if not f.is_file():
+            continue
+        key = str(f.relative_to(project))
+        result[key] = plan_hash(f, include_subtitles=False) if f.resolve() == plan_path else sha(f)
+    return result
+
+
+def register(ep: Path, sid: str, clip: Path, source: str | Path, method: str) -> dict[str, Any]:
     valid(sid)
-    ep=ep.resolve()
-    reg=ep/'shot_registry.json'
-    with lock(ep/"production_state.json"), lock(reg):
-        data=ledger.artifacts(reg)
-        history=data.setdefault(sid,[])
-        digest=sha(clip)
-        if history and history[-1]['sha256']==digest and Path(history[-1]['path']).is_file() and sha(history[-1]['path'])==digest:
+    ep = ep.resolve()
+    reg = ep / "shot_registry.json"
+    with lock(ep / "production_state.json"), lock(reg):
+        data = ledger.artifacts(reg)
+        history = data.setdefault(sid, [])
+        digest = sha(clip)
+        if history and history[-1]["sha256"] == digest and Path(history[-1]["path"]).is_file() and sha(history[-1]["path"]) == digest:
             return history[-1]
-        info=probe(clip)
-        out=ep/'viral-clips'/sid/(digest+'.mp4')
-        out.parent.mkdir(parents=True,exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=out.parent,delete=False) as f:
-            tmp=Path(f.name)
+        info = probe(clip)
+        out = ep / "viral-clips" / sid / (digest + ".mp4")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=out.parent, delete=False) as f:
+            tmp = Path(f.name)
         try:
-            shutil.copyfile(clip,tmp)
-            if sha(tmp)!=digest: raise ValueError('Source changed during import')
+            shutil.copyfile(clip, tmp)
+            if sha(tmp) != digest:
+                raise ValueError("Source changed during import")
             tmp.replace(out)
-        finally: tmp.unlink(missing_ok=True)
-        item=dict(shot_id=sid,version=len(history)+1,path=str(out),sha256=digest,
-                  source=str(source),method=method,review={'verdict':'PENDING'},**info)
+        finally:
+            tmp.unlink(missing_ok=True)
+        item = dict(
+            shot_id=sid,
+            version=len(history) + 1,
+            path=str(out),
+            sha256=digest,
+            source=str(source),
+            method=method,
+            review={"verdict": "PENDING"},
+            **info,
+        )
         history.append(item)
-        ledger.save_artifacts(reg,data)
+        ledger.save_artifacts(reg, data)
         return item
 
-def review(ep,sid,version,score,note,binding):
-    if not note.strip() or not 0<=score<=10: raise ValueError('Review needs score 0–10 and evidence')
-    reg=ep/'shot_registry.json'
+
+def review(ep: Path, sid: str, version: int, score: float, note: str, binding: str) -> dict[str, Any]:
+    if not note.strip() or not 0 <= score <= 10:
+        raise ValueError("Review needs score 0–10 and evidence")
+    reg = ep / "shot_registry.json"
     with lock(reg):
-        data=ledger.artifacts(reg)
-        row=data[sid][-1]
-        if row['version']!=version or sha(row['path'])!=row['sha256']: raise ValueError('Stale review')
-        row['review']=dict(binding=binding,score=score,critique=note,verdict='ACCEPT' if score>=7 else 'REJECT')
-        ledger.save_artifacts(reg,data)
+        data = ledger.artifacts(reg)
+        row = data[sid][-1]
+        if row["version"] != version or sha(row["path"]) != row["sha256"]:
+            raise ValueError("Stale review")
+        row["review"] = dict(binding=binding, score=score, critique=note, verdict="ACCEPT" if score >= 7 else "REJECT")
+        ledger.save_artifacts(reg, data)
         return row

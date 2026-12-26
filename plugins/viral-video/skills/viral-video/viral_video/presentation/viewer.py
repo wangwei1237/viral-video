@@ -1,28 +1,13 @@
-# /// script
-# requires-python = ">=3.10"
-# dependencies = []
-# ///
 """
-viewer.py — emit a self-contained 3.0 viewer.html for one episode.
+viewer.py — emit a self-contained offline viewer.html for one episode.
 
-Walks <project>/ and <episode>/ artifacts (including 3.0 creative_plan,
-production.db receipts/inspections/events, media_sources, storyboard-panels
-animatic, cast/sets/props, shots/reviews, model calls, master cuts, and
-delivery folders) and renders a single offline HTML page. All media is
-referenced via relative paths — no files are copied.
-
-Run:
-    VIRAL_PROJECT=foo VIRAL_EPISODE=001 \\
-        uv run viral_video/presentation/viewer.py [--no-open]
-
-The page auto-opens on macOS unless --no-open is passed.
+Walks <project>/ and <episode>/ artifacts (creative_plan, production.db
+receipts/inspections/events, media_sources, storyboard-panels animatic,
+cast/sets/props, shots/reviews, model calls, master cuts, and delivery folders)
+and renders a single offline HTML page. All media is referenced via relative
+paths — no files are copied.
 """
 from __future__ import annotations
-
-if __name__ == '__main__':
-    import sys
-    from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import argparse
 import html
@@ -36,14 +21,11 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+from viral_video.core.context import ProductionContext, current, normalize_episode_id, resolve_projects_dir
+from viral_video.core.settings import SKILL_ROOT as _SKILL_ROOT, auto_viewer, safe_workspace_path
+from viral_video.core.version import VERSION
+
 _HERE = Path(__file__).resolve().parent
-_SKILL_ROOT = _HERE.parents[1]
-
-from viral_video.core.env import load_pwd_dotenv  # noqa: E402
-from viral_video.core.context import episode_dir, project_dir, normalize_episode_id  # noqa: E402
-from viral_video.core.version import VERSION  # noqa: E402
-
-load_pwd_dotenv()
 
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
@@ -52,21 +34,6 @@ VIDEO_EXTS = {".mp4", ".mov", ".webm", ".mkv"}
 
 
 # ---------- helpers ---------------------------------------------------------
-
-
-def _resolve_ids() -> tuple[str, str, bool]:
-    proj = os.environ.get("VIRAL_PROJECT", "")
-    ep = os.environ.get("VIRAL_EPISODE", "")
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--project", default=proj or None)
-    ap.add_argument("--episode", default=ep or None)
-    ap.add_argument("--no-open", action="store_true")
-    args, _rest = ap.parse_known_args()
-    if not args.project or not args.episode:
-        print("ERROR: --project/--episode or VIRAL_PROJECT/VIRAL_EPISODE required",
-              file=sys.stderr)
-        sys.exit(2)
-    return args.project, args.episode, args.no_open
 
 
 def _rel(target: Path, base: Path) -> str:
@@ -239,9 +206,6 @@ def _workflow_order(plan: dict | None) -> list[list[str]]:
         data = _load_json(mode_file)
         if isinstance(data, list):
             return data
-    wf = _load_json(_SKILL_ROOT / "config" / "workflows.json")
-    if isinstance(wf, dict) and isinstance(wf.get(primary), list):
-        return wf[primary]
     return []
 
 
@@ -603,9 +567,17 @@ def _collect_shots(
         versions = []
         seen_versions: set[int] = set()
 
-        if row and method != "video":
-            winner = row.get("version") if row.get("status") == "ACCEPT" else None
-            for x in registry.get(sid, []) or []:
+        if method != "video":
+            reg_items = registry.get(sid, []) or []
+            if row:
+                winner = row.get("version") if row.get("status") == "ACCEPT" else None
+            else:
+                last_acc = next(
+                    (x for x in reversed(reg_items) if (x.get("review") or {}).get("verdict") == "ACCEPT"),
+                    None,
+                )
+                winner = last_acc.get("version") if last_acc else None
+            for x in reg_items:
                 clip_url = _rel_if_exists(x.get("path"), ep_dir, proj_dir)
                 if not clip_url and x.get("path"):
                     clip_url = _rel(Path(x["path"]), ep_dir)
@@ -616,7 +588,7 @@ def _collect_shots(
                     "prompt": None,
                     "sent_prompt": None,
                     "review": x.get("review"),
-                    "status": (x.get("review") or {}).get("verdict") or row.get("status"),
+                    "status": (x.get("review") or {}).get("verdict") or (row.get("status") if row else None),
                     "provider": x.get("method") or method,
                     "task_id": None,
                     "error": None,
@@ -679,12 +651,19 @@ def _collect_shots(
                 })
             versions.sort(key=lambda v: (v.get("version") or 0))
 
+        win_ver = next((v for v in versions if winner is not None and v.get("version") == winner), None)
+        fallback_ver = win_ver or (versions[-1] if versions else None)
+        fallback_status = None
+        if fallback_ver is not None:
+            fallback_status = (fallback_ver.get("review") or {}).get("verdict") or (
+                "ACCEPT" if win_ver and win_ver.get("clip_url") else fallback_ver.get("status")
+            )
         eff_set_id = spec.get("set_id") or scene_set_map.get(spec.get("scene") or "")
         out.append({
             "id": sid,
             "method": method,
-            "status": row.get("status") if row else None,
-            "rendered_by": row.get("rendered_by") if row else None,
+            "status": (row.get("status") if row else None) or fallback_status,
+            "rendered_by": (row.get("rendered_by") if row else None) or (fallback_ver.get("provider") if fallback_ver else None),
             "scene": spec.get("scene"),
             "role": spec.get("role"),
             "set_id": eff_set_id,
@@ -910,7 +889,7 @@ def _inspect_delivery_dir(d: Path, ep_dir: Path, proj_dir: Path, authoritative: 
 
     copy_text = None
     copy_name = None
-    for cname in ("publish_copy.md", "publishing_copy.md", "copywriting.md"):
+    for cname in ("publish_copy.md", "publishing_copy.md", "social_copy.md", "copywriting.md", "copy.md"):
         txt = _read_text(d / cname)
         if txt and txt.strip():
             copy_text = txt
@@ -919,7 +898,7 @@ def _inspect_delivery_dir(d: Path, ep_dir: Path, proj_dir: Path, authoritative: 
 
     qa_text = None
     qa_name = None
-    for qname in ("qa_report.md", "acceptance_report.md", "verification_report.md"):
+    for qname in ("quality_report.md", "qa_report.md", "qc_report.md", "acceptance_report.md", "verification_report.md"):
         txt = _read_text(d / qname)
         if txt and txt.strip():
             qa_text = txt
@@ -1007,13 +986,14 @@ def _collect_deliveries(proj_dir: Path, ep_dir: Path, db_data: dict) -> list[dic
 def _collect_bgm(proj_dir: Path, ep_dir: Path) -> list[dict]:
     out = []
     seen_urls: set[str] = set()
-    bgm_dir = proj_dir / "bgm"
-    if bgm_dir.exists():
-        for f in _sorted_dir(bgm_dir):
-            if f.is_file() and f.suffix.lower() in AUDIO_EXTS:
-                u = _rel(f, ep_dir)
-                seen_urls.add(u)
-                out.append({"name": f.name, "url": u, "source": "bgm/"})
+    for source_label, bgm_dir in (("episode bgm/", ep_dir / "bgm"), ("bgm/", proj_dir / "bgm")):
+        if bgm_dir.exists():
+            for f in _sorted_dir(bgm_dir):
+                if f.is_file() and f.suffix.lower() in AUDIO_EXTS:
+                    u = _rel(f, ep_dir)
+                    if u not in seen_urls:
+                        seen_urls.add(u)
+                        out.append({"name": f.name, "url": u, "source": source_label})
 
     audio_plan = _load_json(ep_dir / "audio_plan.json")
     if isinstance(audio_plan, dict):
@@ -1041,8 +1021,14 @@ _MARKED_JS = (_HERE / "vendor" / "marked.min.js").read_text(encoding="utf-8")
 
 
 def _html(payload: dict) -> str:
-    data_json = json.dumps(payload, ensure_ascii=False, default=str)
-    data_json = data_json.replace("</", "<\\/")
+    data_json = (
+        json.dumps(payload, ensure_ascii=False, default=str)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
     title = html.escape(f"{payload['project']} · {payload['episode']} · viewer")
     marked_js = _MARKED_JS.replace("</script>", "<\\/script>")
     plan = payload.get("plan") or {}
@@ -1208,7 +1194,7 @@ details[open] > summary {{ color: var(--fg); margin-bottom: 8px; }}
 </nav>
 <main>
   <section id="final"><h2>Final &amp; Delivery</h2><div id="x-final" class="final"></div></section>
-  <section id="overview"><h2>Creative Plan &amp; 3.0 Pipeline</h2><div id="x-overview"></div></section>
+  <section id="overview"><h2>Creative Plan &amp; Production Pipeline</h2><div id="x-overview"></div></section>
   <section id="premise"><h2>Premise (initial prompt)</h2><div id="x-premise"></div></section>
   <section id="lore"><h2>Lore (story bible)</h2><div id="x-lore"></div></section>
   <section id="direction"><h2>Direction</h2><div id="x-direction"></div></section>
@@ -1372,8 +1358,8 @@ $('modal').addEventListener('click', (e) => {{ if (e.target.id === 'modal') $('m
       ? `<span class="verdict ACCEPT">ACCEPTED</span>`
       : `<span class="kpill">${{pipe.done_count}} / ${{pipe.total_count}} DONE</span>`;
     blocks.push(`<div class="card">
-      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">3.0 Quality Gates</h3>${{badge}}
-        ${{!pipe.db_exists ? '<span class="kpill">no production.db (legacy or pre-3.0)</span>' : ''}}
+      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">Quality Gates</h3>${{badge}}
+        ${{!pipe.db_exists ? '<span class="kpill">no production.db</span>' : ''}}
       </div>
       <div class="stage-bar">${{pipe.stages.map(s => `<div class="stage-chip ${{esc(s.status)}}" title="${{esc(s.status)}}">
         <b>${{esc(s.stage)}}</b><span>${{esc(s.status)}}</span>${{s.file_count ? `<span>(${{s.file_count}})</span>` : ''}}
@@ -1383,7 +1369,7 @@ $('modal').addEventListener('click', (e) => {{ if (e.target.id === 'modal') $('m
       </details>` : ''}}
     </div>`);
   }}
-  $('x-overview').innerHTML = blocks.length ? blocks.join('') : missing('(no creative_plan.json or 3.0 pipeline metadata)');
+  $('x-overview').innerHTML = blocks.length ? blocks.join('') : missing('(no creative_plan.json or pipeline metadata)');
 }})();
 
 // ---- markdown sections
@@ -1685,7 +1671,7 @@ const shotsHtml = (D.shots || []).map((shot, si) => {{
       const badge = sent
         ? `<span class="kpill" style="background:#5a3a00;color:#f0b429">differs from sent</span>`
         : `<span class="kpill">recorded by worker</span>`;
-      out.push(`<details><summary>render_shot prompt ${{badge}}</summary><div class="md"><pre>${{esc(rec)}}</pre></div></details>`);
+      out.push(`<details><summary>worker prompt ${{badge}}</summary><div class="md"><pre>${{esc(rec)}}</pre></div></details>`);
     }}
     return out.join('');
   }};
@@ -1754,7 +1740,7 @@ document.querySelectorAll('.shot').forEach((node) => {{
       return `<tr class="row event-row" data-idx="${{idx}}"><td>${{esc(ts)}}</td><td>${{esc(ev.shot || '_project_')}}</td><td>${{esc(ev.provider || '—')}}</td><td><span class="kpill">${{esc(ev.stage || '—')}}</span></td><td style="color:var(--mute);max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${{esc(detail)}}</td></tr>`;
     }}).join('');
     parts.push(`<div class="card">
-      <div style="margin-bottom:10px;color:var(--mute);font-size:13px"><b>3.0 Ledger Events (production.db)</b> · ${{events.length}} events — click a row for detail</div>
+      <div style="margin-bottom:10px;color:var(--mute);font-size:13px"><b>Ledger Events (production.db)</b> · ${{events.length}} events — click a row for detail</div>
       <div class="table-wrap"><table class="data-table"><thead><tr><th>time</th><th>shot</th><th>provider</th><th>stage</th><th>detail</th></tr></thead><tbody>${{rows}}</tbody></table></div>
     </div>`);
   }}
@@ -1775,10 +1761,58 @@ document.querySelectorAll('.shot').forEach((node) => {{
 """
 
 
-def render_viewer(project: str, episode: str, *, no_open: bool = True, quiet: bool = False) -> Path:
+def _parse_viewer_args(ctx: ProductionContext, argv: list[str] | tuple[str, ...]) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--project", default=ctx.project.name)
+    ap.add_argument("--episode", default=ctx.episode.name)
+    ap.add_argument("--no-open", action="store_true")
+    return ap.parse_args(list(argv))
+
+
+def _resolve_target_dirs(
+    project: str,
+    episode: str,
+    ctx: ProductionContext | None = None,
+) -> tuple[Path, Path, str]:
     ep_norm = normalize_episode_id(episode)
-    ep_dir = episode_dir(project, episode)
-    proj_dir = project_dir(project)
+    active = ctx
+    if active is None:
+        try:
+            active = current()
+        except KeyError:
+            active = None
+    if active is not None and project == active.project.name:
+        proj_dir = active.project
+        if ep_norm == active.episode.name:
+            return proj_dir, active.episode, ep_norm
+    else:
+        base = resolve_projects_dir(project)
+        proj_dir = safe_workspace_path(base / project)
+        if proj_dir.parent != base or proj_dir.name != project:
+            raise ValueError("Project symlink escapes workspace")
+    ep_dir = safe_workspace_path(proj_dir / ep_norm)
+    if ep_dir != proj_dir / ep_norm:
+        raise ValueError("Unsafe episode link")
+    return proj_dir, ep_dir, ep_norm
+
+
+def resolve_target_context(ctx: ProductionContext, argv: list[str] | tuple[str, ...]) -> ProductionContext:
+    args = _parse_viewer_args(ctx, argv)
+    proj_dir, ep_dir, _ = _resolve_target_dirs(args.project, args.episode, ctx)
+    if proj_dir == ctx.project and ep_dir == ctx.episode:
+        return ctx
+    return ProductionContext(proj_dir, ep_dir, ctx.intent)
+
+
+def render_viewer(
+    project: str,
+    episode: str,
+    *,
+    no_open: bool = True,
+    quiet: bool = False,
+    ctx: ProductionContext | None = None,
+) -> Path:
+    proj_dir, ep_dir, ep_norm = _resolve_target_dirs(project, episode, ctx)
 
     plan = _load_json(proj_dir / "creative_plan.json")
     storyboard = _load_json(ep_dir / "storyboard.json")
@@ -1883,24 +1917,19 @@ def render_viewer(project: str, episode: str, *, no_open: bool = True, quiet: bo
     return out
 
 
-def refresh(*, quiet: bool = True) -> Path | None:
+def refresh(ctx: ProductionContext | None = None, *, quiet: bool = True) -> Path | None:
     """Best-effort silent refresh for milestone hooks; never fails or writes to stdout."""
-    from viral_video.core import context, settings
-    if not settings.auto_viewer():
+    if not auto_viewer():
         return None
     try:
-        ctx = context.current()
-        return render_viewer(ctx.project.name, ctx.episode.name, no_open=True, quiet=quiet)
+        active = ctx or current()
+        return render_viewer(active.project.name, active.episode.name, no_open=True, quiet=quiet, ctx=active)
     except Exception as e:
         print(f"[viewer] auto-refresh skipped: {e}", file=sys.stderr)
         return None
 
 
-def main() -> int:
-    project, episode, no_open = _resolve_ids()
-    render_viewer(project, episode, no_open=no_open, quiet=False)
+def run_viewer(ctx: ProductionContext, argv: list[str] | tuple[str, ...]) -> int:
+    args = _parse_viewer_args(ctx, argv)
+    render_viewer(args.project, args.episode, no_open=args.no_open, quiet=False, ctx=ctx)
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
