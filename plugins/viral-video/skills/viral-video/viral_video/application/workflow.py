@@ -78,7 +78,20 @@ def require(stage):
     if progress()[stage]['status']=='BLOCKED': raise ValueError('BLOCKED: '+stage+' requires accepted upstream artifacts')
 
 def finish(stage,*artifacts):
-    return quality.cycle(stage,artifacts,graph(),progress)
+    assess_path=None
+    files=[]
+    it=iter(artifacts)
+    for tok in it:
+        if tok=='--assess':
+            try: assess_path=next(it)
+            except StopIteration: raise ValueError('--assess requires a JSON result file path')
+        elif tok.startswith('--assess='):
+            assess_path=tok.split('=',1)[1]
+            if not assess_path: raise ValueError('--assess requires a JSON result file path')
+        else:
+            files.append(tok)
+    assessment=read(Path(assess_path)) if assess_path else None
+    return quality.cycle(stage,tuple(files),graph(),progress,assessment=assessment)
 
 def rendered(path):
     # The worker confirms completion only. Clip quality is a separate review.
@@ -140,14 +153,14 @@ def main(cmd,*args):
         return dict(ready=queue,stages=result,inspections={k:latest[k] for k in queue if k in latest and latest[k]['status']!='PASS'})
     if cmd in ('finish','inspect'):
         res=finish(*args)
-        if isinstance(res,dict) and res.get('status')=='PASS' and res.get('stage') in ('assets','compile','animatic','render','review','editing','delivery'):
+        if isinstance(res,dict) and res.get('status')=='PASS' and res.get('stage') in ('character','scene','prop','assets','compile','animatic','render','review','editing','delivery'):
             from viral_video.presentation import viewer
             viewer.refresh(quiet=True)
         return res
     if cmd=='require': return require(*args)
     if cmd=='assess':
         res=quality.decide(args[0],read(Path(args[1])),graph(),progress)
-        if isinstance(res,dict) and res.get('status')=='PASS' and res.get('stage') in ('assets','compile','animatic','render','review','editing','delivery'):
+        if isinstance(res,dict) and res.get('status')=='PASS' and res.get('stage') in ('character','scene','prop','assets','compile','animatic','render','review','editing','delivery'):
             from viral_video.presentation import viewer
             viewer.refresh(quiet=True)
         return res

@@ -1,1 +1,2 @@
-VERSION="3.0.2"
+VERSION="3.0.3"
+COMPILER_VERSION="storyboard-3.0"

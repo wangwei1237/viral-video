@@ -19,7 +19,7 @@ root=Path(__file__).resolve().parents[2]
 from viral_video.storage import ledger
 from viral_video.adapters import routing as models
 from viral_video.adapters import services
-from viral_video.core.version import VERSION
+from viral_video.core.version import VERSION, COMPILER_VERSION
 from viral_video.core.env import load_pwd_dotenv
 load_pwd_dotenv()
 state=ep/'production_state.json'
@@ -64,13 +64,13 @@ def sync(action,argv):
         before=inputs()
         if (compiled.is_file() and read(ep/'continuity.json',{}).get('status') in ('PASS','PENDING')
                 and read(ep/'continuity.json',{}).get('storyboard')==sha(compiled) and before==st.get('inputs') and st.get('compile_args')==argv
-                and sha(compiled)==st.get('storyboard') and st.get('compiler')==sha(root/'viral_video/creation/storyboard.py')):
+                and sha(compiled)==st.get('storyboard') and st.get('compiler')==COMPILER_VERSION):
             gate('render')
             return dict(reused=str(compiled))
         run('storyboard','compile','--mode',mode(p),'--ratio',spec['ratio'],'--resolution',spec['resolution'],*argv)
         if before!=inputs(): raise ValueError('Inputs changed during compile')
         gate('render')
-        st.update(inputs=before,storyboard=sha(compiled),compile_args=argv,compiler=sha(root/"viral_video/creation/storyboard.py"))
+        st.update(inputs=before,storyboard=sha(compiled),compile_args=argv,compiler=COMPILER_VERSION)
         ledger.commit(state,st)
         return dict(compiled=str(compiled),sha256=st['storyboard'])
     if action=='resolve-task':
@@ -98,7 +98,7 @@ def sync(action,argv):
         return job
     gate('render')
     if (st.get('inputs')!=inputs() or st.get('storyboard')!=sha(compiled)
-            or st.get('compiler')!=sha(root/'viral_video/creation/storyboard.py')):
+            or st.get('compiler')!=COMPILER_VERSION):
         raise ValueError('Stale or missing compile fingerprint; compile first')
     sb=read(compiled)
     local=ledger.artifacts(ep/'shot_registry.json')

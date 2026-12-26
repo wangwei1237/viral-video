@@ -415,7 +415,7 @@ def check_distribution_archive():
                      capture_output=True, text=True, timeout=30)
         assert res.returncode == 0, (res.stdout, res.stderr)
         info = json.loads(res.stdout)
-        assert info['version'] == manifest['version'] == '3.0.2'
+        assert info['version'] == manifest['version'] == '3.0.3'
 
 
 if __name__ == '__main__':

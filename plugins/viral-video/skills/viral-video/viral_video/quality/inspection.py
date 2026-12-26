@@ -87,7 +87,7 @@ def implicit(stage):
     if stage=='storyboard':
         files.extend(sorted(f.resolve() for f in (EP/'scenes').glob('scene-*.json')))
     if stage=='compile':
-        files.extend(p.resolve() for p in [EP/n for n in ('storyboard.json','continuity.json','continuity_prompt.txt')] if p.is_file())
+        files.extend(p.resolve() for p in [EP/n for n in ('storyboard.json','continuity.json','continuity_prompt.txt','cast.json','movie_set.json','props.json')] if p.is_file())
         files.extend(p.resolve() for p in (EP/'production_plan.json',PROJECT/'lore.md',PROJECT/'media_sources.json') if p.is_file())
     if stage=='animatic' and (EP/'storyboard-panels/CONFIRMED').is_file():
         files.append((EP/'storyboard-panels/CONFIRMED').resolve())
@@ -179,10 +179,13 @@ def checks(stage,files,explicit=None):
                 seen.add(sid)
     if stage=='compile':
         from viral_video.core import inputs as orchestrator
+        from viral_video.quality.asset_check import check_project
+        asset_errors,asset_notes,_=check_project(PROJECT,episode=EP.name,stage='compile')
+        issues.extend(asset_errors)
         state=ledger.restore(EP/'production_state.json')
         if state.get('inputs')!=orchestrator.inputs(): issues.append('Source changed. Recompile')
         data=read(EP/'continuity.json')
-        warnings=list(data.get('warnings',[]))
+        warnings=list(dict.fromkeys([*asset_notes,*data.get('warnings',[])]))
         if data.get('storyboard')!=sha(EP/'storyboard.json'): issues.append('Stale continuity report, recompile')
         if data.get('status')=='PENDING':
             warnings.append('宿主须逐镜阅读 continuity_prompt.txt，把时空与行为的复核依据写入本条回复')
@@ -326,13 +329,21 @@ def decide(stage,result,graph,progress):
         elif result.get('fixes'): raise ValueError('Cannot pass unresolved fixes')
         return record(ticket,verdict,result)
 
-def cycle(stage,args,graph,progress):
-    """Optional trusted local reviewers. No arbitrary project commands or direct model writes."""
+def cycle(stage,args,graph,progress,assessment=None):
+    """Optional trusted local reviewers or one-shot host assessment (--assess). No bypass on warnings/issues."""
     settings=read(preferences_file(),{}).get('quality',{})
     reviewer=settings.get('reviewer')
     repair=settings.get('repair')
     for _ in range(LIMIT+1):
         ticket=open_gate(stage,args,graph,progress)
+        if ticket['status']=='PENDING' and assessment is not None:
+            payload=dict(assessment)
+            if not payload.get('id'): payload['id']=ticket['id']
+            warns=ticket.get('warnings') or []
+            resps=payload.get('responses')
+            if warns and (not isinstance(resps,list) or len(resps)!=len(warns) or any(not _valid_evidence(s) for s in resps)):
+                return dict(ticket,hint='Unaddressed warnings surfaced during finish; review warnings and submit via assess')
+            return decide(stage,payload,graph,progress)
         if ticket['status']=='PENDING' and reviewer and ticket.get('continuity')!='PENDING':
             try:
                 result=routing.invoke(reviewer,'quality',ticket)

@@ -93,7 +93,7 @@ R="$V/scripts/viral"
 
 ## 验收交付
 
-后期统一在交付目录内（先 `cd "$DELIV"`）从 run timeline、run subtitle、run delivery 进入；写完 `speech.srt` 先自检每条严格 `≤14` 字符（含空格与标点）。遵守 references/quality.md 的阶段顺序，同层多个 `READY` 门禁合并批量 `finish` / `assess` 以减少回合往返。
+后期统一在交付目录内（先 `cd "$DELIV"`）从 run timeline、run subtitle、run delivery 进入；写完 `speech.srt` 先自检每条严格 `≤14` 字符（含空格与标点）。遵守 references/quality.md 的阶段顺序，备齐真实证据 JSON 后可直接用 `finish STAGE --assess result.json FILE...` 单轮过审（同层多个 `READY` 门禁合并批量执行，出现新预警时仍自动停在 `PENDING` 待核查）。
 
 执行 `"$R" "$P" verify 成片路径 "$PLAN"` 进行规格及解码检查（自动按 `creative_plan.json` 校验宽高、时长上限与编码）。逐镜查看首中尾帧、转场和字幕，检查黑帧、重复帧、异常静音、主体连续性、音画语义及发音。未能检查的项目注明。开场、准确性、叙事、美感各15分，一致性、音画、剪辑各10分，传播潜力、技术各5分。目标90分，事实错误、变形、错位、规格错误必须修复复验，无法解决则标记未通过。
 

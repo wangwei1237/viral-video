@@ -3,11 +3,11 @@
   "plugins": [
     {
       "name": "viral-video",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "description": "从选题到竖版视频，支持自主导演、短剧、千禧年广告与自适应字幕",
       "source": {
-        "url": "https://raw.githubusercontent.com/wangwei1237/viral-video/main/dist/viral-video-3.0.2.zip",
-        "sha256": "b27f34bd0b6e12c4670408eac502b5f8cfcf65bc934f6f840e72237265c843bd"
+        "url": "https://raw.githubusercontent.com/wangwei1237/viral-video/main/dist/viral-video-3.0.3.zip",
+        "sha256": "e10ab6688fe0bd272f14486f243e744ff09166fbf55ed37fcd9eba3edda063dc"
       }
     }
   ]

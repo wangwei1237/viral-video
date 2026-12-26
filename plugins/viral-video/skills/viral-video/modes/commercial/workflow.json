@@ -3,7 +3,6 @@
   ["script"],
   ["character", "scene", "prop", "voice", "sound"],
   ["storyboard"],
-  ["assets"],
   ["compile"],
   ["animatic"],
   ["render"],

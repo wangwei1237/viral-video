@@ -6,7 +6,7 @@
 
 ## 调度
 
-运行 check、providers 和 scaffold episode --init。先写 creative_plan.json，再运行 workflow，按主模式加载 modes/<primary>/workflow.json（与 config/workflows.json 保持同步）。resume 列出就绪阶段，同层可并行。需追加前置条件时在 E/production_plan.json 的 dependencies 中列出阶段的直接前置阶段数组，不允许循环。需要跳过配音等无关阶段时用书面决策记录原因。完成每阶段后执行 finish 阶段名 产物路径...，登记真实文件，避免登记日志或后续将改写的文件。动态输入集合增删（如新增/删除场景）会使后继凭据自动失效，按 resume 重新核实；仅修改 `subtitle_options` 字幕样式不会使上游视频镜头失效。创意类阶段由宿主 Agent 完成，run 阶段名 可查看委派。run compile、run animatic、run render、run stitch 执行对应步骤，亦可直接用下述命令。独立素材试验或试跑显式使用 `preview <service>`。阶段调度记录与镜头状态分开，resume 不会自动花费。旧项目先运行 migrate 备份元数据并导入 SQLite，然后 compile、status。项目内部路径在账本中按项目相对位置保存。项目根目录的 production.db 管理预算、任务、阶段和事件，production_state.json 为兼容导出。shots_state.json、shot_registry.json 分别记录模型候选和本地版本，禁止手工改写。
+运行 check、providers 和 scaffold episode --init。先写 creative_plan.json，再运行 workflow，按主模式加载 modes/<primary>/workflow.json（与 config/workflows.json 保持同步）。resume 列出就绪阶段，同层可并行。需追加前置条件时在 E/production_plan.json 的 dependencies 中列出阶段的直接前置阶段数组，不允许循环。需要跳过配音等无关阶段时用书面决策记录原因。完成每阶段后执行 finish 阶段名 产物路径...（或已备齐真实证据 JSON 时直接 `finish 阶段名 --assess 结果文件.json 产物路径...` 单轮一步过审，出现新预警时仍会停在 PENDING 待核查），登记真实文件，避免登记日志或后续将改写的文件。动态输入集合增删（如新增/删除场景）会使后继凭据自动失效，按 resume 重新核实；仅修改 `subtitle_options` 字幕样式不会使上游视频镜头失效。创意类阶段由宿主 Agent 完成，run 阶段名 可查看委派。run compile、run animatic、run render、run stitch 执行对应步骤，亦可直接用下述命令。独立素材试验或试跑显式使用 `preview <service>`。阶段调度记录与镜头状态分开，resume 不会自动花费。旧项目先运行 migrate 备份元数据并导入 SQLite，然后 compile、status。项目内部路径在账本中按项目相对位置保存。项目根目录的 production.db 管理预算、任务、阶段和事件，production_state.json 为兼容导出。shots_state.json、shot_registry.json 分别记录模型候选和本地版本，禁止手工改写。
 
 真实素材先查 media_sourcing.md，记录 sourcing_decisions、来源和许可。media_prep --manifest 可向同一文件写入 assets。复制人物音色须有授权。
 
