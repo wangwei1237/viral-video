@@ -6,7 +6,7 @@
 /viral-video 假如 2001 年的电视购物开始推销一台会写代码的电脑
 ```
 
-独立的 4.0 严格树状架构版本。采用五层单向树状分层（`cli` → `application` → `creation | quality | media | presentation` → `adapters | storage | probing` → `domain | ports | core`，同层零互调、零第三方 Python pip 依赖，仅需标准库与 Pillow）、唯一公共树根入口 `scripts/viral`、六个自包含创作模式包（`modes/`）、专业风格包（`styles/`）与纯净工艺规范树（`references/craft/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
+独立的 4.0 严格树状架构版本（完整架构图见 [系统架构文档](docs/ARCHITECTURE.md)）。采用五层单向树状分层（`cli` → `application` → `creation | quality | media | presentation` → `adapters | storage | probing` → `domain | ports | core`，同层零互调、零第三方 Python pip 依赖，仅需标准库与 Pillow）、唯一公共树根入口 `scripts/viral`、六个自包含创作模式包（`modes/`）、专业风格包（`styles/`）与纯净工艺规范树（`references/craft/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
 
 ## 实际效果与交付能力
 
@@ -203,7 +203,7 @@ Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fon
 - [创作入口](plugins/viral-video/skills/viral-video/SKILL.md) · [统一时间轴](plugins/viral-video/skills/viral-video/references/production.md) · [自适应字幕](plugins/viral-video/skills/viral-video/references/subtitle_design.md)
 - [风格注册表](plugins/viral-video/skills/viral-video/config/style_registry.json) · [千禧年广告包](plugins/viral-video/skills/viral-video/styles/y2k-tv-commercial/STYLE.md)
 - 仅希望看方案时在选题后加「只预览脚本，不调用付费模型」。千禧年生活怀旧与电视购物风格独立判断。自定义风格不会自动写回全局设置。
-- [模型适配](plugins/viral-video/skills/viral-video/references/providers.md) · [工作流与迁移](plugins/viral-video/skills/viral-video/references/operations.md)
+- [系统架构全景](docs/ARCHITECTURE.md) · [模型适配](plugins/viral-video/skills/viral-video/references/providers.md) · [工作流与迁移](plugins/viral-video/skills/viral-video/references/operations.md)
 
 ## 本地验证
 
