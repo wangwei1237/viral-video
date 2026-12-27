@@ -1,8 +1,10 @@
-"""Portable installer and preflight dependency checker. No model calls or credentials."""
+"""Portable installer, preflight dependency checker, and configurable vendor CLI manager."""
 import argparse
 import glob
 import hashlib
+import json
 import os
+import re
 import shlex
 import shutil
 import subprocess as sp
@@ -25,13 +27,77 @@ targets = {
     'gemini': '.gemini/skills',
 }
 marker = '.viral-managed'
-API_KEY_ENVS = ('DASHSCOPE_API_KEY', 'BAILIAN_API_KEY', 'ARK_API_KEY', 'VOLCENGINE_API_KEY')
-BAILIAN_CLI_SPEC = os.environ.get('VIRAL_BAILIAN_CLI_SPEC', 'bailian-cli')
+API_KEY_ENVS = (
+    'DASHSCOPE_API_KEY',
+    'BAILIAN_API_KEY',
+    'ARK_API_KEY',
+    'VOLCENGINE_API_KEY',
+    'MINIMAX_API_KEY',
+)
+
+VENDOR_CLI_ORDER = ('bl', 'openai', 'mmx', 'arkcli')
+VENDOR_CLIS = {
+    'bl': {
+        'label': '阿里云百炼 CLI (bailian-cli via npm)',
+        'method': 'npm',
+        'spec_env': 'VIRAL_BAILIAN_CLI_SPEC',
+        'default_spec': 'bailian-cli',
+        'extra_args': (),
+        'hint': 'npm install -g bailian-cli  (or: curl -fsSL https://bailian.aliyun.com/cli/install.sh | bash)',
+    },
+    'openai': {
+        'label': 'OpenAI CLI (openai cask via Homebrew)',
+        'method': 'brew_cask',
+        'spec_env': '',
+        'default_spec': 'openai',
+        'extra_args': (),
+        'hint': 'brew install --cask openai' if sys.platform == 'darwin' else 'https://developers.openai.com/api/reference/cli',
+    },
+    'mmx': {
+        'label': 'MiniMax CLI (mmx-cli via npm)',
+        'method': 'npm',
+        'spec_env': 'VIRAL_MMX_CLI_SPEC',
+        'default_spec': 'mmx-cli',
+        'extra_args': (),
+        'hint': 'npm install -g mmx-cli',
+    },
+    'arkcli': {
+        'label': '火山引擎方舟 CLI (@volcengine/ark-cli via npm)',
+        'method': 'npm',
+        'spec_env': 'VIRAL_ARKCLI_SPEC',
+        'default_spec': '@volcengine/ark-cli',
+        'extra_args': ('--include=optional', '--ignore-scripts'),
+        'hint': 'npm install -g @volcengine/ark-cli --include=optional',
+    },
+}
+CLI_ALIASES = {
+    'bl': 'bl',
+    'bailian': 'bl',
+    'aliyun': 'bl',
+    'dashscope': 'bl',
+    'openai': 'openai',
+    'mmx': 'mmx',
+    'minimax': 'mmx',
+    'arkcli': 'arkcli',
+    'ark': 'arkcli',
+    'volc': 'arkcli',
+    'volc_ark': 'arkcli',
+    'volcengine': 'arkcli',
+}
 
 
 def _prepend_runtime_path() -> None:
-    extra = [str(data / 'venv/bin'), str(data / 'bin'), str(home / '.local/bin')]
+    extra = [
+        str(data / 'venv/bin'),
+        str(data / 'bin'),
+        str(home / '.local/bin'),
+        str(home / '.npm-global/bin'),
+        str(home / '.local/share/arkcli-npm/volc/bin'),
+    ]
     parts = os.environ.get('PATH', '').split(os.pathsep)
+    # Only append global user prefixes when PATH contains standard system dirs (preserves isolated test PATHs)
+    if not ({'/usr/bin', '/bin'} & set(parts)):
+        extra = [str(data / 'venv/bin'), str(data / 'bin')]
     os.environ['PATH'] = os.pathsep.join([*extra, *[p for p in parts if p and p not in extra]])
 
 
@@ -49,23 +115,36 @@ def _probe(*cmd) -> str:
         return ''
 
 
-def find_bl() -> str | None:
-    direct = shutil.which('bl')
+def find_vendor_cli(name: str) -> str | None:
+    direct = shutil.which(name)
     if direct and os.access(direct, os.X_OK):
         return direct
+    parts = set((os.environ.get('PATH') or '').split(os.pathsep))
+    if not ({'/usr/bin', '/bin'} & parts):
+        cand = data / 'bin' / name
+        return str(cand) if cand.is_file() and os.access(cand, os.X_OK) else None
     candidates = [
-        data / 'bin/bl',
-        *[Path(p) for p in sorted(glob.glob(str(home / '.nvm/versions/node/*/bin/bl')))],
-        home / '.bun/bin/bl',
-        home / '.local/bin/bl',
-        home / 'Library/pnpm/bl',
-        Path('/opt/homebrew/bin/bl'),
-        Path('/usr/local/bin/bl'),
+        data / 'bin' / name,
+        home / '.npm-global/bin' / name,
+        *[Path(p) for p in sorted(glob.glob(str(home / f'.local/share/bailian-cli/versions/*/{name}')), reverse=True)],
+        home / '.local/share/arkcli-npm/volc/bin' / name,
+        home / '.local/share/arkcli-npm/byteplus/bin' / name,
+        home / '.local/bin/.arkcli-managed' / name,
+        home / '.local/bin' / name,
+        *[Path(p) for p in sorted(glob.glob(str(home / f'.nvm/versions/node/*/bin/{name}')))],
+        home / '.bun/bin' / name,
+        home / 'Library/pnpm' / name,
+        Path('/opt/homebrew/bin') / name,
+        Path('/usr/local/bin') / name,
     ]
     for cand in candidates:
         if cand.is_file() and os.access(cand, os.X_OK):
             return str(cand)
     return None
+
+
+def find_bl() -> str | None:
+    return find_vendor_cli('bl')
 
 
 def find_chrome() -> bool:
@@ -76,6 +155,132 @@ def find_chrome() -> bool:
     if mac_chrome.is_file():
         return True
     return any(shutil.which(c) for c in ('chromium', 'google-chrome', 'chromium-browser'))
+
+
+def parse_cli_selection(raw: str) -> list[str]:
+    """Parse user vendor CLI selection string (names, aliases, 1-based indices, 'all', or 'none')."""
+    text = raw.strip().lower()
+    if not text:
+        return []
+    tokens = [t for t in re.split(r'[\s,;]+', text) if t]
+    if tokens in (['all'], ['*'], ['a']):
+        return list(VENDOR_CLI_ORDER)
+    if tokens in (['none'], ['0'], ['skip'], ['n'], ['no']):
+        return []
+    chosen: list[str] = []
+    for tok in tokens:
+        if tok in ('all', '*'):
+            for k in VENDOR_CLI_ORDER:
+                if k not in chosen:
+                    chosen.append(k)
+            continue
+        if tok in ('none', '0', 'skip'):
+            if len(tokens) > 1:
+                raise ValueError("Cannot combine 'none' with specific vendor CLIs")
+            return []
+        if tok.isdigit():
+            idx = int(tok) - 1
+            if 0 <= idx < len(VENDOR_CLI_ORDER):
+                key = VENDOR_CLI_ORDER[idx]
+                if key not in chosen:
+                    chosen.append(key)
+                continue
+        mapped = CLI_ALIASES.get(tok)
+        if mapped:
+            if mapped not in chosen:
+                chosen.append(mapped)
+            continue
+        valid = ', '.join([*VENDOR_CLI_ORDER, 'all', 'none'])
+        raise ValueError(f"Unknown vendor CLI {tok!r}. Valid options: {valid}")
+    return chosen
+
+
+def _selection_file() -> Path:
+    return data / 'cli_selection.json'
+
+
+def load_saved_cli_selection() -> list[str] | None:
+    p = _selection_file()
+    if not p.is_file():
+        return None
+    try:
+        obj = json.loads(p.read_text(encoding='utf-8'))
+        items = obj.get('clis') if isinstance(obj, dict) else None
+        if isinstance(items, list):
+            return [c for c in items if c in VENDOR_CLIS]
+    except (OSError, ValueError, json.JSONDecodeError):
+        pass
+    return None
+
+
+def save_cli_selection(selected: list[str]) -> None:
+    try:
+        data.mkdir(parents=True, exist_ok=True)
+        _selection_file().write_text(
+            json.dumps({'clis': list(selected)}, ensure_ascii=False, indent=2) + '\n',
+            encoding='utf-8',
+        )
+    except OSError:
+        pass
+
+
+def prompt_cli_selection(report: dict) -> list[str]:
+    """Interactively prompt the user in a TTY to choose which vendor model CLIs to install."""
+    saved = load_saved_cli_selection()
+    installed_now = [k for k in VENDOR_CLI_ORDER if report['providers'].get(k)]
+    if saved is not None:
+        default_list = saved
+    elif installed_now:
+        default_list = installed_now
+    else:
+        default_list = list(VENDOR_CLI_ORDER)
+
+    default_label = ','.join(default_list) if default_list else 'none'
+    print('\n=== 选择需要安装/启用的模型厂商 CLI (Select Vendor Model CLIs) ===')
+    for idx, key in enumerate(VENDOR_CLI_ORDER, start=1):
+        meta = VENDOR_CLIS[key]
+        path = report['provider_paths'].get(key)
+        status = f'已安装 ({path})' if path else '未安装'
+        print(f'  [{idx}] {key:<7} - {meta["label"]} [{status}]')
+    print('  [all] 全部安装 (bl,openai,mmx,arkcli)    [none] 暂不安装厂商 CLI（仅装核心运行依赖）')
+
+    while True:
+        try:
+            ans = input(f'请输入序号或名称（逗号分隔，直接回车默认 [{default_label}]）: ').strip()
+        except EOFError:
+            return default_list
+        if not ans:
+            save_cli_selection(default_list)
+            return default_list
+        try:
+            chosen = parse_cli_selection(ans)
+            save_cli_selection(chosen)
+            return chosen
+        except ValueError as exc:
+            print(f'输入无效: {exc}')
+
+
+def resolve_cli_selection(
+    report: dict,
+    *,
+    clis: str | None = None,
+    interactive: bool = True,
+) -> list[str]:
+    explicit = clis if clis is not None else os.environ.get('VIRAL_INSTALL_CLIS')
+    if explicit is not None and explicit.strip() != '':
+        chosen = parse_cli_selection(explicit)
+        save_cli_selection(chosen)
+        return chosen
+    if interactive and sys.stdin.isatty() and sys.stdout.isatty():
+        return prompt_cli_selection(report)
+    saved = load_saved_cli_selection()
+    if saved is not None:
+        return saved
+    print(
+        'Non-interactive mode: skipping vendor CLI prompt '
+        '(use --clis bl,openai,mmx,arkcli|all|none or VIRAL_INSTALL_CLIS to select vendor CLIs).'
+    )
+    return []
 
 
 def inspect_env(*, require_curl: bool = False) -> dict:
@@ -92,8 +297,8 @@ def inspect_env(*, require_curl: bool = False) -> dict:
         ' ass ' in _probe('ffmpeg', '-hide_banner', '-filters') if required['ffmpeg'] else False
     )
 
-    bl_path = find_bl()
-    openai_path = shutil.which('openai')
+    provider_paths = {k: find_vendor_cli(k) for k in VENDOR_CLI_ORDER}
+    openai_path = provider_paths['openai']
     openai_help = _probe(openai_path, 'images', '--help') if openai_path else ''
     openai_images_ok = bool(openai_path) and ('generate' in openai_help and 'edit' in openai_help)
 
@@ -104,9 +309,9 @@ def inspect_env(*, require_curl: bool = False) -> dict:
         'ok': all(required.values()),
         'required': required,
         'missing_required': [k for k, v in required.items() if not v],
+        'provider_paths': provider_paths,
         'providers': {
-            'bl': bool(bl_path),
-            'openai': bool(openai_path),
+            **{k: bool(provider_paths[k]) for k in VENDOR_CLI_ORDER},
             'openai_images': openai_images_ok,
             'api_keys': api_keys,
         },
@@ -120,48 +325,70 @@ def inspect_env(*, require_curl: bool = False) -> dict:
     }
 
 
-def _needs_deps(report: dict) -> list[str]:
+def _needs_deps(report: dict, selected_clis: list[str]) -> list[str]:
     missing: list[str] = []
     req = report['required']
     if not req['ffmpeg'] or not req['ffprobe']:
         missing.append('ffmpeg')
     if not req['Pillow']:
         missing.append('Pillow')
-    if not report['optional']['node']:
+    if not report['optional']['node'] and (
+        shutil.which('brew')
+        or any(VENDOR_CLIS[c]['method'] == 'npm' and not report['providers'][c] for c in selected_clis)
+    ):
         missing.append('node')
-    if not report['providers']['openai']:
-        missing.append('openai')
-    if not report['providers']['bl']:
-        missing.append('bl')
+    for cli_name in selected_clis:
+        if not report['providers'].get(cli_name):
+            missing.append(cli_name)
     return missing
 
 
-def _try_optional_install(label: str, *cmd) -> None:
+def _try_optional_install(label: str, *cmd) -> bool:
     try:
         run(*cmd)
+        return True
     except (OSError, sp.SubprocessError) as exc:
         print(f'WARNING: optional dependency install failed for {label}: {exc}', file=sys.stderr)
+        return False
 
 
-def deps():
+def deps(selected_clis: list[str] | None = None):
     _prepend_runtime_path()
+    chosen_clis = list(selected_clis) if selected_clis is not None else []
     data.mkdir(parents=True, exist_ok=True)
     os.environ['HOMEBREW_NO_AUTO_UPDATE'] = '1'
     os.environ['HOMEBREW_NO_INSTALL_UPGRADE'] = '1'
     brew = shutil.which('brew')
+
     if brew:
         if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
             print('Installing missing required dependency via Homebrew: ffmpeg')
             run(brew, 'install', 'ffmpeg')
-        if not shutil.which('node'):
-            print('Installing missing optional dependency via Homebrew: node')
+        needs_npm = any(VENDOR_CLIS[c]['method'] == 'npm' and not find_vendor_cli(c) for c in chosen_clis)
+        if not shutil.which('node') or (needs_npm and not shutil.which('npm')):
+            print('Installing Node.js/npm via Homebrew: node')
             _try_optional_install('node', brew, 'install', 'node')
-        if not shutil.which('openai'):
-            print('Installing missing optional provider CLI via Homebrew: openai')
-            _try_optional_install('openai', brew, 'install', '--cask', 'openai')
-    if not find_bl() and shutil.which('npm'):
-        print(f'Installing missing optional provider CLI via npm: {BAILIAN_CLI_SPEC}')
-        _try_optional_install('bl', 'npm', 'install', '--prefix', data, '-g', BAILIAN_CLI_SPEC)
+
+    for cli_name in chosen_clis:
+        existing = find_vendor_cli(cli_name)
+        if existing:
+            print(f'Vendor CLI already available: {cli_name} ({existing})')
+            continue
+        meta = VENDOR_CLIS[cli_name]
+        spec = os.environ.get(meta['spec_env'], meta['default_spec']) if meta['spec_env'] else meta['default_spec']
+        if meta['method'] == 'brew_cask':
+            if brew:
+                print(f'Installing selected vendor CLI via Homebrew: {cli_name}')
+                _try_optional_install(cli_name, brew, 'install', '--cask', spec)
+            else:
+                print(f'WARNING: Homebrew not found; install {cli_name} manually: {meta["hint"]}', file=sys.stderr)
+        elif meta['method'] == 'npm':
+            if shutil.which('npm'):
+                print(f'Installing selected vendor CLI via npm: {cli_name} ({spec})')
+                _try_optional_install(cli_name, 'npm', 'install', '--prefix', data, '-g', spec, *meta['extra_args'])
+            else:
+                print(f'WARNING: npm not found; install {cli_name} manually: {meta["hint"]}', file=sys.stderr)
+
     py = data / 'venv/bin/python3'
     has_pil = sp.run(['python3', '-c', 'import PIL'], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0
     if not has_pil:
@@ -177,7 +404,7 @@ def deps():
         if sp.run([str(py), '-c', 'import PIL'], stderr=sp.DEVNULL).returncode:
             print('Installing Pillow into isolated venv...')
             try:
-                run(py, '-m', 'pip', 'install', 'Pillow>=10,<13')
+                run(py, '-m', 'pip', 'install', '--retries', '2', '--timeout', '15', 'Pillow>=10,<13')
             except sp.CalledProcessError:
                 if created_venv:
                     shutil.rmtree(data / 'venv', ignore_errors=True)
@@ -188,7 +415,8 @@ def deps():
 def print_remediation(report: dict) -> None:
     missing = report['missing_required']
     prov = report['providers']
-    if not missing and (prov['bl'] or prov['openai'] or prov['api_keys']):
+    any_prov = any(prov[k] for k in VENDOR_CLI_ORDER) or bool(prov['api_keys'])
+    if not missing and any_prov:
         return
     print('\nDependency remediation hints:', file=sys.stderr)
     if sys.platform == 'darwin':
@@ -198,19 +426,16 @@ def print_remediation(report: dict) -> None:
             print('  - Git: xcode-select --install  (or: brew install git)', file=sys.stderr)
         if 'curl' in missing:
             print('  - curl: brew install curl', file=sys.stderr)
-        if not prov['openai']:
-            print('  - OpenAI CLI (optional/default image): brew install --cask openai', file=sys.stderr)
     else:
         if any(k in missing for k in ('git', 'ffmpeg', 'ffprobe', 'FFmpeg libass', 'curl')):
             print('  - System tools (Debian/Ubuntu): sudo apt install -y git curl python3-venv ffmpeg fontconfig fonts-noto-cjk', file=sys.stderr)
-        if not prov['openai']:
-            print('  - OpenAI CLI (optional/default image): https://developers.openai.com/api/reference/cli', file=sys.stderr)
     if 'FFmpeg libass' in missing:
         print('  - FFmpeg libass missing: switch to an FFmpeg build compiled with --enable-libass', file=sys.stderr)
     if 'Pillow' in missing:
         print('  - Pillow: ensure python3-venv is installed, then rerun ./install.sh deps', file=sys.stderr)
-    if not prov['bl']:
-        print('  - Bailian CLI (optional/default TTS & video): npm install -g bailian-cli  (or: curl -fsSL https://bailian.aliyun.com/cli/install.sh | bash)', file=sys.stderr)
+    if not any_prov:
+        for k in VENDOR_CLI_ORDER:
+            print(f'  - {k}: {VENDOR_CLIS[k]["hint"]}', file=sys.stderr)
 
 
 def doctor(*, require_curl: bool = False) -> bool:
@@ -219,17 +444,17 @@ def doctor(*, require_curl: bool = False) -> bool:
         print('OK' if passed else 'MISSING', label)
 
     prov = report['providers']
-    print('Optional: bl', 'available' if prov['bl'] else 'not installed')
-    if prov['openai']:
-        if prov['openai_images']:
-            print('Optional: openai available (images generate/edit verified)')
+    for cli_name in VENDOR_CLI_ORDER:
+        if cli_name == 'openai' and prov['openai']:
+            if prov['openai_images']:
+                print('Optional: openai available (images generate/edit verified)')
+            else:
+                print('WARNING: openai found in PATH, but `openai images generate/edit` check failed (ensure official OpenAI CLI is installed)')
         else:
-            print('WARNING: openai found in PATH, but `openai images generate/edit` check failed (ensure official OpenAI CLI is installed)')
-    else:
-        print('Optional: openai not installed')
+            print(f'Optional: {cli_name}', 'available' if prov[cli_name] else 'not installed')
 
-    if not prov['bl'] and not prov['openai'] and not prov['api_keys']:
-        print('WARNING: No model provider CLI (bl / openai) or provider API key detected; install at least one before video production.')
+    if not any(prov[k] for k in VENDOR_CLI_ORDER) and not prov['api_keys']:
+        print('WARNING: No vendor model CLI (bl / openai / mmx / arkcli) or provider API key detected; install at least one before video production.')
 
     opt = report['optional']
     if not opt['node22'] or not opt['chrome']:
@@ -240,14 +465,29 @@ def doctor(*, require_curl: bool = False) -> bool:
     return report['ok']
 
 
-def ensure_dependencies(*, auto_install: bool = True, require_curl: bool = False) -> bool:
-    """Check required tools and provider CLIs before install; install missing items first when enabled."""
+def ensure_dependencies(
+    *,
+    auto_install: bool = True,
+    require_curl: bool = False,
+    clis: str | None = None,
+    interactive: bool = True,
+) -> bool:
+    """Check required tools and user-selected vendor CLIs before install; install missing items first."""
     report = inspect_env(require_curl=require_curl)
-    missing = _needs_deps(report)
+    selected_clis: list[str] = []
+    if auto_install:
+        selected_clis = resolve_cli_selection(report, clis=clis, interactive=interactive)
+    missing = _needs_deps(report, selected_clis)
     if auto_install and missing:
         print('Preflight detected missing dependencies/CLIs:', ', '.join(missing))
         print('Installing missing dependencies before skill/plugin installation...')
-        deps()
+        deps(selected_clis=selected_clis)
+    elif auto_install and selected_clis:
+        # Still confirm already-available selected CLIs for clarity
+        for c in selected_clis:
+            path = report['provider_paths'].get(c)
+            if path:
+                print(f'Selected vendor CLI ready: {c} ({path})')
     return doctor(require_curl=require_curl)
 
 
@@ -307,10 +547,28 @@ def main():
     parser.add_argument('--replace', action='store_true')
     parser.add_argument('--with-deps', action='store_true', help='Install missing dependencies before installing skill (default for install)')
     parser.add_argument('--skip-deps', action='store_true', help='Skip preflight dependency checks and auto-installation during install')
+    parser.add_argument(
+        '--clis',
+        '--providers',
+        dest='clis',
+        default=None,
+        help='Comma-separated vendor CLIs to install: bl,openai,mmx,arkcli,all,none (prompts interactively in TTY when omitted)',
+    )
+    parser.add_argument(
+        '--non-interactive',
+        '-y',
+        action='store_true',
+        help='Do not prompt interactively for vendor CLI selection',
+    )
     args = parser.parse_args()
 
     if args.with_deps and args.skip_deps:
         parser.error('Cannot combine --with-deps and --skip-deps')
+    if args.clis is not None:
+        try:
+            parse_cli_selection(args.clis)
+        except ValueError as exc:
+            parser.error(str(exc))
 
     # v1 ran manage.py install directly after pulling, even for upgrade --with-deps.
     # An old launcher cannot convey intent, so never mutate dependencies in that case.
@@ -320,7 +578,7 @@ def main():
         os.environ['VIRAL_ACTION'] = 'apply'
 
     if args.action == 'upgrade' and os.environ.get('VIRAL_ACTION') != 'apply':
-        if args.with_deps or args.skip_deps:
+        if args.with_deps or args.skip_deps or args.clis is not None:
             parser.error('upgrade only updates viral-video. Run ./install.sh deps separately.')
         if sys.argv[1] != 'upgrade':
             parser.error('Place upgrade before options')
@@ -346,13 +604,13 @@ def main():
         sys.exit(0 if doctor() else 1)
 
     if args.action == 'deps':
-        if not ensure_dependencies(auto_install=True):
+        if not ensure_dependencies(auto_install=True, clis=args.clis, interactive=not args.non_interactive):
             sys.exit('Preflight failed. Required dependencies are still missing.')
         return
 
     if args.action == 'install':
         if not args.skip_deps:
-            if not ensure_dependencies(auto_install=True):
+            if not ensure_dependencies(auto_install=True, clis=args.clis, interactive=not args.non_interactive):
                 sys.exit('Preflight failed. No agent skill files written.')
         else:
             doctor()

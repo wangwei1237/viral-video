@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp/home" VIRAL_HOME="$tmp/external" GIT_CONFIG_NOSYSTEM=1
+export HOME="$tmp/home" VIRAL_HOME="$tmp/external" GIT_CONFIG_NOSYSTEM=1 PIP_NO_INDEX=1
 mkdir -p "$HOME" "$tmp/bin"
 echo 'echo touched >> "$HOME/calls"; exit 1' > "$tmp/bin/stub"
 sed -i.bak '1i\

@@ -70,10 +70,14 @@
 
 ### 一键安装
 
-安装前会自动检测必需依赖（`git`、`ffmpeg`/`ffprobe` 含 `libass`、`Pillow` 独立 venv、远程安装所需的 `curl`）及常用模型 CLI（`bl`、`openai`、`node`），**若缺少依赖会先自动补装并复核，必需项未就绪则中止安装**。默认针对 PATH 中可用的 `agy`、`claude` 和 `codex`，限定单个客户端可在末尾加 `--agent codex`、`--agent claude` 或 `--agent antigravity`；本地未推送版本可用 `--local` 从当前仓库直接安装，离线/手动管理环境可用 `--skip-deps` 跳过依赖检查。
+安装前会自动检测必需依赖（`git`、`ffmpeg`/`ffprobe` 含 `libass`、`Pillow` 独立 venv、远程安装所需的 `curl`），并**让用户按需选择要安装的模型厂商 CLI**（支持阿里云百炼 `bl`、OpenAI `openai`、MiniMax `mmx`、火山引擎方舟 `arkcli`）：交互终端下会展示四家 CLI 当前检测状态并提供多选菜单；非交互或脚本环境可通过 `--clis bl,openai,mmx,arkcli`（或 `all` / `none`，别名 `--providers` / 环境变量 `VIRAL_INSTALL_CLIS`）显式指定，选择结果会保存在 `$VIRAL_HOME/cli_selection.json`。**若缺少必需依赖会先自动补装并复核，必需项未就绪则中止安装**。默认针对 PATH 中可用的 `agy`、`claude` 和 `codex`，限定单个客户端可在末尾加 `--agent codex`、`--agent claude` 或 `--agent antigravity`；本地未推送版本可用 `--local` 从当前仓库直接安装，离线/手动管理环境可用 `--skip-deps` 跳过依赖检查。
 
 ```bash
+# 交互式选择要安装的厂商 CLI 并安装插件
 git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./marketplace.sh install
+
+# 或通过 --clis 显式指定要安装的厂商 CLI（支持 bl / openai / mmx / arkcli / all / none）
+./marketplace.sh install --clis mmx,arkcli
 ```
 
 已有仓库先执行 `git pull --ff-only` 获取最新管理脚本。在仓库目录执行以下命令：
@@ -157,14 +161,15 @@ git clone https://github.com/wangwei1237/viral-video.git && cd viral-video && ./
 安装、自检和升级不会生成视频。正式制作会把选题、参考素材等发给所用模型服务，可能产生图片、配音和视频费用。确认素材权限和账号额度后再开始。安装器不收集凭据。不要在仓库中保存密钥、配置文件或个人音色 ID。
 
 ```bash
-export PATH="$HOME/.local/share/viral-video/venv/bin:$HOME/.local/share/viral-video/bin:$PATH:$HOME/.local/bin"
-openai help setup
-openai auth status
-bl auth login
+export PATH="$HOME/.local/share/viral-video/venv/bin:$HOME/.local/share/viral-video/bin:$PATH:$HOME/.local/bin:$HOME/.npm-global/bin"
+bl auth login          # 阿里云百炼 CLI
+openai help setup      # OpenAI CLI
+mmx auth login         # MiniMax CLI
+arkcli auth login      # 火山引擎方舟 CLI
 ./install.sh doctor
 ```
 
-按所选适配器配置对应账号。以上命令适用于 OpenAI 和百炼。自检通过不代表模型授权或余额充足。
+按所选厂商配置对应账号即可（无需全部登录）。自检通过不代表模型授权或余额充足。
 
 ## 传统目录版管理与升级
 
@@ -172,26 +177,30 @@ bl auth login
 
 ```bash
 ./install.sh doctor
-./install.sh deps
-./install.sh install --agent antigravity
+./install.sh deps                          # 交互式勾选需要安装的厂商 CLI
+./install.sh deps --clis bl,mmx,arkcli     # 非交互显式指定要安装的厂商 CLI
+./install.sh install --agent antigravity --clis mmx,arkcli
 ./install.sh upgrade --agent antigravity
 ./install.sh upgrade
 ```
 
-- `install` 默认先检查依赖与模型 CLI，缺失时先自动补装依赖并复核，必需项未就绪则中止安装且不写入技能文件（`--with-deps` 保留为兼容别名；如需手动管理依赖可显式加 `--skip-deps`）。`deps` 可单独补缺。现有依赖如需升级请独立管理。
-- `upgrade` 先对当前分支执行 `git pull --ff-only`，再同步已有受管安装。`upgrade` 不接受 `--with-deps` 或 `--skip-deps`。建议保留 `main` 分支。无变化时跳过替换。
+- `install` 默认先检查核心依赖并按用户所选（交互菜单或 `--clis` / `VIRAL_INSTALL_CLIS`）补装厂商 CLI，必需项未就绪则中止安装且不写入技能文件（`--with-deps` 保留为兼容别名；如需手动管理依赖可显式加 `--skip-deps`）。`deps` 可单独重选并补齐厂商 CLI。现有依赖如需升级请独立管理。
+- `upgrade` 先对当前分支执行 `git pull --ff-only`，再同步已有受管安装。`upgrade` 不接受 `--with-deps`、`--skip-deps` 或 `--clis`。建议保留 `main` 分支。无变化时跳过替换。
 - 已有手动安装或本地修改会中止覆盖。检查差异后可运行 `./install.sh install --agent antigravity --replace`。替换前会将旧目录移动到安装根目录上一级的 `viral-video-backups/时间戳/`。不跟随目标符号链接。还原时先移走新版，再把备份放回原位置。
 - 卸载时移走表中对应的 `viral-video` 文件夹。共享运行环境位于 `~/.local/share/viral-video`，确认没有其他客户端使用后再移走。不会自动删除系统工具。
 
 ## 依赖如何准备
 
-| 组件 | 安装前自动检查与补装行为 |
+| 组件 | 安装前自动检查与按需补装行为 |
 |---|---|
 | Python、Git、Bash | 用户预装。Debian/Ubuntu 还需要 `python3-venv` |
 | Pillow | 缺失时在独立 venv 中自动安装，不改系统 Python 包 |
 | 模型与分镜 | 已内置，零第三方 pip 依赖（纯 Python 3.10+ 标准库 + Pillow），离线开箱即用 |
-| FFmpeg、Node、OpenAI CLI | 缺失且有 Homebrew 时自动补装（并校验 `ffmpeg` 的 `libass` 滤镜与 `openai images generate/edit`）；其他系统输出对应安装指引 |
-| 百炼 CLI | 缺少 `bl` 且有 `npm` 时自动安装 `bailian-cli`（可用 `VIRAL_BAILIAN_CLI_SPEC` 指定版本）到独立目录 |
+| FFmpeg、Node | 核心 `ffmpeg`（校验 `libass` 滤镜）与 `node` 缺失且有 Homebrew 时自动补装；其他系统输出对应安装指引 |
+| OpenAI CLI (`openai`) | 用户选中 `openai` 且有 Homebrew 时自动执行 `brew install --cask openai`（并校验 `openai images generate/edit`） |
+| 阿里云百炼 CLI (`bl`) | 用户选中 `bl` 且有 `npm` 时安装 `bailian-cli`（可用 `VIRAL_BAILIAN_CLI_SPEC` 覆盖）到独立目录 |
+| MiniMax CLI (`mmx`) | 用户选中 `mmx` 且有 `npm` 时安装 `mmx-cli`（可用 `VIRAL_MMX_CLI_SPEC` 覆盖）到独立目录 |
+| 火山引擎方舟 CLI (`arkcli`) | 用户选中 `arkcli` 且有 `npm` 时安装 `@volcengine/ark-cli`（`--include=optional --ignore-scripts`，可用 `VIRAL_ARKCLI_SPEC` 覆盖）到独立目录 |
 | Chrome、中文字体 | 自行安装。完整 HTML 花字需要 Node 22+ 和 Chrome/Chromium。无浏览器时可降级为简化花字 |
 
 Linux 推荐先装 git、python3-venv、ffmpeg（含 ffprobe 和 libass）、fontconfig、fonts-noto-cjk，再准备 [uv](https://docs.astral.sh/uv/)、Node/npm、[OpenAI CLI](https://developers.openai.com/api/reference/cli) 和 [百炼 CLI](https://bailian.aliyun.com/cli/install.md)。OpenAI CLI 必须支持 images generate 和 images edit。若 FFmpeg 自检显示缺少 libass，请换用含 ass 滤镜的构建。安装器不会自动使用 sudo 或替换 PATH 里已有的工具。

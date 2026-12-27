@@ -25,9 +25,10 @@ export VIRAL_PROJECTS_DIR="${VIRAL_PROJECTS_DIR:-$PWD/projects}"
 P="viral-$(date +%Y%m%d-%H%M%S)-$$"
 R="$V/scripts/viral"
 "$R" "$P" check
+"$R" "$P" models
 ```
 
-检查 `check` 的基础能力及 `providers` 的可用项，按用户意图、素材要求、连续性和成本选择实现。无须其他外部 Skill。创意、判断和审片由当前 Agent 主导，以本文及 `references/operations.md` 为唯一执行协议；`references/craft/` 下各规范文件仅提供纯创作工艺与数据 Schema。
+检查 `check` 的基础能力及 `models`（或 `providers`）中各模态已就绪的模型画像与预置的**最新 2 个模型版本候选（`candidates`）**；若用户点名刚发布的新型号、遇到模型下线报错，或需核实当前账号实时可用目录，执行 `"$R" "$P" models --live [--provider bailian|volc_ark|minimax|openai] [--modality video|image|speech|review|text|asr]` 直接调用本机已装厂商 CLI 实时查询模型列表。Agent 综合用户意图、时长（如 `45s` 长镜选 `bailian:happywan` / `happywan_prime`，`4–30s` 叙事镜选 `arkcli:video` / `seedance25` 或 `2–30s` 选 `bailian:wan30`，`4–15s` 选 `mmx:h3`，快速试跑选 `arkcli:video_fast` / `seedance25_fast`）、分辨率（如 `4K` 选 `arkcli:video` / `seedance25` / `happywan_prime`）、首尾帧/多参考/原生多声线连续性与成本**自主决策**每个模态与镜头的最佳模型版本，将画像写入 `E/production_plan.json`（单次调用亦可在 `request.json` 的 `"model"` 中显式指定 `candidates` 或 `--live` 查到的具体版本号）。无须其他外部 Skill。创意、判断和审片由当前 Agent 主导，以本文及 `references/operations.md` 为唯一执行协议；`references/craft/` 下各规范文件仅提供纯创作工艺与数据 Schema。
 
 运行 `"$R" "$P" scaffold episode --init`。在 `projects/$P/initialPrompt.md` 原样保存输入，依据 `scaffold` 实际目录存放每集文件，补全 `lore.md`。每阶段保存进度、任务 ID 和文件清单，续跑先查已有任务避免重复收费。
 

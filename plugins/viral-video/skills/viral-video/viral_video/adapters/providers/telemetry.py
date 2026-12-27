@@ -10,7 +10,31 @@ from typing import Any
 
 _MAX_STR = 8000
 _SECRET_KEYS = frozenset({"authorization", "api_key", "apikey", "token", "access_token", "secret"})
+_SECRET_FLAGS = frozenset({"--api-key", "--apikey", "--token", "--access-token", "--secret"})
 _SHOT_RE = re.compile(r"^(S\d+-\d+)(?:[^0-9A-Za-z].*)?$")
+
+
+def redact_argv(argv: list[str]) -> list[str]:
+    """Redact secret CLI flag values (e.g. `--api-key sk-...` or `--api-key=sk-...`)."""
+    out: list[str] = []
+    redact_next = False
+    for tok in argv:
+        s = str(tok)
+        if redact_next:
+            out.append("<redacted>")
+            redact_next = False
+            continue
+        low = s.lower()
+        if low in _SECRET_FLAGS:
+            out.append(s)
+            redact_next = True
+            continue
+        matched_eq = next((f for f in _SECRET_FLAGS if low.startswith(f + "=")), None)
+        if matched_eq:
+            out.append(s[: len(matched_eq) + 1] + "<redacted>")
+            continue
+        out.append(s)
+    return out
 
 
 def _sanitize(obj: Any, *, depth: int = 0) -> Any:
@@ -105,7 +129,7 @@ def log_model_call(
         if endpoint is not None:
             record["endpoint"] = endpoint
         if cmd is not None:
-            record["cmd"] = cmd
+            record["cmd"] = redact_argv(cmd)
         if exit_code is not None:
             record["exit_code"] = exit_code
         if request is not None:

@@ -110,21 +110,21 @@ with patch('native.catalog', return_value=True), patch('native.installed', retur
         sync(agent, 'upgrade')
     run_mock.assert_not_called()
 
-# 6. Install runs preflight_dependencies before sync; upgrade does NOT
+# 6. Install runs preflight_dependencies before sync (and forwards --clis / --non-interactive); upgrade does NOT
 with patch('sys.argv', ['native.py', 'install', '--agent', 'claude']), \
      patch('native.shutil.which', return_value='/usr/bin/claude'), \
      patch('native.preflight_dependencies') as preflight_mock, \
      patch('native.sync') as sync_mock:
     native.main()
-    preflight_mock.assert_called_once_with(require_curl=False)
+    preflight_mock.assert_called_once_with(require_curl=False, clis=None, interactive=True)
     sync_mock.assert_called_once_with('claude', 'install', local=False)
 
-with patch('sys.argv', ['native.py', 'install', '--agent', 'antigravity']), \
+with patch('sys.argv', ['native.py', 'install', '--agent', 'antigravity', '--clis', 'mmx,arkcli', '--non-interactive']), \
      patch('native.shutil.which', return_value='/usr/bin/agy'), \
      patch('native.preflight_dependencies') as preflight_mock, \
      patch('native.sync') as sync_mock:
     native.main()
-    preflight_mock.assert_called_once_with(require_curl=True)
+    preflight_mock.assert_called_once_with(require_curl=True, clis='mmx,arkcli', interactive=False)
     sync_mock.assert_called_once_with('antigravity', 'install', local=False)
 
 with patch('sys.argv', ['native.py', 'install', '--agent', 'antigravity', '--local', '--skip-deps']), \
@@ -160,5 +160,29 @@ with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, HOME=d), patch('
     assert spec['StartInterval'] == 86400
     schedule('codex', 'auto-off')
     assert not f.exists()
+
+# 9. Vendor CLI selection parser & interactive TTY prompt in manage.py
+import manage
+assert manage.parse_cli_selection('all') == ['bl', 'openai', 'mmx', 'arkcli']
+assert manage.parse_cli_selection('none') == []
+assert manage.parse_cli_selection('1, 3, 4') == ['bl', 'mmx', 'arkcli']
+assert manage.parse_cli_selection('minimax,volc') == ['mmx', 'arkcli']
+try:
+    manage.parse_cli_selection('unknown_cli')
+    raise AssertionError('Expected ValueError for unknown vendor CLI')
+except ValueError:
+    pass
+
+dummy_report = {
+    'providers': {'bl': False, 'openai': True, 'mmx': False, 'arkcli': False},
+    'provider_paths': {'bl': None, 'openai': '/opt/homebrew/bin/openai', 'mmx': None, 'arkcli': None},
+}
+with tempfile.TemporaryDirectory() as td, patch.object(manage, 'data', Path(td)):
+    with patch('builtins.input', side_effect=['bad-choice', '3,4']):
+        picked = manage.prompt_cli_selection(dummy_report)
+        assert picked == ['mmx', 'arkcli']
+        assert manage.load_saved_cli_selection() == ['mmx', 'arkcli']
+    with patch('builtins.input', return_value=''):
+        assert manage.prompt_cli_selection(dummy_report) == ['mmx', 'arkcli']
 
 print('Marketplace checks passed')

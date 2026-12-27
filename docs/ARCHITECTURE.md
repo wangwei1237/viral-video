@@ -1,6 +1,6 @@
 # `viral-video` 4.0 系统架构全景图
 
-> **适用版本**：`viral-video 4.0.1`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）  
+> **适用版本**：`viral-video 4.0.2`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）  
 > **架构定位**：零第三方 Python 依赖（仅标准库 + Pillow）、严格五层单向树状分层、支持多 Agent 原生插件分发与离线全链路审片的端到端短视频生产引擎。
 
 ---
@@ -33,7 +33,8 @@ flowchart LR
 
     subgraph External["外部模型与本地工具底座"]
         BAILIAN["阿里云百炼 (bl CLI + DashScope HTTP)"]
-        ARK["火山方舟 (Ark v3 HTTP)"]
+        ARK["火山引擎方舟 (arkcli CLI + Ark v3 HTTP)"]
+        MINIMAX["MiniMax (mmx CLI: H3 / Hailuo / Speech / Image)"]
         OPENAI["OpenAI CLI (images generate/edit)"]
         CUSTOM["外部自定义插件 (providers.json Command)"]
         LOCAL_TOOLS["FFmpeg/FFprobe (libass) · Pillow · Node 22+ / Chrome"]
@@ -58,6 +59,7 @@ flowchart LR
     SKILL --> KERNEL
     KERNEL --> BAILIAN
     KERNEL --> ARK
+    KERNEL --> MINIMAX
     KERNEL --> OPENAI
     KERNEL --> CUSTOM
     KERNEL --> LOCAL_TOOLS
@@ -184,9 +186,10 @@ flowchart TD
 
     subgraph S32["Sub-tier 3.2 · Provider Transport (厂商通信底座, 同层零互调)"]
         REG["providers/registry.py - Provider 注册表与本地就绪态探测"]
-        BASE["providers/base.py (ProviderTransport 协议) · http.py · telemetry.py"]
+        BASE["providers/base.py (ProviderTransport + CLI 定位器) · http.py · telemetry.py"]
         P_BL["bailian.py (bl CLI + OSS 上传 + DashScope 异步 HTTP)"]
-        P_ARK["volc_ark.py (Ark v3 异步 HTTP + data URI 编码)"]
+        P_ARK["volc_ark.py (arkcli CLI + Ark v3 异步 HTTP)"]
+        P_MMX["minimax.py (mmx CLI: H3 / Hailuo / Image / Speech / ASR / Chat)"]
         P_OAI["openai.py (OpenAI CLI images generate/edit)"]
         P_CMD["command.py (providers.json 外部 stdin/stdout JSON 插件)"]
         P_AGT["agent.py (宿主 Agent 委派协议)"]
@@ -207,12 +210,14 @@ flowchart TD
 
     REG --> P_BL
     REG --> P_ARK
+    REG --> P_MMX
     REG --> P_OAI
     REG --> P_CMD
     REG --> P_AGT
 
     P_BL --> BASE
     P_ARK --> BASE
+    P_MMX --> BASE
     P_OAI --> BASE
     P_CMD --> BASE
     P_AGT --> BASE
@@ -224,19 +229,22 @@ flowchart TD
     REG --> CAT
     P_BL --> CAT
     P_ARK --> CAT
+    P_MMX --> CAT
     P_OAI --> CAT
     P_CMD --> CAT
     P_AGT --> CAT
 ```
 
-### 内置模型路由映射
+### 内置模型路由映射与实时 CLI 发现
 
-| 能力阶段 | 默认路由 / 候选画像 | 底层 Provider & 通道 | 关键能力约束 |
-|---|---|---|---|
-| **视频生成 (`video`)** | `bailian:happywan` / `bailian:wan27` / `volc_ark:seedance2` / 自定义 `command` | `bl_cli` / `dashscope_http` / `ark_http` / `subprocess` | 按 `features`（`first_frame`/`audio_ref`/`video_ref`/`multi_voice`）、画幅、分辨率与时长区间自动过滤 |
-| **图像生成与修图 (`image`/`edit`)** | 默认 `openai:image`（可选 `bailian:image`） | `openai_cli` / `bl_cli` | 调用前后文件快照比对 + Pillow 物理图像校验 |
-| **语音合成 (`speech`)** | 默认 `bailian:cosyvoice`（`qwen*` 切 `bailian:qwen_tts`） | `bl_cli` / `dashscope_http` | `FFprobe` 物理音轨校验 + `speech-cache/` 复用 |
-| **审片与连续性 (`review`/`continuity`)** | 默认 `agent`（可选 `bailian:omni` / `bailian:qwen`） | 宿主 Agent / `bl_cli` | 六维量表评分 + 单维 `<= 5` 分一票否决 |
+每个内置画像在 `models/catalog.py` 中预置经各厂商 CLI 实测验证的**最新 2 个模型版本（`default_model` + `candidates`）**，同时支持在运行时通过 `scripts/viral <P> models [--live]` 调用各 Provider 的 `discover_models()` 实时查询厂商最新模型目录供 Agent 自主选型：
+
+| 能力阶段 | 默认路由 / 候选画像 | Top-2 代表版本示例 | 底层 Provider & 通道 | 关键能力约束 |
+|---|---|---|---|---|
+| **视频生成 (`video`)** | `bailian:happywan` (`2–45s`) / `bailian:happywan_prime` (`4K`) / `bailian:wan30` (`2–30s`) / `bailian:wan27` (`2–15s`) / `arkcli:video` (`seedance26`, `4–30s`, `4K`) / `arkcli:video_fast` (`seedance26_fast`, `1080P`) / `seedance25` (`4–30s`, `4K`) / `seedance25_fast` (`720P`) / `volc_ark:seedance2` / `mmx:h3` (`4–15s`, `2K`) / `mmx:hailuo` / 自定义 `command` | `happywan` & `happywan-prime` · `wan3.0-video` & `wan3.0-video-prime` · `doubao-seedance-2-6-261215` & `2-5-260628` · `MiniMax-H3` & `MiniMax-Hailuo-2.3` | `bl_cli` / `dashscope_http` / `ark_cli` / `ark_http` / `mmx_cli` / `subprocess` | 按 `features`（`first_frame`/`last_frame`/`audio_ref`/`audio_only_ref`/`video_ref`/`local_video`/`remote`/`video_edit`/`video_extend`/`draft`）、画幅、分辨率与时长区间自动过滤 |
+| **图像生成与修图 (`image`/`edit`)** | 默认 `openai:image`（可选 `bailian:image` / `arkcli:image` / `mmx:image`） | `gpt-image-2.6-sunburst` & `2.5-sunburst` · `qwen-image-3.0` & `2.1-pro` · `doubao-seedream-5-5-261028` & `5-0-pro` · `MiniMax-H3-Image` & `image-01` | `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 调用前后文件快照比对 + Pillow 物理图像校验（`bl` 默认强制 `--watermark false`） |
+| **语音合成与转写 (`speech`/`asr`)** | 默认 `bailian:cosyvoice`（可选 `bailian:tts` / `bailian:qwen_tts` / `arkcli:speech` / `mmx:speech`；转写 `bailian:asr` / `mmx:asr`） | `cosyvoice-v3.5-flash` & `v3-flash` · `qwen-audio-3.1-tts-flash` & `3.0` · `doubao-seed-tts-2.0` & `seed-audio-1-5` · `speech-2.8-hd` & `2.6-hd` | `bl_cli` / `dashscope_http` / `ark_cli` / `mmx_cli` | `FFprobe` 物理音轨校验 + `speech-cache/` 复用 |
+| **审片与连续性 (`review`/`continuity`)** | 默认 `agent`（可选 `bailian:omni` / `arkcli:review` / `bailian:qwen` / `arkcli:chat` / `mmx:text`） | `qwen3.8-omni-flash` & `3.5-omni` · `qwen4-max` & `qwen3.8-max` · `doubao-seed-2-2-turbo-261215` & `2-1-pro` · `MiniMax-M4` & `M3.1-Flash` | 宿主 Agent / `bl_cli` / `ark_cli` / `mmx_cli` | 六维量表评分 + 单维 `<= 5` 分一票否决 |
 
 ---
 

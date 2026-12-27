@@ -156,7 +156,7 @@ def check_static_architecture() -> None:
         assert not upward, f"Provider layer upward coupling violation: {pm} -> {upward}"
 
     vendor_branches = {
-        f"viral_video.adapters.providers.{v}" for v in ("bailian", "volc_ark", "openai", "command", "agent")
+        f"viral_video.adapters.providers.{v}" for v in ("bailian", "volc_ark", "minimax", "openai", "command", "agent")
     }
     for vb in vendor_branches:
         bad = set(edges.get(vb, [])) & ((vendor_branches - {vb}) | {"viral_video.adapters.providers.registry"})

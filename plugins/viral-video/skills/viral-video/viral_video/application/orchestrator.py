@@ -371,6 +371,27 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
         print(json.dumps(adapters.catalog(), ensure_ascii=False, indent=2))
         return 0
 
+    if command == "models":
+        ap = argparse.ArgumentParser(prog="viral PROJECT models")
+        ap.add_argument("--provider", default=None, help="Filter by vendor: bailian, volc_ark (arkcli), minimax (mmx), openai")
+        ap.add_argument("--modality", default=None, help="Filter by capability: video, image, edit, speech, review, text, asr, search")
+        ap.add_argument("--live", action="store_true", help="Query installed vendor CLIs in real time for latest catalog models")
+        ap.add_argument("--limit", type=int, default=6, help="Max live models per modality (default: 6)")
+        m_args = ap.parse_args(argv)
+        print(
+            json.dumps(
+                adapters.discover_models(
+                    provider=m_args.provider,
+                    modality=m_args.modality,
+                    live=m_args.live,
+                    limit=max(1, m_args.limit),
+                ),
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
     if command == "events":
         print(json.dumps(ledger.events(ctx.episode), ensure_ascii=False, indent=2))
         return 0

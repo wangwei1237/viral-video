@@ -222,13 +222,23 @@ def sync(agent, action, *, local: bool = False):
     print(agent, NAME, row.get('version'))
 
 
-def preflight_dependencies(*, require_curl: bool = False) -> None:
+def preflight_dependencies(
+    *,
+    require_curl: bool = False,
+    clis: str | None = None,
+    interactive: bool = True,
+) -> None:
     """Run shared pre-install dependency check and install missing items before native plugin install."""
     tools_dir = str(Path(__file__).resolve().parent)
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
     import manage
-    if not manage.ensure_dependencies(auto_install=True, require_curl=require_curl):
+    if not manage.ensure_dependencies(
+        auto_install=True,
+        require_curl=require_curl,
+        clis=clis,
+        interactive=interactive,
+    ):
         sys.exit('Preflight failed. Required dependencies are missing; no native plugin installed.')
 
 
@@ -279,10 +289,25 @@ def main():
     parser.add_argument('--agent', choices=[*CLIENTS, 'all'], default='all')
     parser.add_argument('--skip-deps', action='store_true', help='Skip pre-install dependency check and auto-install (install only)')
     parser.add_argument('--local', action='store_true', help='Install/upgrade from this local repository checkout instead of GitHub')
+    parser.add_argument(
+        '--clis',
+        '--providers',
+        dest='clis',
+        default=None,
+        help='Comma-separated vendor CLIs to install during preflight: bl,openai,mmx,arkcli,all,none',
+    )
+    parser.add_argument(
+        '--non-interactive',
+        '-y',
+        action='store_true',
+        help='Do not prompt interactively for vendor CLI selection during install',
+    )
     args = parser.parse_args()
 
     if args.skip_deps and args.action != 'install':
         parser.error('--skip-deps is only valid with install')
+    if (args.clis is not None or args.non_interactive) and args.action != 'install':
+        parser.error('--clis and --non-interactive are only valid with install')
     if args.local and args.action not in ('install', 'upgrade'):
         parser.error('--local is only valid with install or upgrade')
 
@@ -304,7 +329,11 @@ def main():
 
     if args.action == 'install' and not args.skip_deps:
         need_curl = ('antigravity' in targets_to_run) and not args.local
-        preflight_dependencies(require_curl=need_curl)
+        preflight_dependencies(
+            require_curl=need_curl,
+            clis=args.clis,
+            interactive=not args.non_interactive,
+        )
 
     failed = []
     for a in targets_to_run:

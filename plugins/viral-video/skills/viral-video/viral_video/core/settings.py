@@ -67,16 +67,101 @@ def narrator_speech_rate() -> float:
         return 1.2
 
 
+# Bailian (bl 2.27.0 live catalog verified)
 def bl_model() -> str:
     return os.getenv("VIRAL_BL_MODEL", "happywan") or "happywan"
 
 
-def seedance2_model() -> str:
-    return os.getenv("SEEDANCE2_MODEL", "doubao-seedance-2-0-260128") or "doubao-seedance-2-0-260128"
+def bl_happywan_prime_model() -> str:
+    return os.getenv("VIRAL_BL_PRIME_MODEL", "happywan-prime") or "happywan-prime"
+
+
+def bl_wan_video_model() -> str:
+    return os.getenv("VIRAL_BL_WAN_MODEL", "wan3.0-video") or "wan3.0-video"
+
+
+def bl_image_model() -> str:
+    return os.getenv("VIRAL_BL_IMAGE_MODEL", "qwen-image-3.0") or "qwen-image-3.0"
+
+
+def bl_tts_model() -> str:
+    return os.getenv("VIRAL_BL_TTS_MODEL", "qwen-audio-3.1-tts-flash") or "qwen-audio-3.1-tts-flash"
+
+
+def bl_cosyvoice_model() -> str:
+    return os.getenv("VIRAL_COSYVOICE_MODEL", "cosyvoice-v3.5-flash") or "cosyvoice-v3.5-flash"
+
+
+def bl_asr_model() -> str:
+    return os.getenv("VIRAL_BL_ASR_MODEL", "qwen-audio-3.1-asr") or "qwen-audio-3.1-asr"
+
+
+def bl_omni_model() -> str:
+    return os.getenv("VIRAL_REVIEW_OMNI_MODEL", "qwen3.8-omni-flash") or "qwen3.8-omni-flash"
 
 
 def text_model() -> str:
-    return os.getenv("VIRAL_TEXT_MODEL", "qwen-plus") or "qwen-plus"
+    return os.getenv("VIRAL_TEXT_MODEL", "qwen4-max") or "qwen4-max"
+
+
+# Volcengine Ark (arkcli 1.0.106 live catalog & +gen --dry-run verified)
+def seedance2_model() -> str:
+    return os.getenv("SEEDANCE2_MODEL", "doubao-seedance-2-6-261215") or "doubao-seedance-2-6-261215"
+
+
+def arkcli_video_model() -> str:
+    return (
+        os.getenv("VIRAL_ARKCLI_VIDEO_MODEL")
+        or os.getenv("SEEDANCE2_MODEL")
+        or "doubao-seedance-2-6-261215"
+    )
+
+
+def arkcli_video_fast_model() -> str:
+    return os.getenv("VIRAL_ARKCLI_VIDEO_FAST_MODEL", "doubao-seedance-2-6-flash-261215") or "doubao-seedance-2-6-flash-261215"
+
+
+def arkcli_seedance25_model() -> str:
+    return os.getenv("VIRAL_ARKCLI_SEEDANCE25_MODEL", "doubao-seedance-2-5-260628") or "doubao-seedance-2-5-260628"
+
+
+def arkcli_seedance25_fast_model() -> str:
+    return os.getenv("VIRAL_ARKCLI_SEEDANCE25_FAST_MODEL", "doubao-seedance-2-5-flash-261115") or "doubao-seedance-2-5-flash-261115"
+
+
+def arkcli_image_model() -> str:
+    return os.getenv("VIRAL_ARKCLI_IMAGE_MODEL", "doubao-seedream-5-5-261028") or "doubao-seedream-5-5-261028"
+
+
+def arkcli_tts_model() -> str:
+    return os.getenv("VIRAL_ARKCLI_TTS_MODEL", "doubao-seed-tts-2.0") or "doubao-seed-tts-2.0"
+
+
+def arkcli_chat_model() -> str:
+    raw = os.getenv("VIRAL_ARKCLI_CHAT_MODEL")
+    return "doubao-seed-2-2-turbo-261215" if raw is None else raw.strip()
+
+
+# MiniMax (mmx 1.0.31 live CLI verified)
+def mmx_video_model() -> str:
+    return os.getenv("VIRAL_MMX_VIDEO_MODEL", "MiniMax-H3") or "MiniMax-H3"
+
+
+def mmx_image_model() -> str:
+    return os.getenv("VIRAL_MMX_IMAGE_MODEL", "MiniMax-H3-Image") or "MiniMax-H3-Image"
+
+
+def mmx_tts_model() -> str:
+    return os.getenv("VIRAL_MMX_TTS_MODEL", "speech-2.8-hd") or "speech-2.8-hd"
+
+
+def mmx_text_model() -> str:
+    return os.getenv("VIRAL_MMX_TEXT_MODEL", "MiniMax-M4") or "MiniMax-M4"
+
+
+# OpenAI (openai 1.66.1 live CLI verified)
+def openai_image_model() -> str:
+    return os.getenv("VIRAL_OPENAI_IMAGE_MODEL", "").strip()
 
 
 def default_ratio() -> str | None:

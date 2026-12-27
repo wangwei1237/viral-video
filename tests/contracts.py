@@ -13,7 +13,7 @@ sys.path.insert(0, str(V))
 from viral_video import adapters
 from viral_video.adapters import review
 from viral_video.adapters.models.catalog import BUILTIN_MODELS
-from viral_video.adapters.providers import bailian, http, openai as openai_prov, volc_ark
+from viral_video.adapters.providers import bailian, http, minimax, openai as openai_prov, volc_ark
 
 with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_effect=AssertionError("network disabled")):
     root = Path(d)
@@ -84,29 +84,219 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
         assert ark_body["duration"] == 4 and ark_body["ratio"] == "9:16"
         out.unlink()
 
-    # 3. BailianProvider (bl_cli transport -> happywan)
+    # 2b. VolcArkProvider (ark_cli transport -> arkcli_video, arkcli_image, arkcli_speech, arkcli_chat)
+    def mock_arkcli_subproc(cmd, **kwargs):
+        env_passed = kwargs.get("env") or {}
+        assert env_passed.get("ARKCLI_NO_UPDATE_NOTIFIER") == "1"
+        assert env_passed.get("ARKCLI_CALLER_TYPE") == "ai_agent"
+        if "+gen" in cmd and "video" in cmd:
+            assert "--save-to=" in cmd and "--no-open" in cmd
+            assert any(str(a).startswith("reference_image:@") for a in cmd)
+            return sp.CompletedProcess(cmd, 0, json.dumps({"task_id": "arkcli-vid-1", "status": "queued"}), "")
+        if "gen" in cmd and "get" in cmd:
+            return sp.CompletedProcess(
+                cmd,
+                0,
+                json.dumps({"id": "arkcli-vid-1", "status": {"phase": "succeeded"}, "output_url": "https://ark.invalid/cli.mp4"}),
+                "",
+            )
+        if "+gen" in cmd and "image" in cmd:
+            assert "--size" in cmd and cmd[cmd.index("--size") + 1] == "1440x2560"
+            assert "--watermark=false" in cmd
+            save_dir = Path(cmd[cmd.index("--save-to") + 1])
+            gen_img = save_dir / "ark-gen.png"
+            gen_img.write_bytes(b"png-bytes")
+            return sp.CompletedProcess(cmd, 0, json.dumps({"status": "succeeded", "local_path": str(gen_img)}), "")
+        if "+gen" in cmd and "audio" in cmd:
+            assert "--speech-rate=20" in cmd
+            save_dir = Path(cmd[cmd.index("--save-to") + 1])
+            gen_mp3 = save_dir / "voice-1.mp3"
+            gen_mp3.write_bytes(b"mp3-bytes")
+            return sp.CompletedProcess(cmd, 0, json.dumps({"local_path": str(gen_mp3)}), "")
+        if "+chat" in cmd:
+            return sp.CompletedProcess(cmd, 0, json.dumps({"content": "arkcli chat answer"}), "")
+        raise AssertionError(f"Unexpected arkcli call: {cmd}")
+
+    ark_img_dir = root / "ark_imgs"
+    ark_img_dir.mkdir()
+    ark_mp3 = root / "ark_voice.mp3"
+    with (
+        patch.object(volc_ark, "find_arkcli_binary", return_value="/usr/local/bin/arkcli"),
+        patch.object(volc_ark.subprocess, "run", side_effect=mock_arkcli_subproc),
+        patch.object(http, "download_file", side_effect=fake_download),
+    ):
+        res_ark_cli = ark_prov.render_video(
+            BUILTIN_MODELS["arkcli_video"],
+            **dict(params, extra=dict(resolution="720P", ratio="9:16", api_key="secret-arkcli-flag-key")),
+        )
+        assert res_ark_cli["task_id"] == "arkcli-vid-1" and out.exists()
+        out.unlink()
+
+        ark_prov.invoke_service(
+            BUILTIN_MODELS["arkcli_image"],
+            "image",
+            {"directory": str(ark_img_dir), "name": "panel01", "prompt": "city", "size": "9:16"},
+        )
+        assert (ark_img_dir / "panel01.png").is_file()
+
+        ark_prov.invoke_service(
+            BUILTIN_MODELS["arkcli_speech"],
+            "speech",
+            {"text": "你好", "voice": "zh_female_vv_uranus_bigtts", "rate": 1.2, "output": str(ark_mp3)},
+        )
+        assert ark_mp3.is_file()
+
+        chat_res = ark_prov.invoke_service(BUILTIN_MODELS["arkcli_chat"], "text", {"prompt": "check continuity"})
+        assert chat_res["text"] == "arkcli chat answer"
+
+    # 3. BailianProvider (bl_cli transport -> happywan, wan30, image edit with --watermark false, asr)
     def mock_bl_subproc(cmd, **kwargs):
         if "download" in cmd:
             fake_download("mock", Path(cmd[cmd.index("--out") + 1]))
         if "ref" in cmd:
             assert "--async" in cmd and "--image" in cmd and "9:16" in cmd
+        if "image" in cmd and "edit" in cmd:
+            assert "--watermark" in cmd and cmd[cmd.index("--watermark") + 1] == "false"
+            assert "--image" in cmd and cmd[cmd.index("--model") + 1] == "qwen-image-3.0"
+            out_d = Path(cmd[cmd.index("--out-dir") + 1])
+            pref = cmd[cmd.index("--out-prefix") + 1]
+            (out_d / f"{pref}.png").write_bytes(b"bl-edit-png")
+            return sp.CompletedProcess(cmd, 0, "ok", "")
+        if "speech" in cmd and "recognize" in cmd:
+            assert cmd[cmd.index("--model") + 1] == "qwen-audio-3.1-asr"
+            return sp.CompletedProcess(cmd, 0, json.dumps({"text": "百炼转写文本"}), "")
+        if "model" in cmd and "list" in cmd:
+            return sp.CompletedProcess(
+                cmd,
+                0,
+                json.dumps({"items": [{"model": "happywan", "name": "HappyWan", "capabilities": ["VG"]}]}),
+                "",
+            )
         return sp.CompletedProcess(cmd, 0, json.dumps({"task_id": "bl-task-1", "status": "SUCCEEDED"}), "")
 
+    bl_img_dir = root / "bl_imgs"
+    bl_img_dir.mkdir()
     with (
         patch.object(bailian, "find_bl_binary", return_value="/usr/bin/bl"),
+        patch.object(bailian.base, "has_cli_binary", return_value=True),
         patch.object(bailian.subprocess, "run", side_effect=mock_bl_subproc) as bl_calls,
     ):
         res_bl = wan_prov.render_video(BUILTIN_MODELS["happywan"], **params)
         assert bl_calls.call_count == 3 and res_bl["task_id"] == "bl-task-1" and out.exists()
+        out.unlink()
+
+        wan_prov.invoke_service(
+            BUILTIN_MODELS["bailian_image"],
+            "edit",
+            {"directory": str(bl_img_dir), "name": "bledit", "prompt": "clean bg", "images": [str(inp)]},
+        )
+        assert (bl_img_dir / "bledit.png").is_file()
+
+        asr_res = wan_prov.invoke_service(BUILTIN_MODELS["bailian_asr"], "asr", {"input": str(inp)})
+        assert asr_res["text"] == "百炼转写文本"
+
+        live_bl = adapters.discover_models(provider="bailian", modality="video", live=True, limit=2)
+        assert live_bl["live_cli_catalog"]["bailian"]["modalities"]["video"][0]["model"] == "happywan"
+
+    # 3b. MinimaxProvider (mmx_cli transport -> MiniMax-H3 V2, Hailuo V1, image/edit, speech, asr, text, search)
+    mmx_prov = minimax.MinimaxProvider()
+
+    def mock_mmx_subproc(cmd, **kwargs):
+        assert "--output" in cmd and "--non-interactive" in cmd
+        if "video" in cmd and "generate" in cmd:
+            model = cmd[cmd.index("--model") + 1]
+            assert "--async" in cmd
+            if model == "MiniMax-H3":
+                assert "--resolution" in cmd and cmd[cmd.index("--resolution") + 1] == "768P"
+                assert "--reference-image" in cmd
+                return sp.CompletedProcess(cmd, 0, json.dumps({"taskId": "mmx-h3-1"}), "")
+            assert "--resolution" not in cmd and "--image" in cmd
+            return sp.CompletedProcess(cmd, 0, json.dumps({"taskId": "mmx-v1-1"}), "")
+        if "video" in cmd and "task" in cmd and "get" in cmd:
+            tid = cmd[cmd.index("--task-id") + 1]
+            if tid == "mmx-h3-1":
+                assert "--model" in cmd and cmd[cmd.index("--model") + 1] == "MiniMax-H3"
+                return sp.CompletedProcess(
+                    cmd,
+                    0,
+                    json.dumps({"task_id": tid, "status": "succeeded", "url": "https://mmx.invalid/h3.mp4"}),
+                    "",
+                )
+            return sp.CompletedProcess(cmd, 0, json.dumps({"task_id": tid, "status": "Success", "file_id": "file-99"}), "")
+        if "video" in cmd and "download" in cmd:
+            out_target = Path(cmd[cmd.index("--out") + 1])
+            out_target.write_bytes(b"v1-mp4")
+            return sp.CompletedProcess(cmd, 0, "", "")
+        if "image" in cmd and "generate" in cmd:
+            assert "--aspect-ratio" in cmd and cmd[cmd.index("--aspect-ratio") + 1] == "9:16"
+            out_d = Path(cmd[cmd.index("--out-dir") + 1])
+            pref = cmd[cmd.index("--out-prefix") + 1]
+            (out_d / f"{pref}-1.jpg").write_bytes(b"jpg-bytes")
+            return sp.CompletedProcess(cmd, 0, json.dumps({"saved": [str(out_d / f"{pref}-1.jpg")]}), "")
+        if "speech" in cmd and "synthesize" in cmd:
+            out_a = Path(cmd[cmd.index("--out") + 1])
+            out_a.write_bytes(b"wav-bytes")
+            return sp.CompletedProcess(cmd, 0, json.dumps({"saved": str(out_a)}), "")
+        if "speech" in cmd and "transcribe" in cmd:
+            return sp.CompletedProcess(cmd, 0, json.dumps({"text": "transcribed line"}), "")
+        if "text" in cmd and "chat" in cmd:
+            return sp.CompletedProcess(cmd, 0, json.dumps({"content": "mmx chat reply"}), "")
+        if "search" in cmd and "query" in cmd:
+            return sp.CompletedProcess(cmd, 0, json.dumps({"results": [{"title": "MiniMax"}]}), "")
+        raise AssertionError(f"Unexpected mmx call: {cmd}")
+
+    mmx_img_dir = root / "mmx_imgs"
+    mmx_img_dir.mkdir()
+    mmx_wav = root / "mmx_voice.wav"
+    with (
+        patch.object(minimax, "find_mmx_binary", return_value="/usr/local/bin/mmx"),
+        patch.object(minimax.subprocess, "run", side_effect=mock_mmx_subproc),
+        patch.object(http, "download_file", side_effect=fake_download),
+    ):
+        res_h3 = mmx_prov.render_video(
+            BUILTIN_MODELS["mmx_video"],
+            **dict(params, extra=dict(resolution="720P", ratio="9:16", api_key="secret-mmx-flag-key")),
+        )
+        assert res_h3["task_id"] == "mmx-h3-1" and out.exists()
+        out.unlink()
+
+        res_hailuo = mmx_prov.render_video(
+            BUILTIN_MODELS["mmx_hailuo"],
+            kind="i2v",
+            prompt="walk forward",
+            media=[inp],
+            voice=None,
+            duration=5,
+            out_path=out,
+            extra={},
+        )
+        assert res_hailuo["task_id"] == "mmx-v1-1" and out.exists()
+
+        mmx_prov.invoke_service(
+            BUILTIN_MODELS["mmx_image"],
+            "edit",
+            {"directory": str(mmx_img_dir), "name": "edit01", "prompt": "sunset", "size": "9:16", "images": [str(inp)]},
+        )
+        assert (mmx_img_dir / "edit01-1.jpg").is_file()
+
+        mmx_prov.invoke_service(
+            BUILTIN_MODELS["mmx_speech"],
+            "speech",
+            {"text": "Hello", "voice": "default", "rate": 1.1, "output": str(mmx_wav)},
+        )
+        assert mmx_wav.is_file()
+
+        assert mmx_prov.invoke_service(BUILTIN_MODELS["mmx_asr"], "asr", {"input": str(mmx_wav)})["text"] == "transcribed line"
+        assert mmx_prov.invoke_service(BUILTIN_MODELS["mmx_text"], "text", {"prompt": "hi"})["text"] == "mmx chat reply"
+        assert mmx_prov.invoke_service(BUILTIN_MODELS["mmx_search"], "search", {"query": "minimax"})["results"][0]["title"] == "MiniMax"
 
     # 4. OpenAIProvider (openai_cli transport -> ratio normalization & telemetry)
     img_dir = root / "imgs"
     img_dir.mkdir()
-    with patch.object(
-        openai_prov.subprocess,
-        "run",
-        return_value=sp.CompletedProcess(["openai"], 0, "ok", ""),
-    ) as oai_run:
+    with (
+        patch.object(openai_prov, "find_openai_binary", return_value="/usr/bin/openai"),
+        patch.object(openai_prov.subprocess, "run", return_value=sp.CompletedProcess(["openai"], 0, "ok", "")) as oai_run,
+    ):
         openai_prov.OpenAIProvider().invoke_service(
             BUILTIN_MODELS["openai"],
             "image",
@@ -118,30 +308,163 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
     # 5. Unified secret-redacted model_calls.jsonl telemetry across ALL providers & transports
     log_file = log_dir / "model_calls.jsonl"
     assert log_file.is_file()
-    logged = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    raw_log = log_file.read_text(encoding="utf-8")
+    logged = [json.loads(line) for line in raw_log.splitlines() if line.strip()]
     transports_seen = {(r["provider"], r["transport"]) for r in logged}
     assert ("bailian", "dashscope_http") in transports_seen
     assert ("bailian", "bl_cli") in transports_seen
     assert ("volc_ark", "ark_http") in transports_seen
+    assert ("volc_ark", "ark_cli") in transports_seen
+    assert ("minimax", "mmx_cli") in transports_seen
     assert ("openai", "openai_cli") in transports_seen
-    assert "secret-test-key" not in log_file.read_text(encoding="utf-8")
-    assert "secret-ark-key" not in log_file.read_text(encoding="utf-8")
+    for secret in ("secret-test-key", "secret-ark-key", "secret-arkcli-flag-key", "secret-mmx-flag-key"):
+        assert secret not in raw_log, f"Secret leaked in telemetry: {secret}"
 
-    # 6. Qualified provider:model syntax, aliases, and capability rejection
+    # 6. Qualified provider:model syntax, aliases, and capability rejection across all 4 vendors
     assert adapters.resolve("video", "bailian:wan27", check=False) == "wan27"
     assert adapters.resolve("video", "bailian/happywan", check=False) == "happywan"
     assert adapters.resolve("video", "volc_ark:seedance2", check=False) == "seedance2"
     assert adapters.resolve("video", "ark:seedance", check=False) == "seedance2"
+    assert adapters.resolve("video", "arkcli:video", check=False) == "arkcli_video"
+    assert adapters.resolve("video", "volc_ark:arkcli", check=False) == "arkcli_video"
+    assert adapters.resolve("video", "arkcli", check=False) == "arkcli_video"
+    assert adapters.resolve("image", "arkcli:image", check=False) == "arkcli_image"
+    assert adapters.resolve("edit", "arkcli:edit", check=False) == "arkcli_image"
+    assert adapters.resolve("speech", "arkcli:speech", check=False) == "arkcli_speech"
+    assert adapters.resolve("review", "arkcli:review", check=False) == "arkcli_review"
+    assert adapters.resolve("text", "arkcli:chat", check=False) == "arkcli_chat"
+
+    assert adapters.resolve("video", "mmx:h3", check=False) == "mmx_video"
+    assert adapters.resolve("video", "minimax:video", check=False) == "mmx_video"
+    assert adapters.resolve("video", "mmx", check=False) == "mmx_video"
+    assert adapters.resolve("video", "mmx:hailuo", check=False) == "mmx_hailuo"
+    assert adapters.resolve("image", "mmx:image", check=False) == "mmx_image"
+    assert adapters.resolve("edit", "minimax:edit", check=False) == "mmx_image"
+    assert adapters.resolve("speech", "mmx:speech", check=False) == "mmx_speech"
+    assert adapters.resolve("asr", "mmx:asr", check=False) == "mmx_asr"
+    assert adapters.resolve("text", "mmx:text", check=False) == "mmx_text"
+    assert adapters.resolve("search", "mmx:search", check=False) == "mmx_search"
+
     assert adapters.resolve("speech", "bailian:cosyvoice", check=False) == "cosyvoice"
+    assert adapters.resolve("speech", "bailian:tts", check=False) == "bailian_tts"
     assert adapters.resolve("speech", "bailian:qwen_tts", check=False) == "qwen_tts"
+    assert adapters.resolve("asr", "bailian:asr", check=False) == "bailian_asr"
     assert adapters.resolve("image", "bailian:image", check=False) == "bailian_image"
+    assert adapters.resolve("edit", "bailian:edit", check=False) == "bailian_image"
+    assert adapters.resolve("video", "bailian:wan30", check=False) == "wan30"
+    assert adapters.resolve("video", "bailian:happywan_prime", check=False) == "happywan_prime"
+    assert adapters.resolve("video", "happywan-prime", check=False) == "happywan_prime"
+    assert adapters.resolve("video", "arkcli:video_fast", check=False) == "arkcli_video_fast"
+    assert adapters.resolve("video", "seedance2.6", check=False) == "arkcli_video"
+    assert adapters.resolve("video", "seedance26", check=False) == "arkcli_video"
+    assert adapters.resolve("video", "seedance2.6-flash", check=False) == "arkcli_video_fast"
+    assert adapters.resolve("video", "seedance2.5", check=False) == "seedance25"
+    assert adapters.resolve("video", "seedance25", check=False) == "seedance25"
+    assert adapters.resolve("video", "arkcli:seedance2.5", check=False) == "seedance25"
+    assert adapters.resolve("video", "seedance2.5-flash", check=False) == "seedance25_fast"
+
+    # Seedance 2.6 / 2.5 & Wan 3.0 / HappyWan Prime 30s/4K/tier boundary verification
+    assert (
+        adapters.resolve(
+            "video",
+            "seedance2.6",
+            duration=25,
+            resolution="4K",
+            ratio="adaptive",
+            features=["draft", "audio_only_ref", "last_frame", "video_edit", "video_extend", "remote"],
+            check=False,
+        )
+        == "arkcli_video"
+    )
+    assert (
+        adapters.resolve(
+            "video",
+            "seedance2.5",
+            duration=28,
+            resolution="4K",
+            features=["draft", "return_last_frame"],
+            check=False,
+        )
+        == "seedance25"
+    )
+    assert adapters.resolve("video", "seedance2.6-flash", duration=20, resolution="1080P", check=False) == "arkcli_video_fast"
+    assert adapters.resolve("video", "seedance2.5-flash", duration=20, resolution="720P", check=False) == "seedance25_fast"
+    assert adapters.resolve("video", "happywan-prime", duration=40, resolution="4K", check=False) == "happywan_prime"
+    assert (
+        adapters.resolve("video", "bailian:wan30", duration=25, features=["negative_prompt", "first_frame", "remote"], check=False)
+        == "wan30"
+    )
+
+    for bad_case in [
+        dict(requested="seedance2.6", duration=3),
+        dict(requested="seedance2.6-flash", resolution="4K"),
+        dict(requested="seedance2.5-flash", resolution="1080P"),
+        dict(requested="happywan", resolution="4K"),
+    ]:
+        try:
+            adapters.resolve("video", bad_case["requested"], check=False, **{k: v for k, v in bad_case.items() if k != "requested"})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Expected capability rejection for {bad_case}")
+
+    # Seedance 2.5/2.6 I2V adaptive ratio & draft 480p normalization
+    assert (
+        volc_ark._resolve_seedance_ratio(
+            model="doubao-seedance-2-6-261215",
+            kind="i2v",
+            media=[inp],
+            voice=None,
+            extra={},
+            raw_ratio="9:16",
+        )
+        == "adaptive"
+    )
+    assert (
+        volc_ark._resolve_seedance_ratio(
+            model="doubao-seedance-2-5-260628",
+            kind="r2v",
+            media=[inp],
+            voice=None,
+            extra={"omni_reference_task_type": "edit"},
+            raw_ratio="16:9",
+        )
+        == "adaptive"
+    )
 
     cat = adapters.catalog()
     assert cat["wan27"]["provider"] == "bailian" and cat["wan27"]["transport"] == "dashscope_http"
     assert cat["happywan"]["provider"] == "bailian" and cat["happywan"]["transport"] == "bl_cli"
-    assert cat["seedance2"]["provider"] == "volc_ark" and cat["seedance2"]["transport"] == "ark_http"
+    assert cat["happywan_prime"]["resolutions"] == ["480P", "720P", "1080P", "4K"]
+    assert cat["wan30"]["provider"] == "bailian" and cat["wan30"]["seconds"] == [2, 30]
+    assert cat["seedance2"]["provider"] == "volc_ark" and cat["seedance2"]["seconds"] == [4, 30]
+    assert cat["arkcli_video"]["provider"] == "volc_ark" and cat["arkcli_video"]["resolutions"] == ["480P", "720P", "1080P", "4K"]
+    assert cat["arkcli_video_fast"]["resolutions"] == ["480P", "720P", "1080P"]
+    assert cat["seedance25"]["default_model"] == "doubao-seedance-2-5-260628" and cat["seedance25"]["seconds"] == [4, 30]
+    assert cat["seedance25_fast"]["resolutions"] == ["480P", "720P"]
+    assert cat["mmx_video"]["provider"] == "minimax" and cat["mmx_video"]["default_model"] == "MiniMax-H3"
 
-    for name, required in [("wan27", "video_ref"), ("seedance2", "local_video"), ("happywan", "negative_prompt")]:
+    # Verify top-2 model version candidates across all multi-version profiles
+    for prof_key, row in cat.items():
+        if prof_key in ("mmx_search",):
+            continue
+        cands = row.get("candidates") or []
+        if prof_key == "mmx_asr":
+            assert cands == ["asr-1.0"], (prof_key, cands)
+        else:
+            assert len(cands) == 2, f"Expected 2 latest model candidates on {prof_key}, got {cands}"
+
+    static_disc = adapters.discover_models(provider="arkcli", modality="video", live=False)
+    ark_profs = {row["profile"] for row in static_disc["configured"]["volc_ark"]}
+    assert {"arkcli_video", "arkcli_video_fast", "seedance2"} <= ark_profs
+    assert "live_cli_catalog" not in static_disc
+
+    for name, required in [
+        ("wan27", "video_ref"),
+        ("seedance2", "local_video"),
+        ("happywan", "negative_prompt"),
+        ("mmx_hailuo", "audio_ref"),
+    ]:
         try:
             adapters.resolve("video", name, features=[required], check=False)
         except ValueError:
@@ -149,27 +472,31 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
         else:
             raise AssertionError(name)
 
-    # 7. Six-axis review modality adapter delegated cleanly through BailianProvider
+    # 7. Six-axis review modality adapter delegated cleanly through BOTH BailianProvider (omni) and VolcArkProvider (arkcli_review)
     assert review._RUBRIC.is_file()
-    omni_prof = BUILTIN_MODELS["omni"]
-    for floor, expected in [(5, "REJECT"), (8, "ACCEPT")]:
-        axes = {k: 9 for k in review.AXES}
-        axes["logic"] = floor
-        response = json.dumps(dict(breakdown=axes, critique="test"))
-        with (
-            patch.object(bailian, "find_bl_binary", return_value="/usr/bin/bl"),
-            patch.object(bailian.subprocess, "run", return_value=sp.CompletedProcess(["bl"], 0, response, "")),
-        ):
-            result = review.score_clip(
-                omni_prof,
-                ep_dir=root,
-                shot_id="S01-001",
-                version=1,
-                video_path=out,
-                characters=[],
-                prompt="test",
-                duration=4,
-            )
-            assert result["verdict"] == expected, result
+    for prof_key, mod, finder, wrap in [
+        ("omni", bailian, "find_bl_binary", lambda payload: payload),
+        ("arkcli_review", volc_ark, "find_arkcli_binary", lambda payload: json.dumps({"content": payload})),
+    ]:
+        prof = BUILTIN_MODELS[prof_key]
+        for floor, expected in [(5, "REJECT"), (8, "ACCEPT")]:
+            axes = {k: 9 for k in review.AXES}
+            axes["logic"] = floor
+            response = wrap(json.dumps(dict(breakdown=axes, critique="test")))
+            with (
+                patch.object(mod, finder, return_value="/usr/bin/mock"),
+                patch.object(mod.subprocess, "run", return_value=sp.CompletedProcess(["cli"], 0, response, "")),
+            ):
+                result = review.score_clip(
+                    prof,
+                    ep_dir=root,
+                    shot_id="S01-001",
+                    version=1,
+                    video_path=out,
+                    characters=[],
+                    prompt="test",
+                    duration=4,
+                )
+                assert result["verdict"] == expected, (prof_key, result)
 
-    print("PASS Adapter -> Provider -> Model 3-tier contracts, unified telemetry, qualified identifiers, and 6-axis review")
+    print("PASS Adapter -> Provider -> Model 3-tier contracts (Bailian, VolcArk HTTP/arkcli, MiniMax mmx, OpenAI), telemetry, aliases, and 6-axis review")

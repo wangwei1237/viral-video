@@ -14,4 +14,4 @@ This distribution bundles the following third-party open-source component for of
 
 ## External Runtime Dependencies (Not Bundled)
 
-The skill invokes external local tools and optional model provider CLIs installed separately in the user's environment (such as Python 3.10+, Pillow, FFmpeg/FFprobe with `libass`, optional Node.js, Chrome/Chromium, `bl`, and `openai`). Those tools are not bundled in this repository and remain subject to their respective upstream licenses and terms of service.
+The skill invokes external local tools and optional model provider CLIs installed separately in the user's environment (such as Python 3.10+, Pillow, FFmpeg/FFprobe with `libass`, optional Node.js, Chrome/Chromium, `bl`, `openai`, `mmx`, and `arkcli`). Those tools are not bundled in this repository and remain subject to their respective upstream licenses and terms of service.

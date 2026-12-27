@@ -318,7 +318,7 @@ def execute_review(profile: ModelProfile | None, **kwargs: Any) -> dict[str, Any
         return dict(verdict="PENDING", score=None)
     req = ServiceRequest("review", kwargs)
     req.validate()
-    if profile.key == "omni":
+    if profile.key in ("omni", "arkcli_review"):
         data = score_clip(profile, **kwargs) or dict(verdict="PENDING", score=None)
     else:
         data = get_provider(profile.provider).invoke_service(profile, "review", kwargs)

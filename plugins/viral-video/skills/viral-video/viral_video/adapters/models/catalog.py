@@ -1,4 +1,4 @@
-"""Pure declarative model profiles, capabilities, and provider-qualified alias resolution.
+"""Pure declarative model profiles, top-2 version candidates, and provider-qualified alias resolution.
 
 Sub-tier 3.3 leaf rules:
 - Zero file I/O, zero subprocesses, zero network calls.
@@ -16,36 +16,145 @@ from viral_video.core import settings
 
 STANDARD_VIDEO_KINDS = ("t2v", "i2v", "r2v")
 STANDARD_VIDEO_RATIOS = ("9:16", "16:9", "1:1", "4:3", "3:4", "21:9")
+ADAPTIVE_VIDEO_RATIOS = (*STANDARD_VIDEO_RATIOS, "adaptive")
 STANDARD_VIDEO_RESOLUTIONS = ("480P", "720P", "1080P")
+UHD_VIDEO_RESOLUTIONS = ("480P", "720P", "1080P", "4K")
+FLASH_720P_RESOLUTIONS = ("480P", "720P")
+MMX_VIDEO_RESOLUTIONS = ("480P", "720P", "768P", "1080P", "2K")
+MMX_HAILUO_RESOLUTIONS = ("720P", "768P", "1080P")
 DEFAULT_COMPAT_POLICY = "local compatibility profile, verify remote support"
 
 PROVIDER_ALIASES: dict[str, str] = {
     "dashscope": "bailian",
     "aliyun": "bailian",
     "ark": "volc_ark",
+    "arkcli": "volc_ark",
+    "volc": "volc_ark",
     "volcengine": "volc_ark",
+    "mmx": "minimax",
     "external": "command",
 }
 
 ALIASES: dict[str, str] = {
+    # Bailian (bl CLI & DashScope HTTP)
     "bl": "happywan",
     "happyhorse": "happywan",
+    "happywan-prime": "happywan_prime",
+    "wan3": "wan30",
+    "wan3.0": "wan30",
+    "wan3.0-video": "wan30",
     "wan": "wan27",
     "dashscope_wan27": "wan27",
-    "seedance": "seedance2",
     "bailian:happywan": "happywan",
     "bailian:happyhorse": "happywan",
+    "bailian:happywan_prime": "happywan_prime",
+    "bailian:happywan-prime": "happywan_prime",
+    "bailian:wan30": "wan30",
+    "bailian:wan3": "wan30",
+    "bailian:wan3.0-video": "wan30",
     "bailian:wan27": "wan27",
     "bailian:wan": "wan27",
+    "bailian:tts": "bailian_tts",
+    "bailian:qwen_audio_tts": "bailian_tts",
     "bailian:cosyvoice": "cosyvoice",
     "bailian:qwen_tts": "qwen_tts",
+    "bailian:asr": "bailian_asr",
     "bailian:omni": "omni",
+    "bailian:review": "omni",
     "bailian:qwen": "qwen",
+    "bailian:text": "qwen",
+    "bailian:chat": "qwen",
     "bailian:image": "bailian_image",
+    "bailian:edit": "bailian_image",
+    "bailian:qwen_image": "bailian_image",
     "bailian:bailian_image": "bailian_image",
+    # Volcengine Ark (arkcli & Ark v3 HTTP: Seedance 2.6 & Seedance 2.5)
+    "seedance": "seedance2",
     "volc_ark:seedance2": "seedance2",
     "volc_ark:seedance": "seedance2",
+    "volc_ark:http": "seedance2",
+    "arkcli": "arkcli_video",
+    "seedance26": "arkcli_video",
+    "seedance2.6": "arkcli_video",
+    "seedance-2.6": "arkcli_video",
+    "doubao-seedance-2-6": "arkcli_video",
+    "volc_ark:arkcli": "arkcli_video",
+    "volc_ark:arkcli_video": "arkcli_video",
+    "volc_ark:video": "arkcli_video",
+    "volc_ark:seedance26": "arkcli_video",
+    "volc_ark:seedance2.6": "arkcli_video",
+    "volc_ark:seedance-2.6": "arkcli_video",
+    "seedance26_fast": "arkcli_video_fast",
+    "seedance2.6-flash": "arkcli_video_fast",
+    "seedance-2.6-flash": "arkcli_video_fast",
+    "doubao-seedance-2-6-flash": "arkcli_video_fast",
+    "volc_ark:video_fast": "arkcli_video_fast",
+    "volc_ark:arkcli_video_fast": "arkcli_video_fast",
+    "volc_ark:seedance_fast": "arkcli_video_fast",
+    "volc_ark:seedance26_fast": "arkcli_video_fast",
+    "volc_ark:seedance2.6-flash": "arkcli_video_fast",
+    "volc_ark:seedance-2.6-flash": "arkcli_video_fast",
+    "seedance2.5": "seedance25",
+    "seedance-2.5": "seedance25",
+    "doubao-seedance-2-5": "seedance25",
+    "volc_ark:seedance25": "seedance25",
+    "volc_ark:seedance2.5": "seedance25",
+    "volc_ark:seedance-2.5": "seedance25",
+    "seedance2.5-flash": "seedance25_fast",
+    "seedance-2.5-flash": "seedance25_fast",
+    "doubao-seedance-2-5-flash": "seedance25_fast",
+    "volc_ark:seedance25_fast": "seedance25_fast",
+    "volc_ark:seedance2.5-flash": "seedance25_fast",
+    "volc_ark:seedance-2.5-flash": "seedance25_fast",
+    "volc_ark:image": "arkcli_image",
+    "volc_ark:edit": "arkcli_image",
+    "volc_ark:seedream": "arkcli_image",
+    "volc_ark:seedream5.5": "arkcli_image",
+    "volc_ark:seedream5.0": "arkcli_image",
+    "volc_ark:arkcli_image": "arkcli_image",
+    "volc_ark:speech": "arkcli_speech",
+    "volc_ark:tts": "arkcli_speech",
+    "volc_ark:audio": "arkcli_speech",
+    "volc_ark:arkcli_speech": "arkcli_speech",
+    "volc_ark:text": "arkcli_chat",
+    "volc_ark:chat": "arkcli_chat",
+    "volc_ark:continuity": "arkcli_chat",
+    "volc_ark:search": "arkcli_chat",
+    "volc_ark:arkcli_chat": "arkcli_chat",
+    "volc_ark:review": "arkcli_review",
+    "volc_ark:arkcli_review": "arkcli_review",
+    # MiniMax (mmx CLI)
+    "mmx": "mmx_video",
+    "minimax": "mmx_video",
+    "h3": "mmx_video",
+    "hailuo": "mmx_hailuo",
+    "minimax:video": "mmx_video",
+    "minimax:h3": "mmx_video",
+    "minimax:mmx_video": "mmx_video",
+    "minimax:hailuo": "mmx_hailuo",
+    "minimax:mmx_hailuo": "mmx_hailuo",
+    "minimax:image": "mmx_image",
+    "minimax:edit": "mmx_image",
+    "minimax:h3_image": "mmx_image",
+    "minimax:mmx_image": "mmx_image",
+    "minimax:speech": "mmx_speech",
+    "minimax:tts": "mmx_speech",
+    "minimax:mmx_speech": "mmx_speech",
+    "minimax:text": "mmx_text",
+    "minimax:chat": "mmx_text",
+    "minimax:m4": "mmx_text",
+    "minimax:m3": "mmx_text",
+    "minimax:continuity": "mmx_text",
+    "minimax:mmx_text": "mmx_text",
+    "minimax:asr": "mmx_asr",
+    "minimax:mmx_asr": "mmx_asr",
+    "minimax:search": "mmx_search",
+    "minimax:mmx_search": "mmx_search",
+    # OpenAI (openai CLI)
     "openai:image": "openai",
+    "openai:edit": "openai",
+    "openai:gpt-image-2.6": "openai",
+    "openai:gpt-image-2.5": "openai",
     "openai:gpt-image-1": "openai",
 }
 
@@ -75,6 +184,7 @@ class ModelProfile:
     keys: tuple[str, ...] = ()
     policy: str | None = None
     default_model: str = ""
+    candidates: tuple[str, ...] = ()
     kind_models: tuple[tuple[str, str], ...] = ()
     command: tuple[str, ...] = ()
     async_collect: bool = False
@@ -83,18 +193,84 @@ class ModelProfile:
 
 
 BUILTIN_MODELS: dict[str, ModelProfile] = {
+    # --- Video Generation: Alibaba Cloud Bailian ---
     "happywan": ModelProfile(
         key="happywan",
         provider="bailian",
         transport="bl_cli",
         capabilities=("video",),
         kinds=STANDARD_VIDEO_KINDS,
-        features=("video_ref", "local_video", "audio_ref", "multi_voice"),
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+        ),
         seconds=(2, 45),
-        ratios=STANDARD_VIDEO_RATIOS,
+        ratios=ADAPTIVE_VIDEO_RATIOS,
         resolutions=STANDARD_VIDEO_RESOLUTIONS,
         tools=("bl",),
         policy=DEFAULT_COMPAT_POLICY,
+        default_model="happywan",
+        candidates=("happywan", "happywan-prime"),
+    ),
+    "happywan_prime": ModelProfile(
+        key="happywan_prime",
+        provider="bailian",
+        transport="bl_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+        ),
+        seconds=(2, 45),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=UHD_VIDEO_RESOLUTIONS,
+        tools=("bl",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="happywan-prime",
+        candidates=("happywan-prime", "happywan"),
+    ),
+    "wan30": ModelProfile(
+        key="wan30",
+        provider="bailian",
+        transport="bl_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "negative_prompt",
+            "video_edit",
+            "video_extend",
+        ),
+        seconds=(2, 30),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=STANDARD_VIDEO_RESOLUTIONS,
+        tools=("bl",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="wan3.0-video",
+        candidates=("wan3.0-video", "wan3.0-video-prime"),
     ),
     "wan27": ModelProfile(
         key="wan27",
@@ -102,18 +278,134 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         transport="dashscope_http",
         capabilities=("video",),
         kinds=STANDARD_VIDEO_KINDS,
-        features=("audio_ref", "first_frame", "negative_prompt"),
+        features=("audio_ref", "remote", "first_frame", "negative_prompt"),
         seconds=(2, 15),
         ratios=STANDARD_VIDEO_RATIOS,
         resolutions=STANDARD_VIDEO_RESOLUTIONS,
         tools=("bl",),
         keys=("DASHSCOPE_API_KEY", "BAILIAN_API_KEY"),
         policy=DEFAULT_COMPAT_POLICY,
+        candidates=("wan2.7-r2v", "wan2.7-i2v-2026-04-25"),
         kind_models=(
             ("t2v", "wan2.7-t2v-2026-04-25"),
             ("i2v", "wan2.7-i2v-2026-04-25"),
             ("r2v", "wan2.7-r2v"),
         ),
+    ),
+    # --- Video Generation: Volcengine Ark (Seedance 2.6 & Seedance 2.5) ---
+    "arkcli_video": ModelProfile(
+        key="arkcli_video",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "audio_only_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+            "draft",
+        ),
+        seconds=(4, 30),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=UHD_VIDEO_RESOLUTIONS,
+        voice_mode="media",
+        tools=("arkcli",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="doubao-seedance-2-6-261215",
+        candidates=("doubao-seedance-2-6-261215", "doubao-seedance-2-5-260628"),
+    ),
+    "arkcli_video_fast": ModelProfile(
+        key="arkcli_video_fast",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "audio_only_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+        ),
+        seconds=(4, 30),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=STANDARD_VIDEO_RESOLUTIONS,
+        voice_mode="media",
+        tools=("arkcli",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="doubao-seedance-2-6-flash-261215",
+        candidates=("doubao-seedance-2-6-flash-261215", "doubao-seedance-2-5-flash-261115"),
+    ),
+    "seedance25": ModelProfile(
+        key="seedance25",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "audio_only_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+            "draft",
+        ),
+        seconds=(4, 30),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=UHD_VIDEO_RESOLUTIONS,
+        voice_mode="media",
+        tools=("arkcli",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="doubao-seedance-2-5-260628",
+        candidates=("doubao-seedance-2-5-260628", "doubao-seedance-2-6-261215"),
+    ),
+    "seedance25_fast": ModelProfile(
+        key="seedance25_fast",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "audio_only_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+        ),
+        seconds=(4, 30),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=FLASH_720P_RESOLUTIONS,
+        voice_mode="media",
+        tools=("arkcli",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="doubao-seedance-2-5-flash-261115",
+        candidates=("doubao-seedance-2-5-flash-261115", "doubao-seedance-2-0-fast-260128"),
     ),
     "seedance2": ModelProfile(
         key="seedance2",
@@ -121,28 +413,122 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         transport="ark_http",
         capabilities=("video",),
         kinds=STANDARD_VIDEO_KINDS,
-        features=("video_ref", "audio_ref", "multi_voice", "remote", "first_frame"),
-        seconds=(2, 15),
-        ratios=STANDARD_VIDEO_RATIOS,
-        resolutions=STANDARD_VIDEO_RESOLUTIONS,
+        features=(
+            "video_ref",
+            "remote",
+            "audio_ref",
+            "audio_only_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+            "return_last_frame",
+            "video_edit",
+            "video_extend",
+            "draft",
+        ),
+        seconds=(4, 30),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=UHD_VIDEO_RESOLUTIONS,
         voice_mode="media",
         keys=("ARK_API_KEY", "VOLCENGINE_API_KEY"),
         policy=DEFAULT_COMPAT_POLICY,
+        default_model="doubao-seedance-2-6-261215",
+        candidates=("doubao-seedance-2-6-261215", "doubao-seedance-2-5-260628"),
     ),
+    # --- Video Generation: MiniMax ---
+    "mmx_video": ModelProfile(
+        key="mmx_video",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("video",),
+        kinds=STANDARD_VIDEO_KINDS,
+        features=(
+            "video_ref",
+            "local_video",
+            "remote",
+            "audio_ref",
+            "multi_voice",
+            "first_frame",
+            "last_frame",
+        ),
+        seconds=(4, 15),
+        ratios=ADAPTIVE_VIDEO_RATIOS,
+        resolutions=MMX_VIDEO_RESOLUTIONS,
+        voice_mode="media",
+        tools=("mmx",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="MiniMax-H3",
+        candidates=("MiniMax-H3", "MiniMax-Hailuo-2.3"),
+    ),
+    "mmx_hailuo": ModelProfile(
+        key="mmx_hailuo",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("video",),
+        kinds=("t2v", "i2v"),
+        features=("first_frame", "remote"),
+        seconds=(5, 6),
+        ratios=STANDARD_VIDEO_RATIOS,
+        resolutions=MMX_HAILUO_RESOLUTIONS,
+        tools=("mmx",),
+        policy=DEFAULT_COMPAT_POLICY,
+        default_model="MiniMax-Hailuo-2.3",
+        candidates=("MiniMax-Hailuo-2.3", "MiniMax-Hailuo-2.3-Fast"),
+    ),
+    # --- Image Generation & Editing ---
     "openai": ModelProfile(
         key="openai",
         provider="openai",
         transport="openai_cli",
         capabilities=("image", "edit"),
         tools=("openai",),
+        candidates=("gpt-image-2.6-sunburst", "gpt-image-2.5-sunburst"),
     ),
+    "bailian_image": ModelProfile(
+        key="bailian_image",
+        provider="bailian",
+        transport="bl_cli",
+        capabilities=("image", "edit"),
+        tools=("bl",),
+        default_model="qwen-image-3.0",
+        candidates=("qwen-image-3.0", "qwen-image-2.1-pro"),
+    ),
+    "arkcli_image": ModelProfile(
+        key="arkcli_image",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("image", "edit"),
+        tools=("arkcli",),
+        default_model="doubao-seedream-5-5-261028",
+        candidates=("doubao-seedream-5-5-261028", "doubao-seedream-5-0-pro-260628"),
+    ),
+    "mmx_image": ModelProfile(
+        key="mmx_image",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("image", "edit"),
+        tools=("mmx",),
+        default_model="MiniMax-H3-Image",
+        candidates=("MiniMax-H3-Image", "image-01"),
+    ),
+    # --- Speech / TTS ---
     "cosyvoice": ModelProfile(
         key="cosyvoice",
         provider="bailian",
         transport="bl_cli",
         capabilities=("speech",),
         tools=("bl",),
-        default_model="cosyvoice-v3-flash",
+        default_model="cosyvoice-v3.5-flash",
+        candidates=("cosyvoice-v3.5-flash", "cosyvoice-v3-flash"),
+    ),
+    "bailian_tts": ModelProfile(
+        key="bailian_tts",
+        provider="bailian",
+        transport="bl_cli",
+        capabilities=("speech",),
+        tools=("bl",),
+        default_model="qwen-audio-3.1-tts-flash",
+        candidates=("qwen-audio-3.1-tts-flash", "qwen-audio-3.0-tts-flash"),
     ),
     "qwen_tts": ModelProfile(
         key="qwen_tts",
@@ -151,28 +537,98 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         capabilities=("speech",),
         tools=("ffmpeg",),
         keys=("DASHSCOPE_API_KEY", "BAILIAN_API_KEY"),
-        default_model="qwen-tts-flash",
+        default_model="qwen3-tts-flash",
+        candidates=("qwen3-tts-flash", "qwen-tts-flash"),
     ),
+    "arkcli_speech": ModelProfile(
+        key="arkcli_speech",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("speech",),
+        tools=("arkcli", "ffmpeg"),
+        default_model="doubao-seed-tts-2.0",
+        candidates=("doubao-seed-tts-2.0", "doubao-seed-audio-1-5-261128"),
+    ),
+    "mmx_speech": ModelProfile(
+        key="mmx_speech",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("speech",),
+        tools=("mmx",),
+        default_model="speech-2.8-hd",
+        candidates=("speech-2.8-hd", "speech-2.6-hd"),
+    ),
+    # --- Multimodal Video Review ---
     "omni": ModelProfile(
         key="omni",
         provider="bailian",
         transport="bl_cli",
         capabilities=("review",),
         tools=("bl",),
+        default_model="qwen3.8-omni-flash",
+        candidates=("qwen3.8-omni-flash", "qwen3.5-omni-flash"),
     ),
+    "arkcli_review": ModelProfile(
+        key="arkcli_review",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("review",),
+        tools=("arkcli",),
+        default_model="doubao-seed-2-2-turbo-261215",
+        candidates=("doubao-seed-2-2-turbo-261215", "doubao-seed-2-1-pro-260915"),
+    ),
+    # --- Text / Continuity / ASR / Search ---
     "qwen": ModelProfile(
         key="qwen",
         provider="bailian",
         transport="bl_cli",
         capabilities=("continuity", "text"),
         tools=("bl",),
+        default_model="qwen4-max",
+        candidates=("qwen4-max", "qwen3.8-max"),
     ),
-    "bailian_image": ModelProfile(
-        key="bailian_image",
+    "bailian_asr": ModelProfile(
+        key="bailian_asr",
         provider="bailian",
         transport="bl_cli",
-        capabilities=("image",),
+        capabilities=("asr",),
         tools=("bl",),
+        default_model="qwen-audio-3.1-asr",
+        candidates=("qwen-audio-3.1-asr", "fun-asr"),
+    ),
+    "arkcli_chat": ModelProfile(
+        key="arkcli_chat",
+        provider="volc_ark",
+        transport="ark_cli",
+        capabilities=("continuity", "text", "search"),
+        tools=("arkcli",),
+        default_model="doubao-seed-2-2-turbo-261215",
+        candidates=("doubao-seed-2-2-turbo-261215", "doubao-seed-2-1-pro-260915"),
+    ),
+    "mmx_text": ModelProfile(
+        key="mmx_text",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("continuity", "text"),
+        tools=("mmx",),
+        default_model="MiniMax-M4",
+        candidates=("MiniMax-M4", "MiniMax-M3.1-Flash"),
+    ),
+    "mmx_asr": ModelProfile(
+        key="mmx_asr",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("asr",),
+        tools=("mmx",),
+        default_model="asr-1.0",
+        candidates=("asr-1.0",),
+    ),
+    "mmx_search": ModelProfile(
+        key="mmx_search",
+        provider="minimax",
+        transport="mmx_cli",
+        capabilities=("search",),
+        tools=("mmx",),
     ),
 }
 
@@ -184,6 +640,7 @@ _RESERVED_NAMES = frozenset(
         "agent",
         "bailian",
         "volc_ark",
+        "minimax",
         "command",
     }
 )
@@ -226,6 +683,7 @@ def parse_external_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelPro
         unverified: tuple[str, ...] = ()
         if "video" in caps:
             unverified = tuple(k for k in ("ratios", "resolutions", "kinds", "seconds") if k not in item)
+        raw_cands = item.get("candidates") or ()
         out[name] = ModelProfile(
             key=name,
             provider="command",
@@ -241,6 +699,7 @@ def parse_external_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelPro
             keys=tuple(str(x) for x in item.get("keys", ())),
             policy=str(item["policy"]) if item.get("policy") else None,
             default_model=str(item.get("model", name)),
+            candidates=tuple(str(x) for x in raw_cands),
             command=tuple(str(x) for x in cmd),
             async_collect=bool(item.get("async", False)),
             timeout=int(item["timeout"]) if item.get("timeout") is not None else None,
@@ -257,29 +716,79 @@ def stage_default(stage: str, raw_config: Mapping[str, Any]) -> str:
     configured = (raw_config.get("defaults") or {}).get(stage) if isinstance(raw_config, Mapping) else None
     if configured:
         return str(configured)
-    if stage == "speech" and os.getenv("VIRAL_NARRATOR_TTS_MODEL", "").startswith("qwen"):
-        return "qwen_tts"
+    tts_env = os.getenv("VIRAL_NARRATOR_TTS_MODEL", "")
+    if stage == "speech":
+        if tts_env.startswith("qwen-audio-"):
+            return "bailian_tts"
+        if tts_env.startswith("qwen"):
+            return "qwen_tts"
     return DEFAULTS.get(stage, "auto")
 
 
 def narration_options(profile_key: str) -> dict[str, Any]:
-    default_model = (
-        "qwen-tts-flash"
-        if profile_key == "qwen_tts"
-        else ("cosyvoice-v3-flash" if profile_key == "cosyvoice" else "")
-    )
+    default_models = {
+        "qwen_tts": "qwen3-tts-flash",
+        "bailian_tts": settings.bl_tts_model(),
+        "cosyvoice": settings.bl_cosyvoice_model(),
+        "arkcli_speech": settings.arkcli_tts_model(),
+        "mmx_speech": settings.mmx_tts_model(),
+    }
+    default_voices = {
+        "cosyvoice": "longanyang",
+        "bailian_tts": "longanlingxin_v3.1",
+        "arkcli_speech": "zh_female_vv_uranus_bigtts",
+        "mmx_speech": "English_expressive_narrator",
+    }
     return dict(
-        voice=os.getenv("VIRAL_NARRATOR_VOICE", "longanyang" if profile_key == "cosyvoice" else "default"),
+        voice=os.getenv("VIRAL_NARRATOR_VOICE", default_voices.get(profile_key, "default")),
         rate=settings.narrator_speech_rate(),
-        model=os.getenv("VIRAL_NARRATOR_TTS_MODEL", default_model),
+        model=os.getenv("VIRAL_NARRATOR_TTS_MODEL", default_models.get(profile_key, "")),
     )
 
 
 def effective_model_id(profile: ModelProfile, kind: str = "") -> str:
     if profile.key == "happywan":
         return settings.bl_model()
+    if profile.key == "happywan_prime":
+        return settings.bl_happywan_prime_model()
+    if profile.key == "wan30":
+        return settings.bl_wan_video_model()
+    if profile.key == "bailian_image":
+        return settings.bl_image_model()
+    if profile.key == "bailian_tts":
+        return settings.bl_tts_model()
+    if profile.key == "cosyvoice":
+        return settings.bl_cosyvoice_model()
+    if profile.key == "bailian_asr":
+        return settings.bl_asr_model()
+    if profile.key == "omni":
+        return settings.bl_omni_model()
     if profile.key == "seedance2":
         return settings.seedance2_model()
+    if profile.key == "arkcli_video":
+        return settings.arkcli_video_model()
+    if profile.key == "arkcli_video_fast":
+        return settings.arkcli_video_fast_model()
+    if profile.key == "seedance25":
+        return settings.arkcli_seedance25_model()
+    if profile.key == "seedance25_fast":
+        return settings.arkcli_seedance25_fast_model()
+    if profile.key == "arkcli_image":
+        return settings.arkcli_image_model()
+    if profile.key == "arkcli_speech":
+        return settings.arkcli_tts_model()
+    if profile.key in ("arkcli_chat", "arkcli_review"):
+        return settings.arkcli_chat_model()
+    if profile.key == "mmx_video":
+        return settings.mmx_video_model()
+    if profile.key == "mmx_image":
+        return settings.mmx_image_model()
+    if profile.key == "mmx_speech":
+        return settings.mmx_tts_model()
+    if profile.key == "mmx_text":
+        return settings.mmx_text_model()
+    if profile.key == "openai":
+        return settings.openai_image_model() or profile.default_model
     if profile.key == "qwen":
         return settings.text_model()
     if profile.kind_models and kind:
@@ -312,6 +821,7 @@ def fingerprint_dict(profile: ModelProfile) -> dict[str, Any]:
 
 
 def public_descriptor(profile: ModelProfile, *, missing: list[str]) -> dict[str, Any]:
+    eff_default = effective_model_id(profile, profile.kinds[0] if profile.kind_models and profile.kinds else "")
     row: dict[str, Any] = {
         "provider": profile.provider,
         "transport": profile.transport,
@@ -319,6 +829,10 @@ def public_descriptor(profile: ModelProfile, *, missing: list[str]) -> dict[str,
         "ready": not missing,
         "missing": list(missing),
     }
+    if eff_default and eff_default != profile.key or profile.default_model:
+        row["default_model"] = eff_default
+    if profile.candidates:
+        row["candidates"] = list(profile.candidates)
     if profile.seconds is not None:
         row["seconds"] = [profile.seconds[0], profile.seconds[1]]
     if profile.features:

@@ -25,7 +25,7 @@ from viral_video.adapters.models.catalog import (
     public_descriptor,
     stage_default,
 )
-from viral_video.adapters.providers.registry import command_provider, probe_missing
+from viral_video.adapters.providers.registry import command_provider, discover_vendor_models, probe_missing
 from viral_video.core import settings
 
 _AGENT_STAGES = frozenset({"review", "continuity", "text", "search"})
@@ -48,6 +48,43 @@ def _agent_profile(stage: str) -> ModelProfile:
 def catalog() -> dict[str, dict[str, Any]]:
     profiles, _ = _profiles_and_config()
     return {name: public_descriptor(prof, missing=probe_missing(prof)) for name, prof in profiles.items()}
+
+
+def discover_models(
+    *,
+    provider: str | None = None,
+    modality: str | None = None,
+    live: bool = False,
+    limit: int = 6,
+) -> dict[str, Any]:
+    norm_prov = None
+    if provider:
+        from viral_video.adapters.models.catalog import PROVIDER_ALIASES
+
+        norm_prov = PROVIDER_ALIASES.get(provider.strip(), provider.strip())
+    profiles, _ = _profiles_and_config()
+    configured: dict[str, list[dict[str, Any]]] = {}
+    for name, prof in profiles.items():
+        if norm_prov and prof.provider != norm_prov:
+            continue
+        if modality and modality not in prof.capabilities:
+            continue
+        miss = probe_missing(prof)
+        eff = effective_model_id(prof, prof.kinds[0] if prof.kind_models and prof.kinds else "")
+        configured.setdefault(prof.provider, []).append(
+            {
+                "profile": name,
+                "transport": prof.transport,
+                "capabilities": list(prof.capabilities),
+                "ready": not miss,
+                "default_model": eff,
+                "candidates": list(prof.candidates) if prof.candidates else ([eff] if eff else []),
+            }
+        )
+    out: dict[str, Any] = {"configured": configured}
+    if live:
+        out["live_cli_catalog"] = discover_vendor_models(provider=norm_prov, modality=modality, limit=limit)
+    return out
 
 
 def resolve(

@@ -6,6 +6,7 @@ reaching directly into `adapters.providers.*` or `adapters.models.*`.
 from viral_video.adapters.router import (
     catalog,
     collect_remote,
+    discover_models,
     execute_service,
     invoke_external,
     narration_defaults,
@@ -22,6 +23,7 @@ from viral_video.adapters.router import (
 __all__ = [
     "catalog",
     "collect_remote",
+    "discover_models",
     "execute_service",
     "invoke_external",
     "narration_defaults",

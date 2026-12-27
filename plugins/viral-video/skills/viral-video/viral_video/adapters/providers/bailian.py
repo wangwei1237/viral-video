@@ -13,7 +13,7 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 from viral_video.adapters.models.catalog import ModelProfile, effective_model_id
-from viral_video.adapters.providers import http, telemetry
+from viral_video.adapters.providers import base, http, telemetry
 from viral_video.core import settings
 from viral_video.ports.contracts import emit_task_event
 
@@ -51,31 +51,7 @@ def _media_modality(ref: Path | str) -> str:
 
 
 def find_bl_binary() -> str:
-    direct = shutil.which("bl")
-    if direct and os.access(direct, os.X_OK):
-        return str(Path(direct).resolve())
-    home = Path.home()
-    candidates = [
-        *[Path(p) for p in sorted(glob.glob(str(home / ".nvm/versions/node/*/bin/bl")))],
-        home / ".bun/bin/bl",
-        home / ".local/bin/bl",
-        home / "Library/pnpm/bl",
-        Path("/opt/homebrew/bin/bl"),
-        Path("/usr/local/bin/bl"),
-    ]
-    for cand in candidates:
-        if cand.is_file() and os.access(cand, os.X_OK):
-            return str(cand.resolve())
-    shell_path = os.environ.get("SHELL") or "/bin/zsh"
-    if Path(shell_path).is_file() and os.access(shell_path, os.X_OK):
-        try:
-            proc = subprocess.run([shell_path, "-ilc", "command -v bl"], capture_output=True, text=True, timeout=5)
-            line = (proc.stdout or "").strip().splitlines()[-1] if (proc.stdout or "").strip() else ""
-            if line.startswith("/") and os.access(line, os.X_OK):
-                return str(Path(line).resolve())
-        except (OSError, subprocess.SubprocessError):
-            pass
-    raise RuntimeError("Real 'bl' CLI not found in PATH. Install via: npm install -g bailian-cli")
+    return base.find_cli_binary("bl", install_hint="npm install -g bailian-cli")
 
 
 def _run_bl(
@@ -195,9 +171,12 @@ def _dashscope_request(
     return http.ensure_ok(status, raw, context="DashScope")
 
 
-def _upload_oss(local_path: Path, model: str) -> str:
+def _upload_oss(local_path: Path | str, model: str) -> str:
+    raw = str(local_path)
+    if raw.startswith(("http://", "https://", "oss://")):
+        return raw
     proc = _run_bl(
-        ["--output", "json", "file", "upload", "--file", str(local_path), "--model", model],
+        ["--output", "json", "file", "upload", "--file", raw, "--model", model],
         stage="video",
         kind="bl_file_upload",
         model=model,
@@ -359,9 +338,10 @@ class BailianProvider:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         explicit_model = extra.get("model") or effective_model_id(profile, kind)
         lo, hi = profile.seconds or (2, 45)
-        max_duration = hi if (not explicit_model or str(explicit_model) == "happywan") else min(hi, 15)
-        clamped_dur = max(lo, min(max_duration, int(duration)))
+        clamped_dur = -1 if int(duration) == -1 else max(lo, min(hi, int(duration)))
 
+        first_frame = extra.get("first_frame_url")
+        last_frame = extra.get("last_frame_url")
         images = [m for m in media if _media_modality(m) == "image"]
         ref_videos = [m for m in media if _media_modality(m) == "video"]
         ref_audios: list[Any] = []
@@ -376,30 +356,51 @@ class BailianProvider:
         if kind == "t2v":
             args += ["video", "generate", "--prompt", prompt, "--duration", str(clamped_dur)]
         elif kind == "i2v":
-            if not images:
+            first = first_frame or (images[0] if images else None)
+            if not first:
                 raise ValueError("i2v requires at least one image media (first frame)")
-            args += ["video", "generate", "--prompt", prompt, "--image", str(images[0]), "--duration", str(clamped_dur)]
+            args += ["video", "generate", "--prompt", prompt, "--image", str(first), "--duration", str(clamped_dur)]
+            if last_frame:
+                args += ["--last-frame", str(last_frame)]
         elif kind == "r2v":
-            args += ["video", "ref", "--prompt", prompt, "--duration", str(clamped_dur)]
-            for m in images:
-                args += ["--image", str(m)]
-            for v in ref_videos:
-                args += ["--ref-video", str(v)]
-            img_cap = len(images)
-            vid_cap = len(ref_videos)
-            for a in ref_audios:
-                if img_cap > 0:
-                    args += ["--image-voice", str(a)]
-                    img_cap -= 1
-                elif vid_cap > 0:
-                    args += ["--video-voice", str(a)]
-                    vid_cap -= 1
-                else:
-                    raise ValueError("Too many reference voices for the supplied images and videos")
+            if first_frame and not images and not ref_videos and not ref_audios:
+                args += ["video", "generate", "--prompt", prompt, "--image", str(first_frame), "--duration", str(clamped_dur)]
+                if last_frame:
+                    args += ["--last-frame", str(last_frame)]
+            else:
+                all_images: list[Any] = []
+                seen_img: set[str] = set()
+                for img_item in ([first_frame] if first_frame else []) + images:
+                    k_img = str(img_item)
+                    if k_img not in seen_img:
+                        seen_img.add(k_img)
+                        all_images.append(img_item)
+                args += ["video", "ref", "--prompt", prompt, "--duration", str(clamped_dur)]
+                for m in all_images:
+                    args += ["--image", str(m)]
+                for v in ref_videos:
+                    args += ["--ref-video", str(v)]
+                img_cap = len(all_images)
+                vid_cap = len(ref_videos)
+                for a in ref_audios:
+                    if img_cap > 0:
+                        args += ["--image-voice", str(a)]
+                        img_cap -= 1
+                    elif vid_cap > 0:
+                        args += ["--video-voice", str(a)]
+                        vid_cap -= 1
+                    else:
+                        raise ValueError("Too many reference voices for the supplied images and videos")
         else:
             raise ValueError(f"unknown kind: {kind}")
 
-        args += ["--async"]
+        args += ["--async", "--watermark", "true" if extra.get("watermark") else "false"]
+        if (
+            extra.get("negative_prompt")
+            and "negative_prompt" in profile.features
+            and args[2:4] == ["video", "generate"]
+        ):
+            args += ["--negative-prompt", str(extra["negative_prompt"])]
         skip_t2v_res = kind == "t2v" and explicit_model is not None and str(explicit_model).startswith("happyhorse-1.0")
         if extra.get("resolution") and not skip_t2v_res:
             res = str(extra["resolution"]).strip()
@@ -560,27 +561,47 @@ class BailianProvider:
             proc = _run_bl(args, stage="speech", kind="bl_speech_synthesize", model=model or None, timeout=300)
             return {"text": proc.stdout}
 
-        if stage == "image" and profile.transport == "bl_cli":
+        if stage in ("image", "edit") and profile.transport == "bl_cli":
+            sub = "edit" if stage == "edit" else "generate"
             args = [
                 "image",
-                "generate",
+                sub,
                 "--out-dir",
                 str(payload["directory"]),
                 "--out-prefix",
                 str(payload["name"]),
+                "--watermark",
+                "true" if payload.get("watermark") else "false",
             ]
-            for opt in ("size", "model", "prompt"):
+            for img in payload.get("images") or []:
+                args += ["--image", str(img)]
+            model = str(payload.get("model") or effective_model_id(profile))
+            if model:
+                args += ["--model", model]
+            for opt in ("size", "prompt"):
                 if payload.get(opt):
                     args += ["--" + opt, str(payload[opt])]
             proc = _run_bl(
                 args,
-                stage="image",
-                kind="bl_image_generate",
-                model=str(payload.get("model") or "") or None,
+                stage=stage,
+                kind=f"bl_image_{sub}",
+                model=model or None,
                 timeout=300,
                 shot_hint=str(payload.get("name") or ""),
             )
             return {"text": proc.stdout}
+
+        if stage == "asr" and profile.transport == "bl_cli":
+            model = str(payload.get("model") or effective_model_id(profile))
+            args = ["--output", "json", "speech", "recognize", "--url", str(payload["input"])]
+            if model:
+                args += ["--model", model]
+            if payload.get("language"):
+                args += ["--language", str(payload["language"])]
+            proc = _run_bl(args, stage="asr", kind="bl_speech_recognize", model=model or None, timeout=300)
+            data = _json_stdout(proc)
+            text = data.get("text") or data.get("transcript") or proc.stdout
+            return {"text": str(text)}
 
         if stage in ("continuity", "text") and profile.transport == "bl_cli":
             model = str(payload.get("model") or effective_model_id(profile))
@@ -590,7 +611,7 @@ class BailianProvider:
 
         if stage == "review" and profile.transport == "bl_cli":
             args = ["omni"]
-            model = str(payload.get("model") or "").strip() or None
+            model = str(payload.get("model") or effective_model_id(profile)).strip() or None
             if model:
                 args += ["--model", model]
             if payload.get("system"):
@@ -610,3 +631,42 @@ class BailianProvider:
             return {"text": proc.stdout}
 
         raise ValueError(f"BailianProvider does not support {stage} over {profile.transport}")
+
+    def discover_models(self, *, modality: str | None = None, limit: int = 6) -> dict[str, Any]:
+        if not base.has_cli_binary("bl"):
+            return {"ready": False, "error": "bl CLI not installed"}
+        bl_bin = find_bl_binary()
+        env = base.env_with_binary_dir(bl_bin)
+        cap_map = {
+            "video": "VG",
+            "image": "IG",
+            "speech": "TTS",
+            "asr": "ASR",
+            "review": "VU",
+            "text": "TG",
+        }
+        targets = [modality] if modality in cap_map else list(cap_map)
+        out: dict[str, list[dict[str, Any]]] = {}
+        for mod in targets:
+            cap = cap_map[mod]
+            proc = subprocess.run(
+                [bl_bin, "model", "list", "--capability", cap, "--page-size", str(limit), "--output", "json"],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                env=env,
+            )
+            if proc.returncode != 0:
+                out[mod] = [{"error": (proc.stderr or proc.stdout).strip()[-300:]}]
+                continue
+            try:
+                data = json.loads(proc.stdout)
+                items = data.get("items") or data.get("models") or []
+                out[mod] = [
+                    {"model": it.get("model"), "name": it.get("name"), "capabilities": it.get("capabilities")}
+                    for it in items[:limit]
+                    if isinstance(it, dict)
+                ]
+            except (json.JSONDecodeError, ValueError):
+                out[mod] = [{"raw": proc.stdout[:300]}]
+        return {"ready": True, "cli": "bl", "modalities": out}
