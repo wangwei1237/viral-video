@@ -29,7 +29,8 @@ PRODUCTION_ACTIONS = frozenset(
     {"compile", "select", "render", "stitch", "status", "review", "judge", "adopt", "recover", "resolve-task", "capabilities"}
 )
 VIEWER_REFRESH_ACTIONS = frozenset({"compile", "render", "judge", "review", "recover", "resolve-task", "adopt", "stitch"})
-PREVIEWABLE_SERVICES = frozenset({"image", "edit", "speech", "music", "sound", "text", "asr", "search", "continuity"})
+CREATIVE_MODEL_STAGES = frozenset({"creative", "script", "storyboard"})
+PREVIEWABLE_SERVICES = frozenset({"image", "edit", "speech", "music", "sound", "text", "asr", "search", "continuity", *CREATIVE_MODEL_STAGES})
 
 
 def _sync_shot_report(ctx: ProductionContext) -> None:
@@ -202,6 +203,75 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
     return 0
 
 
+def _parse_service_run_args(argv: list[str]) -> tuple[str | None, str | None, str | None]:
+    """Parse optional `[request.json] [--provider SPEC] [--model ID]` for service/creative runs."""
+    req_path: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    it = iter(argv)
+    for tok in it:
+        if tok == "--provider":
+            try:
+                provider = next(it)
+            except StopIteration:
+                raise ValueError("--provider requires a value")
+        elif tok.startswith("--provider="):
+            provider = tok.split("=", 1)[1]
+        elif tok == "--model":
+            try:
+                model = next(it)
+            except StopIteration:
+                raise ValueError("--model requires a value")
+        elif tok.startswith("--model="):
+            model = tok.split("=", 1)[1]
+        elif tok.startswith("-"):
+            raise ValueError(f"Unknown option: {tok}")
+        elif req_path is None:
+            req_path = tok
+        else:
+            raise ValueError(f"Unexpected argument: {tok}")
+    return req_path, (provider.strip() if provider else None), (model.strip() if model else None)
+
+
+def _merge_service_overrides(ctx: ProductionContext) -> dict[str, Any]:
+    """Merge creative/service routing overrides in ascending priority:
+    creative_plan.json['creative_models'] < production_plan.json['services'] < env VIRAL_*_MODEL.
+    """
+    merged: dict[str, Any] = {}
+    if ctx.plan_path.exists():
+        try:
+            plan_cfg = read(ctx.plan_path, {})
+        except (ValueError, OSError):
+            plan_cfg = {}
+        if isinstance(plan_cfg, dict):
+            cm = plan_cfg.get("creative_models")
+            if isinstance(cm, str) and cm.strip():
+                for stg in CREATIVE_MODEL_STAGES:
+                    merged[stg] = cm.strip()
+            elif isinstance(cm, dict):
+                for k, v in cm.items():
+                    if isinstance(v, str) and v.strip():
+                        merged[str(k)] = v.strip()
+
+    prod_cfg = read(ctx.episode / "production_plan.json", {})
+    if isinstance(prod_cfg, dict) and isinstance(prod_cfg.get("services"), dict):
+        merged.update(prod_cfg["services"])
+
+    writing_env = os.environ.get("VIRAL_WRITING_MODEL", "").strip()
+    if writing_env:
+        for stg in CREATIVE_MODEL_STAGES:
+            merged[stg] = writing_env
+    for stg, env_key in (
+        ("creative", "VIRAL_CREATIVE_MODEL"),
+        ("script", "VIRAL_SCRIPT_MODEL"),
+        ("storyboard", "VIRAL_STORYBOARD_MODEL"),
+    ):
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            merged[stg] = val
+    return merged
+
+
 def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) -> Any:
     if name in ("compile", "render", "stitch", "status"):
         return _run_production_action(ctx, name, argv)
@@ -224,6 +294,18 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
         return None
 
     if name in PREVIEWABLE_SERVICES:
+        req_path, provider_flag, model_flag = _parse_service_run_args(argv)
+        if name in CREATIVE_MODEL_STAGES and req_path is None:
+            route = adapters.describe_stage_route(name, requested=provider_flag or model_flag)
+            out: dict[str, Any] = dict(route, stage=name)
+            if ctx.plan_path.exists():
+                g = workflow.graph(ctx)
+                if name in g:
+                    out["dependencies"] = g[name]
+                    out["status"] = workflow.progress(ctx)[name]
+            return out
+        if req_path is None:
+            raise ValueError(f"Usage: run {name} <request.json> [--provider SPEC] [--model MODEL]")
         if ctx.intent == "production" and ctx.plan_path.exists():
             states = workflow.progress(ctx)
             if name in ("image", "edit"):
@@ -236,7 +318,13 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
             elif name in ("music", "sound"):
                 if "sound" in states and states["sound"]["status"] == "BLOCKED":
                     raise ValueError(f"BLOCKED: {name} requires sound prerequisites or use preview")
-        return adapters.execute_service(name, read(Path(argv[0])))
+            elif name in CREATIVE_MODEL_STAGES:
+                if name in states and states[name]["status"] == "BLOCKED":
+                    raise ValueError(f"BLOCKED: {name} requires accepted upstream artifacts or use preview")
+        payload = dict(read(Path(req_path)))
+        if model_flag:
+            payload["model"] = model_flag
+        return adapters.execute_service(name, payload, name=provider_flag)
 
     g = workflow.graph(ctx)
     if name in g:
@@ -246,8 +334,7 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
 
 def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
     bind_task_recorder(ledger.record_task)
-    prod_cfg = read(ctx.episode / "production_plan.json", {})
-    os.environ["VIRAL_SERVICES"] = json.dumps(prod_cfg.get("services", {}))
+    os.environ["VIRAL_SERVICES"] = json.dumps(_merge_service_overrides(ctx))
 
     if command == "gate":
         if argv[:1] != ["check"] or len(argv) < 2:
@@ -374,7 +461,7 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
     if command == "models":
         ap = argparse.ArgumentParser(prog="viral PROJECT models")
         ap.add_argument("--provider", default=None, help="Filter by vendor: bailian, volc_ark (arkcli), minimax (mmx), openai")
-        ap.add_argument("--modality", default=None, help="Filter by capability: video, image, edit, speech, review, text, asr, search")
+        ap.add_argument("--modality", default=None, help="Filter by capability: video, image, edit, speech, review, text, creative, script, storyboard, asr, search")
         ap.add_argument("--live", action="store_true", help="Query installed vendor CLIs in real time for latest catalog models")
         ap.add_argument("--limit", type=int, default=6, help="Max live models per modality (default: 6)")
         m_args = ap.parse_args(argv)

@@ -290,11 +290,12 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
         assert mmx_prov.invoke_service(BUILTIN_MODELS["mmx_text"], "text", {"prompt": "hi"})["text"] == "mmx chat reply"
         assert mmx_prov.invoke_service(BUILTIN_MODELS["mmx_search"], "search", {"query": "minimax"})["results"][0]["title"] == "MiniMax"
 
-    # 4. OpenAIProvider (openai_cli transport -> ratio normalization & telemetry)
+    # 4. OpenAIProvider (openai_cli transport -> image ratio normalization, responses creative/script text & live discovery)
     img_dir = root / "imgs"
     img_dir.mkdir()
     with (
         patch.object(openai_prov, "find_openai_binary", return_value="/usr/bin/openai"),
+        patch.object(openai_prov.base, "has_cli_binary", return_value=True),
         patch.object(openai_prov.subprocess, "run", return_value=sp.CompletedProcess(["openai"], 0, "ok", "")) as oai_run,
     ):
         openai_prov.OpenAIProvider().invoke_service(
@@ -304,6 +305,55 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
         )
         called_cmd = oai_run.call_args.args[0]
         assert "--size" in called_cmd and called_cmd[called_cmd.index("--size") + 1] == "1024x1536"
+
+    def mock_openai_text(cmd, **kwargs):
+        if "responses" in cmd and "create" in cmd:
+            assert "--store=false" in cmd and "--answer-only" in cmd
+            return sp.CompletedProcess(cmd, 0, f"plot from {cmd[cmd.index('--model') + 1]}\n", "")
+        if "models" in cmd and "list" in cmd:
+            return sp.CompletedProcess(
+                cmd,
+                0,
+                json.dumps(
+                    [
+                        {"id": "gpt-live-1.2", "created": 1797375733, "shutdown_date": None},
+                        {"id": "gpt-6.3-astra", "created": 1796595975, "shutdown_date": None},
+                        {"id": "gpt-6.3-astra-healthcare", "created": 1796440342, "shutdown_date": None},
+                        {"id": "gpt-6.2-sol", "created": 1793642820, "shutdown_date": None},
+                        {"id": "gpt-image-2.6-sunburst", "created": 1793222670, "shutdown_date": None},
+                        {"id": "gpt-4o", "created": 1715367049, "shutdown_date": "2027-01-14"},
+                    ]
+                ),
+                "",
+            )
+        raise AssertionError(f"Unexpected openai call: {cmd}")
+
+    with (
+        patch.object(openai_prov, "find_openai_binary", return_value="/usr/bin/openai"),
+        patch.object(openai_prov.base, "has_cli_binary", return_value=True),
+        patch.object(openai_prov.subprocess, "run", side_effect=mock_openai_text),
+    ):
+        oai_txt = openai_prov.OpenAIProvider().invoke_service(
+            BUILTIN_MODELS["openai_text"],
+            "script",
+            {"prompt": "写三幕反转短剧", "system": "你是顶级编剧", "max_tokens": 2048},
+        )
+        assert oai_txt["text"] == "plot from gpt-6.3-astra"
+
+        oai_sol = adapters.execute_service(
+            "creative",
+            {"prompt": "三套选题方案", "output": str(root / "creative_draft.md")},
+            name="openai:gpt-6.2-sol",
+        )
+        assert oai_sol["text"] == "plot from gpt-6.2-sol"
+        assert oai_sol["provider"] == "openai" and oai_sol["model"] == "gpt-6.2-sol"
+        assert (root / "creative_draft.md").read_text(encoding="utf-8") == "plot from gpt-6.2-sol"
+
+        live_oai = adapters.discover_models(provider="openai", modality="script", live=True, limit=2)
+        assert [m["model"] for m in live_oai["live_cli_catalog"]["openai"]["modalities"]["text"]] == [
+            "gpt-6.3-astra",
+            "gpt-6.2-sol",
+        ]
 
     # 5. Unified secret-redacted model_calls.jsonl telemetry across ALL providers & transports
     log_file = log_dir / "model_calls.jsonl"
@@ -333,6 +383,19 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
     assert adapters.resolve("speech", "arkcli:speech", check=False) == "arkcli_speech"
     assert adapters.resolve("review", "arkcli:review", check=False) == "arkcli_review"
     assert adapters.resolve("text", "arkcli:chat", check=False) == "arkcli_chat"
+    # Creative / script / storyboard default to host agent, while honoring explicit vendor & concrete model selectors
+    for stg in ("creative", "script", "storyboard", "text"):
+        assert adapters.resolve(stg, check=False) == "agent", stg
+    assert adapters.resolve_with_model("creative", "openai:text", check=False) == ("openai_text", None)
+    assert adapters.resolve_with_model("script", "openai", check=False) == ("openai_text", None)
+    assert adapters.resolve_with_model("script", "gpt-6.3-astra", check=False) == ("openai_text", "gpt-6.3-astra")
+    assert adapters.resolve_with_model("script", "gpt-6.2-sol", check=False) == ("openai_text", "gpt-6.2-sol")
+    assert adapters.resolve_with_model("script", "openai:gpt-6.4-preview", check=False) == ("openai_text", "gpt-6.4-preview")
+    assert adapters.resolve_with_model("creative", "bailian:qwen3.8-max", check=False) == ("qwen", "qwen3.8-max")
+    assert adapters.resolve_with_model("script", "doubao-seed-2-1-pro-260915", check=False) == ("arkcli_chat", "doubao-seed-2-1-pro-260915")
+    assert adapters.resolve_with_model("storyboard", "MiniMax-M3.1-Flash", check=False) == ("mmx_text", "MiniMax-M3.1-Flash")
+    creative_disc = adapters.discover_models(modality="script", live=False)["configured"]
+    assert set(creative_disc.keys()) >= {"openai", "bailian", "volc_ark", "minimax"}
 
     assert adapters.resolve("video", "mmx:h3", check=False) == "mmx_video"
     assert adapters.resolve("video", "minimax:video", check=False) == "mmx_video"

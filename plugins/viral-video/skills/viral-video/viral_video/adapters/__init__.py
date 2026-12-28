@@ -6,6 +6,7 @@ reaching directly into `adapters.providers.*` or `adapters.models.*`.
 from viral_video.adapters.router import (
     catalog,
     collect_remote,
+    describe_stage_route,
     discover_models,
     execute_service,
     invoke_external,
@@ -14,8 +15,10 @@ from viral_video.adapters.router import (
     prepare_voices,
     render_video,
     resolve,
+    resolve_with_model,
     review_clip,
     service,
+    service_spec,
     validate_review,
     worker_timeout,
 )
@@ -23,6 +26,7 @@ from viral_video.adapters.router import (
 __all__ = [
     "catalog",
     "collect_remote",
+    "describe_stage_route",
     "discover_models",
     "execute_service",
     "invoke_external",
@@ -31,8 +35,10 @@ __all__ = [
     "prepare_voices",
     "render_video",
     "resolve",
+    "resolve_with_model",
     "review_clip",
     "service",
+    "service_spec",
     "validate_review",
     "worker_timeout",
 ]

@@ -1,6 +1,6 @@
 # `viral-video` 4.0 系统架构全景图
 
-> **适用版本**：`viral-video 4.0.2`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）  
+> **适用版本**：`viral-video 4.0.3`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）  
 > **架构定位**：零第三方 Python 依赖（仅标准库 + Pillow）、严格五层单向树状分层、支持多 Agent 原生插件分发与离线全链路审片的端到端短视频生产引擎。
 
 ---
@@ -35,7 +35,7 @@ flowchart LR
         BAILIAN["阿里云百炼 (bl CLI + DashScope HTTP)"]
         ARK["火山引擎方舟 (arkcli CLI + Ark v3 HTTP)"]
         MINIMAX["MiniMax (mmx CLI: H3 / Hailuo / Speech / Image)"]
-        OPENAI["OpenAI CLI (images generate/edit)"]
+        OPENAI["OpenAI CLI (images generate/edit + responses create)"]
         CUSTOM["外部自定义插件 (providers.json Command)"]
         LOCAL_TOOLS["FFmpeg/FFprobe (libass) · Pillow · Node 22+ / Chrome"]
     end
@@ -190,7 +190,7 @@ flowchart TD
         P_BL["bailian.py (bl CLI + OSS 上传 + DashScope 异步 HTTP)"]
         P_ARK["volc_ark.py (arkcli CLI + Ark v3 异步 HTTP)"]
         P_MMX["minimax.py (mmx CLI: H3 / Hailuo / Image / Speech / ASR / Chat)"]
-        P_OAI["openai.py (OpenAI CLI images generate/edit)"]
+        P_OAI["openai.py (OpenAI CLI images + responses create)"]
         P_CMD["command.py (providers.json 外部 stdin/stdout JSON 插件)"]
         P_AGT["agent.py (宿主 Agent 委派协议)"]
     end
@@ -244,7 +244,8 @@ flowchart TD
 | **视频生成 (`video`)** | `bailian:happywan` (`2–45s`) / `bailian:happywan_prime` (`4K`) / `bailian:wan30` (`2–30s`) / `bailian:wan27` (`2–15s`) / `arkcli:video` (`seedance26`, `4–30s`, `4K`) / `arkcli:video_fast` (`seedance26_fast`, `1080P`) / `seedance25` (`4–30s`, `4K`) / `seedance25_fast` (`720P`) / `volc_ark:seedance2` / `mmx:h3` (`4–15s`, `2K`) / `mmx:hailuo` / 自定义 `command` | `happywan` & `happywan-prime` · `wan3.0-video` & `wan3.0-video-prime` · `doubao-seedance-2-6-261215` & `2-5-260628` · `MiniMax-H3` & `MiniMax-Hailuo-2.3` | `bl_cli` / `dashscope_http` / `ark_cli` / `ark_http` / `mmx_cli` / `subprocess` | 按 `features`（`first_frame`/`last_frame`/`audio_ref`/`audio_only_ref`/`video_ref`/`local_video`/`remote`/`video_edit`/`video_extend`/`draft`）、画幅、分辨率与时长区间自动过滤 |
 | **图像生成与修图 (`image`/`edit`)** | 默认 `openai:image`（可选 `bailian:image` / `arkcli:image` / `mmx:image`） | `gpt-image-2.6-sunburst` & `2.5-sunburst` · `qwen-image-3.0` & `2.1-pro` · `doubao-seedream-5-5-261028` & `5-0-pro` · `MiniMax-H3-Image` & `image-01` | `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 调用前后文件快照比对 + Pillow 物理图像校验（`bl` 默认强制 `--watermark false`） |
 | **语音合成与转写 (`speech`/`asr`)** | 默认 `bailian:cosyvoice`（可选 `bailian:tts` / `bailian:qwen_tts` / `arkcli:speech` / `mmx:speech`；转写 `bailian:asr` / `mmx:asr`） | `cosyvoice-v3.5-flash` & `v3-flash` · `qwen-audio-3.1-tts-flash` & `3.0` · `doubao-seed-tts-2.0` & `seed-audio-1-5` · `speech-2.8-hd` & `2.6-hd` | `bl_cli` / `dashscope_http` / `ark_cli` / `mmx_cli` | `FFprobe` 物理音轨校验 + `speech-cache/` 复用 |
-| **审片与连续性 (`review`/`continuity`)** | 默认 `agent`（可选 `bailian:omni` / `arkcli:review` / `bailian:qwen` / `arkcli:chat` / `mmx:text`） | `qwen3.8-omni-flash` & `3.5-omni` · `qwen4-max` & `qwen3.8-max` · `doubao-seed-2-2-turbo-261215` & `2-1-pro` · `MiniMax-M4` & `M3.1-Flash` | 宿主 Agent / `bl_cli` / `ark_cli` / `mmx_cli` | 六维量表评分 + 单维 `<= 5` 分一票否决 |
+| **创意 / 剧本 / 分镜 / 文本 (`creative`/`script`/`storyboard`/`text`)** | 默认 `agent`（用户可指定 `openai:text` / `bailian:qwen` / `arkcli:chat` / `mmx:text` 或具体模型 ID，用户指定优先） | `gpt-6.3-astra` & `gpt-6.2-sol` · `qwen4-max` & `qwen3.8-max` · `doubao-seed-2-2-turbo-261215` & `2-1-pro` · `MiniMax-M4` & `M3.1-Flash` | 宿主 Agent / `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 支持 `--provider`/`--model` > 环境变量 > `production_plan.json` > `creative_plan.json` > `providers.json` > `agent` 严格优先级 |
+| **审片与连续性 (`review`/`continuity`)** | 默认 `agent`（可选 `bailian:omni` / `arkcli:review` / `openai:text` / `bailian:qwen` / `arkcli:chat` / `mmx:text`） | `qwen3.8-omni-flash` & `3.5-omni` · `gpt-6.3-astra` & `gpt-6.2-sol` · `qwen4-max` & `qwen3.8-max` · `doubao-seed-2-2-turbo-261215` & `2-1-pro` · `MiniMax-M4` & `M3.1-Flash` | 宿主 Agent / `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 六维量表评分 + 单维 `<= 5` 分一票否决 |
 
 ---
 

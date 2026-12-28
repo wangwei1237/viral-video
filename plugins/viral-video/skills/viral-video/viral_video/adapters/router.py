@@ -15,20 +15,25 @@ from typing import Any, Mapping
 
 from viral_video.adapters import multimodal, review as review_adapter, video as video_adapter
 from viral_video.adapters.models.catalog import (
+    CREATIVE_STAGES,
+    PROVIDER_ALIASES,
     ModelProfile,
     all_profiles,
+    capability_for_stage,
     effective_model_id,
     fingerprint_dict,
     narration_options,
     normalize_identifier,
     parse_external_profiles,
+    profile_supports_stage,
     public_descriptor,
+    split_model_target,
     stage_default,
 )
 from viral_video.adapters.providers.registry import command_provider, discover_vendor_models, probe_missing
 from viral_video.core import settings
 
-_AGENT_STAGES = frozenset({"review", "continuity", "text", "search"})
+_AGENT_STAGES = frozenset({"review", "continuity", "text", "search", *CREATIVE_STAGES})
 
 
 def _load_config() -> dict[str, Any]:
@@ -59,15 +64,13 @@ def discover_models(
 ) -> dict[str, Any]:
     norm_prov = None
     if provider:
-        from viral_video.adapters.models.catalog import PROVIDER_ALIASES
-
-        norm_prov = PROVIDER_ALIASES.get(provider.strip(), provider.strip())
+        norm_prov = PROVIDER_ALIASES.get(provider.strip().lower(), provider.strip())
     profiles, _ = _profiles_and_config()
     configured: dict[str, list[dict[str, Any]]] = {}
     for name, prof in profiles.items():
         if norm_prov and prof.provider != norm_prov:
             continue
-        if modality and modality not in prof.capabilities:
+        if modality and not profile_supports_stage(prof, modality):
             continue
         miss = probe_missing(prof)
         eff = effective_model_id(prof, prof.kinds[0] if prof.kind_models and prof.kinds else "")
@@ -87,7 +90,7 @@ def discover_models(
     return out
 
 
-def resolve(
+def resolve_with_model(
     stage: str,
     requested: str | None = None,
     *,
@@ -97,20 +100,25 @@ def resolve(
     resolution: str | None = None,
     kind: str | None = None,
     check: bool = True,
-) -> str:
+) -> tuple[str, str | None]:
     profiles, cfg = _profiles_and_config()
     ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
     raw_target = requested or stage_default(stage, cfg)
-    target = normalize_identifier(raw_target, ext_keys)
+    target, explicit_model = split_model_target(raw_target, ext_keys, stage=stage)
     if target == "agent" and stage in _AGENT_STAGES:
-        return "agent"
+        return "agent", None
 
-    candidates = (cfg.get("priority") or {}).get(stage, list(profiles)) if target == "auto" else [target]
+    priority_cfg = cfg.get("priority") or {}
+    if target == "auto":
+        candidates = priority_cfg.get(stage) or priority_cfg.get(capability_for_stage(stage)) or list(profiles)
+    else:
+        candidates = [target]
+
     reasons: dict[str, list[str]] = {}
     for raw_key in candidates:
-        key = normalize_identifier(str(raw_key), ext_keys)
+        key, cand_model = split_model_target(str(raw_key), ext_keys, stage=stage)
         prof = profiles.get(key)
-        if prof is None or stage not in prof.capabilities:
+        if prof is None or not profile_supports_stage(prof, stage):
             continue
         bad = set(features) - set(prof.features)
         if duration is not None and prof.seconds is not None:
@@ -126,22 +134,103 @@ def resolve(
         if check:
             bad.update(probe_missing(prof))
         if not bad:
-            return key
+            return key, explicit_model or cand_model
         reasons[key] = sorted(bad)
     raise ValueError(f"No compatible {stage} adapter for {target}: {reasons}")
 
 
-def service(stage: str) -> str:
+def resolve(
+    stage: str,
+    requested: str | None = None,
+    *,
+    features=(),
+    duration: float | None = None,
+    ratio: str | None = None,
+    resolution: str | None = None,
+    kind: str | None = None,
+    check: bool = True,
+) -> str:
+    key, _ = resolve_with_model(
+        stage,
+        requested,
+        features=features,
+        duration=duration,
+        ratio=ratio,
+        resolution=resolution,
+        kind=kind,
+        check=check,
+    )
+    return key
+
+
+def service_spec(stage: str, *, check: bool = True) -> tuple[str, str | None]:
     overrides = json.loads(os.environ.get("VIRAL_SERVICES", "{}"))
-    return resolve(stage, overrides.get(stage))
+    requested = overrides.get(stage)
+    if not requested and stage in CREATIVE_STAGES:
+        requested = overrides.get("text")
+    return resolve_with_model(stage, requested, check=check)
+
+
+def service(stage: str) -> str:
+    return service_spec(stage)[0]
+
+
+def describe_stage_route(stage: str, requested: str | None = None) -> dict[str, Any]:
+    """Describe the resolved routing target (host agent or external model profile) for a stage."""
+    key, explicit_model = resolve_with_model(stage, requested, check=False) if requested else service_spec(stage, check=False)
+    if key == "agent":
+        return {
+            "delegate": "agent",
+            "provider": "agent",
+            "profile": "agent",
+            "model": None,
+            "ready": True,
+            "missing": [],
+        }
+    profiles, _ = _profiles_and_config()
+    prof = profiles[key]
+    missing = probe_missing(prof)
+    eff_model = explicit_model or effective_model_id(prof)
+    return {
+        "delegate": "external",
+        "provider": prof.provider,
+        "profile": key,
+        "model": eff_model,
+        "candidates": list(prof.candidates) if prof.candidates else ([eff_model] if eff_model else []),
+        "ready": not missing,
+        "missing": missing,
+    }
+
+
+def _resolve_profile_and_model(
+    stage: str,
+    name: str | None = None,
+    *,
+    model_hint: str | None = None,
+    check: bool = True,
+) -> tuple[ModelProfile, str | None]:
+    if name:
+        key, explicit_model = resolve_with_model(stage, name, check=check)
+    elif model_hint:
+        profiles, _ = _profiles_and_config()
+        ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
+        cand_key, cand_model = split_model_target(model_hint, ext_keys, stage=stage)
+        prof_match = profiles.get(cand_key)
+        if prof_match is not None and profile_supports_stage(prof_match, stage):
+            key, explicit_model = resolve_with_model(stage, model_hint, check=check)
+            explicit_model = explicit_model or cand_model or model_hint
+        else:
+            key, explicit_model = service_spec(stage, check=check)
+    else:
+        key, explicit_model = service_spec(stage, check=check)
+    if key == "agent":
+        return _agent_profile(stage), None
+    profiles, _ = _profiles_and_config()
+    return profiles[key], explicit_model
 
 
 def _resolve_profile(stage: str, name: str | None = None, *, check: bool = True) -> ModelProfile:
-    key = resolve(stage, name, check=check) if name else service(stage)
-    if key == "agent":
-        return _agent_profile(stage)
-    profiles, _ = _profiles_and_config()
-    return profiles[key]
+    return _resolve_profile_and_model(stage, name, check=check)[0]
 
 
 def prepare(name: str, kind: str) -> dict[str, Any]:
@@ -205,8 +294,13 @@ def execute_service(stage: str, payload: Mapping[str, Any], name: str | None = N
     from viral_video.ports.contracts import ServiceRequest
 
     ServiceRequest(stage, payload).validate()
-    prof = _resolve_profile(stage, name)
-    return multimodal.execute(prof, stage, payload)
+    req_provider = str(name or payload.get("provider") or "").strip() or None
+    req_model = str(payload.get("model") or "").strip() or None
+    prof, explicit_model = _resolve_profile_and_model(stage, req_provider, model_hint=req_model)
+    effective_payload = dict(payload)
+    if explicit_model and not effective_payload.get("model"):
+        effective_payload["model"] = explicit_model
+    return multimodal.execute(prof, stage, effective_payload)
 
 
 def invoke_external(name: str, stage: str, payload: Any) -> dict[str, Any]:

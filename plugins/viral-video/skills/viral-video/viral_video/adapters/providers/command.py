@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Mapping
 
-from viral_video.adapters.models.catalog import ModelProfile
+from viral_video.adapters.models.catalog import ModelProfile, profile_supports_stage
 from viral_video.adapters.providers import telemetry
 from viral_video.ports.contracts import emit_task_event
 
@@ -16,7 +16,7 @@ class CommandProvider:
     provider_id = "command"
 
     def invoke_raw(self, profile: ModelProfile, stage: str, payload: Any) -> dict[str, Any]:
-        if stage not in profile.capabilities:
+        if not profile_supports_stage(profile, stage):
             raise ValueError("Unsupported stage " + stage)
         t0 = time.monotonic()
         proc = subprocess.run(

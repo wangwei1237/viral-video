@@ -9,7 +9,7 @@
    - `bailian`（阿里云百炼 / DashScope）：统一管理 `bl` CLI 调用（视频 `happywan` / `wan3.0-video`、图像生成与参考编辑 `qwen-image-3.0` 且默认关闭水印 `--watermark false`、语音合成 `cosyvoice-v3.5-flash` / `qwen-audio-3.1-tts-flash`、语音识别 `qwen-audio-3.1-asr`、多模态审片 `qwen3.8-omni-flash`、文本 `qwen4-max`）、OSS 参考素材上传、DashScope 异步 HTTP API 轮询及 `bl model list --capability` 实时模型发现；
    - `volc_ark`（火山方舟 Ark）：同时支持 **`arkcli` CLI 通道（`ark_cli`）**与 **`ARK_API_KEY` 直连异步 HTTP 通道（`ark_http`）**；`arkcli` 通道覆盖旗舰/极速视频（`+gen --modality video` + `gen get` 轮询，本地视频自动走 TOS 上传）、图片生成与参考编辑（`+gen --modality image`）、语音合成（`+gen --modality audio`）、多模态六维审片与文本/联网检索（`+chat`），并支持 `arkcli models search --modality` 实时发现；
    - `minimax`（MiniMax）：统一管理 **`mmx` CLI 通道（`mmx_cli`）**，覆盖 `MiniMax-H3` V2 多参考视频与 `MiniMax-Hailuo-2.3` V1 视频、图像生成与 1–16 张参考图编辑（`MiniMax-H3-Image`）、语音合成（`speech-2.8-hd`）、语音转写（`asr-1.0`）、文本对话（`MiniMax-M4`）与联网搜索；
-   - `openai`（OpenAI CLI）：统一管理 `openai images generate`、`edit` 与 `openai images models --all` 实时模型发现；
+   - `openai`（OpenAI CLI）：统一管理 `openai images generate`/`edit`、`openai responses create`（创意策划/剧情/剧本/分镜/连续性文本生成，支持 `gpt-6.3-astra` / `gpt-6.2-sol`）以及 `openai images models --all` / `openai models list` 实时模型发现；
    - `command`（外部自定义插件）：统一管理用户 `providers.json` 注册的 `stdin/stdout` JSON 进程与异步 `collect` 协议；
    - `agent`（宿主委托）：不强绑外部 API，按结构化契约交由宿主 Agent 完成并回写证据。
 3. **Model Profile 层（纯声明式模型规格层：`viral_video/adapters/models/catalog.py`）**
@@ -31,7 +31,7 @@
 | **阿里云百炼 (`bailian`)** | 语音合成（HTTP） | `bailian:qwen_tts` (`qwen_tts`) | `qwen3-tts-flash` | `qwen3-tts-flash`, `qwen-tts-flash` | `dashscope_http`；`VIRAL_NARRATOR_TTS_MODEL=qwen3*` 时启用 |
 | **阿里云百炼 (`bailian`)** | 语音转写（ASR） | `bailian:asr` (`bailian_asr`) | `qwen-audio-3.1-asr` | `qwen-audio-3.1-asr`, `fun-asr` | `bl_cli`（`bl speech recognize`） |
 | **阿里云百炼 (`bailian`)** | 六维多模态审片 | `bailian:omni` (`omni`) | `qwen3.8-omni-flash` | `qwen3.8-omni-flash`, `qwen3.5-omni-flash` | `bl_cli`（`bl omni --text-only`） |
-| **阿里云百炼 (`bailian`)** | 文本与连续性核查 | `bailian:qwen` (`qwen`) | `qwen4-max` | `qwen4-max`, `qwen3.8-max` | `bl_cli`（`bl text chat`） |
+| **阿里云百炼 (`bailian`)** | 创意 / 剧本 / 文本 / 连续性 | `bailian:qwen` (`qwen` / `bailian:text` / `bailian:script`) | `qwen4-max` | `qwen4-max`, `qwen3.8-max` | `bl_cli`（`bl text chat`，支持 `--system` / `--max-tokens` / `--temperature`） |
 | **火山方舟 (`volc_ark`)** | 视频生成（Seedance 2.6 旗舰） | `arkcli:video` (`seedance26` / `seedance2.6` / `arkcli`) | `doubao-seedance-2-6-261215` | `doubao-seedance-2-6-261215`, `doubao-seedance-2-5-260628` | `ark_cli`；`4–30s`，支持 `480P`–`4K`、首尾帧（自动适配 `ratio=adaptive`）、单独音频驱动（`audio_only_ref`）、本地视频 TOS 自动上传、视频编辑/延长与 `draft` 480p 样片 |
 | **火山方舟 (`volc_ark`)** | 视频生成（Seedance 2.6 Flash） | `arkcli:video_fast` (`seedance26_fast` / `seedance2.6-flash`) | `doubao-seedance-2-6-flash-261215` | `doubao-seedance-2-6-flash-261215`, `doubao-seedance-2-5-flash-261115` | `ark_cli`；`4–30s`，支持 `480P`–`1080P`（无 `4K` / `draft`），高性价比快速成镜 |
 | **火山方舟 (`volc_ark`)** | 视频生成（Seedance 2.5 标准） | `arkcli:seedance25` (`seedance25` / `seedance2.5`) | `doubao-seedance-2-5-260628` | `doubao-seedance-2-5-260628`, `doubao-seedance-2-6-261215` | `ark_cli`；`4–30s`，支持 `480P`–`4K`、全模态参考/编辑/延长（`omni_reference_task_type`）与 `draft` 样片模式 |
@@ -39,13 +39,14 @@
 | **火山方舟 (`volc_ark`)** | 视频生成（HTTP 直连） | `volc_ark:seedance2` (`seedance2` / `seedance`) | `doubao-seedance-2-6-261215` | `doubao-seedance-2-6-261215`, `doubao-seedance-2-5-260628` | `ark_http`；`4–30s`，`480P`–`4K`，本地图/音编码直传，视频参考需已授权远程 URL |
 | **火山方舟 (`volc_ark`)** | 图像生成与编辑 | `arkcli:image` / `arkcli:edit` | `doubao-seedream-5-5-261028` | `doubao-seedream-5-5-261028`, `doubao-seedream-5-0-pro-260628` | `ark_cli`；支持 `9:16` 高清生图（`1440x2560`）与多图编辑，默认传 `--watermark=false` 去水印 |
 | **火山方舟 (`volc_ark`)** | 语音与音频合成 | `arkcli:speech` (`arkcli:tts`) | `doubao-seed-tts-2.0` | `doubao-seed-tts-2.0`, `doubao-seed-audio-1-5-261128` | `ark_cli`；注：`arkcli +gen` 当前契约仅接管 `tts-2.0` 与 `seed-audio-1-5`，勿传 `doubao-seed-tts-3-0` |
-| **火山方舟 (`volc_ark`)** | 六维审片 / 文本 / 检索 | `arkcli:review` / `arkcli:chat` | `doubao-seed-2-2-turbo-261215` | `doubao-seed-2-2-turbo-261215`, `doubao-seed-2-1-pro-260915` | `ark_cli`（`+chat`）；`2-2-turbo` 原生支持文/图/视频/音频四模态输入 |
+| **火山方舟 (`volc_ark`)** | 创意 / 剧本 / 审片 / 检索 | `arkcli:review` / `arkcli:chat` (`volc_ark:script`) | `doubao-seed-2-2-turbo-261215` | `doubao-seed-2-2-turbo-261215`, `doubao-seed-2-1-pro-260915` | `ark_cli`（`+chat`）；`2-2-turbo` 原生支持文/图/视频/音频四模态与 `--instructions` |
 | **MiniMax (`minimax`)** | 视频生成（V2 多参考） | `mmx:h3` (`mmx` / `minimax:video`) | `MiniMax-H3` | `MiniMax-H3`, `MiniMax-Hailuo-2.3` | `mmx_cli`；`4–15s`，支持首尾帧、本地/远程图/视频/多音色（`720P`→`768P`，`1080P`→`2K`） |
 | **MiniMax (`minimax`)** | 视频生成（V1 首帧） | `mmx:hailuo` (`hailuo`) | `MiniMax-Hailuo-2.3` | `MiniMax-Hailuo-2.3`, `MiniMax-Hailuo-2.3-Fast` | `mmx_cli`；`5–6s`，`720P`–`1080P`，专注 `t2v` 与 `i2v` 首帧生视频 |
 | **MiniMax (`minimax`)** | 图像生成与编辑 | `mmx:image` / `mmx:edit` | `MiniMax-H3-Image` | `MiniMax-H3-Image`, `image-01` | `mmx_cli`；支持 `t2i` 与 1–16 张参考图一致性编辑 |
 | **MiniMax (`minimax`)** | 语音合成（TTS） | `mmx:speech` (`mmx:tts`) | `speech-2.8-hd` | `speech-2.8-hd`, `speech-2.6-hd` | `mmx_cli`（`mmx speech synthesize`） |
-| **MiniMax (`minimax`)** | 文本与连续性核查 | `mmx:text` (`minimax:m4`) | `MiniMax-M4` | `MiniMax-M4`, `MiniMax-M3.1-Flash` | `mmx_cli`；`M4` 旗舰推理（1M 上下文），`M3.1-Flash` 高速低成本 |
+| **MiniMax (`minimax`)** | 创意 / 剧本 / 文本 / 连续性 | `mmx:text` (`minimax:m4` / `mmx:script`) | `MiniMax-M4` | `MiniMax-M4`, `MiniMax-M3.1-Flash` | `mmx_cli`；`M4` 旗舰推理（1M 上下文），`M3.1-Flash` 高速低成本，支持 `--system` |
 | **MiniMax (`minimax`)** | 语音转写 / 联网搜索 | `mmx:asr` / `mmx:search` | `asr-1.0` / CLI 内置 | `asr-1.0` | `mmx_cli`（`speech transcribe` / `search query`） |
+| **OpenAI (`openai`)** | 创意 / 剧本 / 文本 / 连续性 | `openai:text` (`openai_text` / `openai:script` / `gpt-6.3-astra`) | `gpt-6.3-astra` | `gpt-6.3-astra`, `gpt-6.2-sol` | `openai_cli`（`openai responses create --instructions ... --answer-only`）；默认 `gpt-6.3-astra`，备选 `gpt-6.2-sol` |
 | **OpenAI (`openai`)** | 图像生成与编辑 | `openai:image` (`openai`) | CLI 按账号权限自动选型 | `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` | `openai_cli`；可通过 `VIRAL_OPENAI_IMAGE_MODEL` 或 `request.json` 的 `"model"` 显式指定（另有快速版 `gpt-image-2.6-flare`） |
 
 ## Agent 运行时模型发现与自主判断协议
@@ -62,9 +63,12 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 ```
 
 **Agent 自主选型准则**：
-1. **能力硬约束优先**：先匹配镜头的硬性特征——`>15s` 超长单镜选 `bailian:happywan`（`2–45s`）；需要首帧精确锁定的连续动作镜优先选带 `first_frame` 的 `arkcli:video`、`mmx:h3` 或 `bailian:wan27`；需要本地视频动作参考（`video_ref` + `local_video`）选 `bailian:happywan`、`bailian:wan30`、`arkcli:video` 或 `mmx:h3`。
-2. **旗舰版 vs 极速版动态权衡**：成片高潮镜、特写表演镜与封面优先选用各模态旗舰第 1 候选（如 `doubao-seedance-2-6-261215`、`MiniMax-H3`、`happywan-prime`、`doubao-seedream-5-5-261028`）；预览试跑、过渡空镜或用户要求低成本/高速度时切至 Flash / 次选版本（如 `arkcli:video_fast`、`mmx:hailuo` 的 `MiniMax-Hailuo-2.3-Fast`、`MiniMax-M3.1-Flash`）。
-3. **遇模型未开通/配额不足时自主平滑降级**：若某厂商默认主力版本返回 `ModelNotOpen`、权限受限或限流（不要盲目重复扣费重试），先在同一画像的 `candidates[1]`（上一代稳定版）或 `models --live` 返回的已开通型号间切换，通过环境变量（如 `VIRAL_ARKCLI_VIDEO_MODEL`、`VIRAL_MMX_VIDEO_MODEL`、`VIRAL_BL_MODEL`）或 `request.json` 的 `"model"` 精确指定；单镜换模用 `select S01-002 arkcli:video_fast` 后重新 `compile` + `estimate`。
+1. **创意 / 剧情 / 剧本 / 分镜阶段（`creative` / `script` / `storyboard` / `text`）**：
+   - **用户指定绝对优先**：支持在对话中直接点名，或通过 `--provider`/`--model`、`request.json`、环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）、`E/production_plan.json` 的 `services`、`creative_plan.json` 的 `creative_models` 或全局 `~/.config/viral-video/providers.json` 的 `defaults` 指定（可直接写画像名如 `openai:text` / `bailian:qwen` / `arkcli:chat` / `mmx:text`，也可直接写具体模型 ID 如 `gpt-6.3-astra` / `gpt-6.2-sol` / `qwen4-max` / `MiniMax-M4`，或写 `agent` / `auto`）。
+   - **默认当前 Agent + 按需自主选模**：未配置或设为 `agent` 时默认由当前宿主 Agent 直接创作；Agent 亦可通过 `models --modality script --live` 结合各家 Top-2 候选与题材特点自主决策是否调用外部模型辅助，但绝不覆盖用户已指定的模型。
+2. **能力硬约束优先**：先匹配镜头的硬性特征——`>15s` 超长单镜选 `bailian:happywan`（`2–45s`）；需要首帧精确锁定的连续动作镜优先选带 `first_frame` 的 `arkcli:video`、`mmx:h3` 或 `bailian:wan27`；需要本地视频动作参考（`video_ref` + `local_video`）选 `bailian:happywan`、`bailian:wan30`、`arkcli:video` 或 `mmx:h3`。
+3. **旗舰版 vs 极速版动态权衡**：成片高潮镜、特写表演镜与封面优先选用各模态旗舰第 1 候选（如 `doubao-seedance-2-6-261215`、`MiniMax-H3`、`happywan-prime`、`doubao-seedream-5-5-261028`）；预览试跑、过渡空镜或用户要求低成本/高速度时切至 Flash / 次选版本（如 `arkcli:video_fast`、`mmx:hailuo` 的 `MiniMax-Hailuo-2.3-Fast`、`MiniMax-M3.1-Flash`）。
+4. **遇模型未开通/配额不足时自主平滑降级**：若某厂商默认主力版本返回 `ModelNotOpen`、权限受限或限流（不要盲目重复扣费重试），先在同一画像的 `candidates[1]`（上一代稳定版）或 `models --live` 返回的已开通型号间切换，通过环境变量（如 `VIRAL_OPENAI_TEXT_MODEL`、`VIRAL_TEXT_MODEL`、`VIRAL_ARKCLI_CHAT_MODEL`、`VIRAL_MMX_TEXT_MODEL`、`VIRAL_ARKCLI_VIDEO_MODEL`、`VIRAL_MMX_VIDEO_MODEL`、`VIRAL_BL_MODEL`）或 `request.json` 的 `"model"` 精确指定；单镜换模用 `select S01-002 arkcli:video_fast` 后重新 `compile` + `estimate`。
 
 ## 凭证安全与配置示例
 
@@ -73,23 +77,27 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 `E/production_plan.json` 示例（按实际镜头与已装 CLI 组合配置）：
 
 ```json
-{"routes":{"S01-001":"real_video","S01-002":"video","S01-003":"video"},"video":"mmx:h3","models":{"S01-002":"arkcli:video","S01-003":"arkcli:video_fast"},"kinds":{"S01-002":"r2v","S01-003":"i2v"},"requirements":{"S01-002":["audio_ref"]},"services":{"image":"arkcli:image","edit":"arkcli:image","speech":"mmx:speech","review":"agent","continuity":"agent"}}
+{"routes":{"S01-001":"real_video","S01-002":"video","S01-003":"video"},"video":"mmx:h3","models":{"S01-002":"arkcli:video","S01-003":"arkcli:video_fast"},"kinds":{"S01-002":"r2v","S01-003":"i2v"},"requirements":{"S01-002":["audio_ref"]},"services":{"creative":"agent","script":"openai:gpt-6.3-astra","storyboard":"agent","image":"arkcli:image","edit":"arkcli:image","speech":"mmx:speech","review":"agent","continuity":"agent"}}
 ```
 
-也可在用户级 `~/.config/viral-video/providers.json` 的 `defaults` 中持久指定本机默认厂商（例如只安装了 `mmx` 和 `arkcli` 时）：
+也可在用户级 `~/.config/viral-video/providers.json` 的 `defaults` 中持久指定本机默认厂商（例如默认让 OpenAI 最新模型写剧情、或只安装了 `mmx` 和 `arkcli` 时）：
 
 ```json
-{"defaults":{"video":"arkcli:video","image":"arkcli:image","edit":"arkcli:image","speech":"mmx:speech"}}
+{"defaults":{"creative":"agent","script":"openai:text","storyboard":"agent","video":"arkcli:video","image":"arkcli:image","edit":"arkcli:image","speech":"mmx:speech"}}
 ```
 
-模型解析优先级：单镜 `models[shot_id]` > 项目 `video` > 用户 `providers.json` 的 `defaults.video` > `auto`（按优先级选取第一个满足全部 `features`/画幅/时长能力过滤且本地 CLI/密钥已就绪的模型画像）。默认 `r2v` 自动挂载已确认的静态分镜与三库参考图；显式 `i2v` 取首图；`t2v` 仅用文本提示词。使用 `estimate` 或 `render --dry-run` 确认路由模型和 `plan_id` 后再执行 `render`。更换单镜模型可执行 `select S01-002 arkcli:video`，`compile` 后对目标镜头执行 `render --shot S01-002 --retry`。
+创意与剧情类阶段解析优先级（**用户指定永远最高**）：单次 `--provider`/`--model` 或 `request.json` 的 `provider`/`model` > 环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）> 项目 `E/production_plan.json` 的 `services[stage|text]` > 项目 `creative_plan.json` 的 `creative_models` > 用户 `providers.json` 的 `defaults[stage|text]` > 内置默认 `agent`。
+
+视频模型解析优先级：单镜 `models[shot_id]` > 项目 `video` > 用户 `providers.json` 的 `defaults.video` > `auto`（按优先级选取第一个满足全部 `features`/画幅/时长能力过滤且本地 CLI/密钥已就绪的模型画像）。默认 `r2v` 自动挂载已确认的静态分镜与三库参考图；显式 `i2v` 取首图；`t2v` 仅用文本提示词。使用 `estimate` 或 `render --dry-run` 确认路由模型和 `plan_id` 后再执行 `render`。更换单镜模型可执行 `select S01-002 arkcli:video`，`compile` 后对目标镜头执行 `render --shot S01-002 --retry`。
 
 统一服务调用契约：
+- `run creative|script|storyboard`（不带文件）：查看该阶段当前生效路由（`delegate: "agent"` 或 `delegate: "external"` 及目标 `provider`/`profile`/`model`/`candidates`）。
+- `run creative|script|storyboard request.json [--provider SPEC] [--model ID]`：`{"prompt":"...","system":"可选系统指令","provider":"可选画像或厂商","model":"可选具体模型ID","max_tokens":4096,"output":"/可选保存绝对路径"}`（若当前路由为 `agent` 则返回 `delegate: "agent"`；为外部模型时执行调用并记录到 `model_calls.jsonl`）。
 - `run image request.json`：`{"directory":"/abs/dir","name":"prefix","prompt":"...","size":"9:16","model":"..."}`
 - `run edit request.json`：在 `image` 基础上增加 `"images":["/abs/ref1.png"]`
 - `run speech request.json`：`{"text":"...","voice":"...","rate":1.15,"output":"/abs/out.wav","model":"..."}`
-- `run text|continuity|search|music|sound|asr request.json`：按服务契约调用已注册模型或返回 `delegate: "agent"` 由宿主处理。
-- 正式生产 `run` 受当前活跃工作流阶段门禁保护；独立试音或画风试验请使用 `preview <service> request.json`。
+- `run text|continuity|search|music|sound|asr request.json [--provider SPEC] [--model ID]`：按服务契约调用已注册模型或返回 `delegate: "agent"` 由宿主处理。
+- 正式生产 `run` 受当前活跃工作流阶段门禁保护；独立试音、剧情模型试跑或画风试验请使用 `preview <service> request.json [--provider SPEC] [--model ID]`。
 
 ## 注册自定义外部模型插件（Command Provider）
 

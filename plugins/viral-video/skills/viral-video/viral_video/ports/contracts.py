@@ -38,6 +38,9 @@ class ServiceRequest:
     def validate(self) -> None:
         fields = {
             "text": ["prompt"],
+            "creative": ["prompt"],
+            "script": ["prompt"],
+            "storyboard": ["prompt"],
             "continuity": ["prompt"],
             "image": ["prompt", "directory", "name"],
             "edit": ["prompt", "directory", "name", "images"],
@@ -91,7 +94,7 @@ class ServiceRequest:
                 raise ValueError("Stale output audio was not produced by this call")
             if verify_audio is not None:
                 verify_audio(out)
-        if self.stage in ("text", "continuity", "asr") and not isinstance(data.get("text"), str):
+        if self.stage in ("text", "creative", "script", "storyboard", "continuity", "asr") and not isinstance(data.get("text"), str):
             raise ValueError("Expected text result")
         if self.stage in ("image", "edit"):
             folder = Path(self.payload["directory"])

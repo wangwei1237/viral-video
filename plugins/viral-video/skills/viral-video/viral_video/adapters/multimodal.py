@@ -10,8 +10,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
-from viral_video.adapters.models.catalog import ModelProfile
+from viral_video.adapters.models.catalog import TEXT_COMPAT_STAGES, ModelProfile, effective_model_id
 from viral_video.adapters.providers.registry import get_provider
+from viral_video.core import settings
 from viral_video.ports.contracts import ServiceRequest
 from viral_video.probing.media import verify_audio, verify_image
 
@@ -56,4 +57,18 @@ def execute(profile: ModelProfile, stage: str, payload: Mapping[str, Any]) -> di
     data = provider.invoke_service(profile, stage, payload)
     if stage == "speech" and profile.transport == "dashscope_http":
         _apply_speech_rate(Path(payload["output"]), float(payload.get("rate", 1.0)))
-    return req.verify(data, before=before, verify_image=verify_image, verify_audio=verify_audio)
+    verified = req.verify(data, before=before, verify_image=verify_image, verify_audio=verify_audio)
+    if stage in TEXT_COMPAT_STAGES:
+        enriched = dict(verified)
+        enriched.setdefault("stage", stage)
+        enriched.setdefault("provider", profile.provider)
+        enriched.setdefault("profile", profile.key)
+        enriched.setdefault("model", str(payload.get("model") or effective_model_id(profile)))
+        out_raw = payload.get("output")
+        if out_raw:
+            out_path = settings.safe_workspace_path(str(out_raw))
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(str(enriched["text"]), encoding="utf-8")
+            enriched["output"] = str(out_path)
+        return enriched
+    return verified

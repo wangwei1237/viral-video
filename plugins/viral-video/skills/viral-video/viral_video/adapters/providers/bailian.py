@@ -603,9 +603,15 @@ class BailianProvider:
             text = data.get("text") or data.get("transcript") or proc.stdout
             return {"text": str(text)}
 
-        if stage in ("continuity", "text") and profile.transport == "bl_cli":
+        if stage in ("continuity", "text", "creative", "script", "storyboard") and profile.transport == "bl_cli":
             model = str(payload.get("model") or effective_model_id(profile))
-            args = ["text", "chat", "--model", model, "--message", str(payload["prompt"])]
+            args = ["text", "chat", "--model", model, "--message", str(payload["prompt"]), "--no-stream"]
+            if payload.get("system"):
+                args += ["--system", str(payload["system"])]
+            if payload.get("max_tokens") is not None:
+                args += ["--max-tokens", str(int(payload["max_tokens"]))]
+            if payload.get("temperature") is not None:
+                args += ["--temperature", str(payload["temperature"])]
             proc = _run_bl(args, stage=stage, kind="bl_text_chat", model=model, timeout=300)
             return {"text": proc.stdout}
 
@@ -645,7 +651,8 @@ class BailianProvider:
             "review": "VU",
             "text": "TG",
         }
-        targets = [modality] if modality in cap_map else list(cap_map)
+        norm_mod = "text" if modality in ("creative", "script", "storyboard", "continuity") else modality
+        targets = [norm_mod] if norm_mod in cap_map else list(cap_map)
         out: dict[str, list[dict[str, Any]]] = {}
         for mod in targets:
             cap = cap_map[mod]

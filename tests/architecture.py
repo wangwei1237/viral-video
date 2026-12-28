@@ -564,6 +564,91 @@ print('{}')
         xdg_paths = json.loads(cli("paths", extra_env=dict(XDG_CONFIG_HOME=str(xdg_root))))
         assert Path(xdg_paths["config"]) == (xdg_root / "viral-video").resolve()
 
+        # R10b. Creative/script/storyboard external model routing: defaults to agent, strictly prioritizes user overrides
+        writer_adapter = root / "writer_adapter.py"
+        writer_adapter.write_text(
+            "import json, sys\n"
+            "d = json.load(sys.stdin)\n"
+            "p = d['request']\n"
+            "print(json.dumps({'text': f\"{d['stage']}::{p.get('model') or 'default'}::{p['prompt']}\"}))\n",
+            encoding="utf-8",
+        )
+        writer_cfg = root / "writer-config"
+        writer_cfg.mkdir()
+        (writer_cfg / "providers.json").write_text(
+            json.dumps(
+                dict(
+                    adapters=dict(
+                        storybot=dict(
+                            command=[sys.executable, str(writer_adapter)],
+                            capabilities=["text"],
+                            model="story-v2",
+                            candidates=["story-v2", "story-v1"],
+                        )
+                    )
+                )
+            ),
+            encoding="utf-8",
+        )
+        # Default without user configuration is host agent
+        route_default = json.loads(cli("run", "creative", extra_env=dict(VIRAL_CONFIG_DIR=str(writer_cfg))))
+        assert route_default["delegate"] == "agent" and route_default["provider"] == "agent"
+
+        # User-specified providers.json default routes script to external model
+        (writer_cfg / "providers.json").write_text(
+            json.dumps(
+                dict(
+                    defaults=dict(script="storybot"),
+                    adapters=dict(
+                        storybot=dict(
+                            command=[sys.executable, str(writer_adapter)],
+                            capabilities=["text"],
+                            model="story-v2",
+                            candidates=["story-v2", "story-v1"],
+                        )
+                    ),
+                )
+            ),
+            encoding="utf-8",
+        )
+        route_cfg = json.loads(cli("run", "script", extra_env=dict(VIRAL_CONFIG_DIR=str(writer_cfg))))
+        assert route_cfg["delegate"] == "external" and route_cfg["profile"] == "storybot" and route_cfg["model"] == "story-v2"
+
+        # Env override & CLI --provider/--model override beat providers.json
+        route_env = json.loads(
+            cli("run", "script", extra_env=dict(VIRAL_CONFIG_DIR=str(writer_cfg), VIRAL_SCRIPT_MODEL="openai:gpt-6.2-sol"))
+        )
+        assert route_env["delegate"] == "external" and route_env["provider"] == "openai" and route_env["model"] == "gpt-6.2-sol"
+
+        route_cli = json.loads(
+            cli(
+                "run",
+                "script",
+                "--provider",
+                "agent",
+                extra_env=dict(VIRAL_CONFIG_DIR=str(writer_cfg), VIRAL_SCRIPT_MODEL="openai:gpt-6.2-sol"),
+            )
+        )
+        assert route_cli["delegate"] == "agent"
+
+        story_req = root / "story_req.json"
+        story_out = root / "projects/test/episode-001/draft_script.md"
+        story_req.write_text(json.dumps(dict(prompt="反差萌小奶猫", output=str(story_out))), encoding="utf-8")
+        story_res = json.loads(
+            cli(
+                "preview",
+                "script",
+                story_req,
+                "--provider",
+                "storybot",
+                "--model",
+                "story-v1",
+                extra_env=dict(VIRAL_CONFIG_DIR=str(writer_cfg)),
+            )
+        )
+        assert story_res["text"] == "script::story-v1::反差萌小奶猫"
+        assert story_out.read_text(encoding="utf-8") == "script::story-v1::反差萌小奶猫"
+
         # R11. Auto-viewer refreshes silently at visual milestones, syncs shot status, and renders all 15 sections cleanly
         viewer_path = ep / "viewer.html"
         viewer_path.unlink(missing_ok=True)

@@ -460,11 +460,15 @@ class MinimaxProvider:
             data = _json_stdout(proc)
             return {"text": str(data.get("text") or proc.stdout)}
 
-        if stage in ("text", "continuity"):
+        if stage in ("text", "continuity", "creative", "script", "storyboard"):
             model = str(payload.get("model") or effective_model_id(profile))
             args = ["text", "chat", "--model", model, "--message", str(payload["prompt"])]
             if payload.get("system"):
                 args += ["--system", str(payload["system"])]
+            if payload.get("max_tokens") is not None:
+                args += ["--max-tokens", str(int(payload["max_tokens"]))]
+            if payload.get("temperature") is not None:
+                args += ["--temperature", str(payload["temperature"])]
             proc = _run_mmx(args, stage=stage, kind="mmx_text_chat", model=model, timeout=300, extra=payload)
             return {"text": _extract_chat_text(proc.stdout)}
 
@@ -509,5 +513,6 @@ class MinimaxProvider:
                 {"model": "asr-1.0", "notes": "audio transcription"},
             ],
         }
-        targets = {modality: curated[modality][:limit]} if modality in curated else {k: v[:limit] for k, v in curated.items()}
+        norm_mod = "text" if modality in ("creative", "script", "storyboard", "continuity") else modality
+        targets = {norm_mod: curated[norm_mod][:limit]} if norm_mod in curated else {k: v[:limit] for k, v in curated.items()}
         return {"ready": True, "cli": "mmx", "cli_version": ver, "modalities": targets}

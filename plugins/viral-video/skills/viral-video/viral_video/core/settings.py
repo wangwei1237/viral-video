@@ -164,6 +164,10 @@ def openai_image_model() -> str:
     return os.getenv("VIRAL_OPENAI_IMAGE_MODEL", "").strip()
 
 
+def openai_text_model() -> str:
+    return os.getenv("VIRAL_OPENAI_TEXT_MODEL", "gpt-6.3-astra").strip() or "gpt-6.3-astra"
+
+
 def default_ratio() -> str | None:
     for key in ("VIRAL_RATIO", "VIRAL_DEFAULT_RATIO"):
         val = os.getenv(key, "").strip()

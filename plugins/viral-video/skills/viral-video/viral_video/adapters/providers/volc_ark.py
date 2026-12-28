@@ -814,7 +814,7 @@ class VolcArkProvider:
                     src.replace(out_path)
             return {"text": str(out_path)}
 
-        if stage in ("text", "continuity", "search"):
+        if stage in ("text", "continuity", "search", "creative", "script", "storyboard"):
             raw_model = str(payload.get("model") or "").strip() or settings.arkcli_chat_model()
             args = ["--format", "json", *ctx_flags, "+chat", "--no-progress"]
             if raw_model:
@@ -866,7 +866,8 @@ class VolcArkProvider:
             "review": ["models", "search", "--multimodal", "--output-modality", "text", "--size", str(limit)],
             "text": ["models", "search", "doubao-seed", "--modality", "text", "--size", str(limit)],
         }
-        targets = [modality] if modality in queries else list(queries)
+        norm_mod = "text" if modality in ("creative", "script", "storyboard", "continuity") else modality
+        targets = [norm_mod] if norm_mod in queries else list(queries)
         out: dict[str, list[dict[str, Any]]] = {}
         for mod in targets:
             proc = subprocess.run(

@@ -64,6 +64,13 @@ ALIASES: dict[str, str] = {
     "bailian:qwen": "qwen",
     "bailian:text": "qwen",
     "bailian:chat": "qwen",
+    "bailian:creative": "qwen",
+    "bailian:script": "qwen",
+    "bailian:storyboard": "qwen",
+    "qwen4-max": "qwen",
+    "qwen3.8-max": "qwen",
+    "bailian:qwen4-max": "qwen",
+    "bailian:qwen3.8-max": "qwen",
     "bailian:image": "bailian_image",
     "bailian:edit": "bailian_image",
     "bailian:qwen_image": "bailian_image",
@@ -119,8 +126,17 @@ ALIASES: dict[str, str] = {
     "volc_ark:text": "arkcli_chat",
     "volc_ark:chat": "arkcli_chat",
     "volc_ark:continuity": "arkcli_chat",
+    "volc_ark:creative": "arkcli_chat",
+    "volc_ark:script": "arkcli_chat",
+    "volc_ark:storyboard": "arkcli_chat",
     "volc_ark:search": "arkcli_chat",
     "volc_ark:arkcli_chat": "arkcli_chat",
+    "doubao-seed-2-2-turbo-261215": "arkcli_chat",
+    "doubao-seed-2-2-turbo": "arkcli_chat",
+    "doubao-seed-2-1-pro-260915": "arkcli_chat",
+    "doubao-seed-2-1-pro": "arkcli_chat",
+    "volc_ark:doubao-seed-2-2-turbo-261215": "arkcli_chat",
+    "volc_ark:doubao-seed-2-1-pro-260915": "arkcli_chat",
     "volc_ark:review": "arkcli_review",
     "volc_ark:arkcli_review": "arkcli_review",
     # MiniMax (mmx CLI)
@@ -142,10 +158,19 @@ ALIASES: dict[str, str] = {
     "minimax:mmx_speech": "mmx_speech",
     "minimax:text": "mmx_text",
     "minimax:chat": "mmx_text",
+    "minimax:creative": "mmx_text",
+    "minimax:script": "mmx_text",
+    "minimax:storyboard": "mmx_text",
     "minimax:m4": "mmx_text",
     "minimax:m3": "mmx_text",
     "minimax:continuity": "mmx_text",
     "minimax:mmx_text": "mmx_text",
+    "MiniMax-M4": "mmx_text",
+    "minimax-m4": "mmx_text",
+    "MiniMax-M3.1-Flash": "mmx_text",
+    "minimax-m3.1-flash": "mmx_text",
+    "minimax:MiniMax-M4": "mmx_text",
+    "minimax:MiniMax-M3.1-Flash": "mmx_text",
     "minimax:asr": "mmx_asr",
     "minimax:mmx_asr": "mmx_asr",
     "minimax:search": "mmx_search",
@@ -156,6 +181,28 @@ ALIASES: dict[str, str] = {
     "openai:gpt-image-2.6": "openai",
     "openai:gpt-image-2.5": "openai",
     "openai:gpt-image-1": "openai",
+    "openai:text": "openai_text",
+    "openai:chat": "openai_text",
+    "openai:responses": "openai_text",
+    "openai:continuity": "openai_text",
+    "openai:creative": "openai_text",
+    "openai:script": "openai_text",
+    "openai:storyboard": "openai_text",
+    "openai:gpt": "openai_text",
+    "openai:openai_text": "openai_text",
+    "gpt-6.3-astra": "openai_text",
+    "gpt-6.2-sol": "openai_text",
+    "openai:gpt-6.3-astra": "openai_text",
+    "openai:gpt-6.2-sol": "openai_text",
+}
+
+CREATIVE_STAGES: frozenset[str] = frozenset({"creative", "script", "storyboard"})
+TEXT_COMPAT_STAGES: frozenset[str] = frozenset({"text", "continuity", *CREATIVE_STAGES})
+TEXT_PROVIDER_PROFILES: dict[str, str] = {
+    "openai": "openai_text",
+    "bailian": "qwen",
+    "volc_ark": "arkcli_chat",
+    "minimax": "mmx_text",
 }
 
 DEFAULTS: dict[str, str] = {
@@ -163,6 +210,10 @@ DEFAULTS: dict[str, str] = {
     "edit": "openai",
     "video": "auto",
     "speech": "cosyvoice",
+    "text": "agent",
+    "creative": "agent",
+    "script": "agent",
+    "storyboard": "agent",
     "continuity": "agent",
     "review": "agent",
 }
@@ -577,7 +628,16 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         default_model="doubao-seed-2-2-turbo-261215",
         candidates=("doubao-seed-2-2-turbo-261215", "doubao-seed-2-1-pro-260915"),
     ),
-    # --- Text / Continuity / ASR / Search ---
+    # --- Text / Creative / Script / Continuity / ASR / Search ---
+    "openai_text": ModelProfile(
+        key="openai_text",
+        provider="openai",
+        transport="openai_cli",
+        capabilities=("text", "continuity"),
+        tools=("openai",),
+        default_model="gpt-6.3-astra",
+        candidates=("gpt-6.3-astra", "gpt-6.2-sol"),
+    ),
     "qwen": ModelProfile(
         key="qwen",
         provider="bailian",
@@ -644,6 +704,101 @@ _RESERVED_NAMES = frozenset(
         "command",
     }
 )
+
+
+def capability_for_stage(stage: str) -> str:
+    return "text" if stage in CREATIVE_STAGES else stage
+
+
+def profile_supports_stage(profile: ModelProfile, stage: str) -> bool:
+    if stage in profile.capabilities:
+        return True
+    if stage in CREATIVE_STAGES and "text" in profile.capabilities:
+        return True
+    return False
+
+
+def _match_candidate_model(profile: ModelProfile, token: str) -> str | None:
+    low = token.strip().lower()
+    if not low:
+        return None
+    for cand in profile.candidates:
+        if cand.lower() == low:
+            return cand
+    if profile.default_model and profile.default_model.lower() == low:
+        return profile.default_model
+    return None
+
+
+def split_model_target(
+    raw: str,
+    external_keys: set[str] | frozenset[str] = frozenset(),
+    *,
+    stage: str | None = None,
+) -> tuple[str, str | None]:
+    """Parse a user/config model selector into `(profile_key, explicit_model_override)`.
+
+    Supports:
+    - `"agent"` / `"auto"`
+    - profile keys & qualified aliases (`"openai:text"`, `"bailian:qwen"`, `"arkcli:chat"`, `"mmx:text"`)
+    - bare vendor names on text/creative stages (`"openai"`, `"bailian"`, `"arkcli"`, `"mmx"`)
+    - direct concrete model IDs (`"gpt-6.3-astra"`, `"gpt-6.2-sol"`, `"qwen3.8-max"`,
+      `"doubao-seed-2-1-pro-260915"`, `"MiniMax-M3.1-Flash"`)
+    - qualified custom/live model IDs (`"openai:gpt-6.4-preview"`, `"bailian:qwen4-plus"`)
+    """
+    token = raw.strip()
+    if not token:
+        return "", None
+    low = token.lower()
+    if low in ("agent", "auto"):
+        return low, None
+
+    if stage in TEXT_COMPAT_STAGES:
+        prov_direct = PROVIDER_ALIASES.get(low, low)
+        if prov_direct in TEXT_PROVIDER_PROFILES and token not in external_keys:
+            return TEXT_PROVIDER_PROFILES[prov_direct], None
+
+    if token in ALIASES:
+        key = ALIASES[token]
+        prof = BUILTIN_MODELS.get(key)
+        if prof is not None:
+            model_part = token.split(":", 1)[1] if ":" in token else (token.split("/", 1)[1] if "/" in token else token)
+            cand = _match_candidate_model(prof, model_part)
+            if cand:
+                return key, cand
+        return key, None
+
+    for sep in (":", "/"):
+        if sep in token:
+            prov_raw, model_raw = token.split(sep, 1)
+            prov_clean = prov_raw.strip()
+            model_clean = model_raw.strip()
+            prov = PROVIDER_ALIASES.get(prov_clean.lower(), prov_clean.lower())
+            qualified = f"{prov}:{model_clean}"
+            if qualified in ALIASES:
+                key = ALIASES[qualified]
+                prof = BUILTIN_MODELS.get(key)
+                cand = _match_candidate_model(prof, model_clean) if prof else None
+                return key, cand
+            if prov == "command" and model_clean in external_keys:
+                return model_clean, None
+            candidate = ALIASES.get(model_clean, model_clean)
+            prof = BUILTIN_MODELS.get(candidate)
+            if prof and prof.provider == prov:
+                cand = _match_candidate_model(prof, model_clean)
+                return candidate, cand
+            if stage in TEXT_COMPAT_STAGES and prov in TEXT_PROVIDER_PROFILES and model_clean:
+                return TEXT_PROVIDER_PROFILES[prov], model_clean
+            return token, None
+
+    for key, prof in BUILTIN_MODELS.items():
+        if stage and not profile_supports_stage(prof, stage):
+            continue
+        cand = _match_candidate_model(prof, token)
+        if cand:
+            return key, cand
+
+    return normalize_identifier(token, external_keys), None
 
 
 def normalize_identifier(raw: str, external_keys: set[str] | frozenset[str] = frozenset()) -> str:
@@ -713,9 +868,13 @@ def all_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelProfile]:
 
 
 def stage_default(stage: str, raw_config: Mapping[str, Any]) -> str:
-    configured = (raw_config.get("defaults") or {}).get(stage) if isinstance(raw_config, Mapping) else None
-    if configured:
-        return str(configured)
+    defaults_cfg = raw_config.get("defaults") if isinstance(raw_config, Mapping) else None
+    if isinstance(defaults_cfg, Mapping):
+        configured = defaults_cfg.get(stage)
+        if configured:
+            return str(configured)
+        if stage in CREATIVE_STAGES and defaults_cfg.get("text"):
+            return str(defaults_cfg["text"])
     tts_env = os.getenv("VIRAL_NARRATOR_TTS_MODEL", "")
     if stage == "speech":
         if tts_env.startswith("qwen-audio-"):
@@ -789,6 +948,8 @@ def effective_model_id(profile: ModelProfile, kind: str = "") -> str:
         return settings.mmx_text_model()
     if profile.key == "openai":
         return settings.openai_image_model() or profile.default_model
+    if profile.key == "openai_text":
+        return settings.openai_text_model()
     if profile.key == "qwen":
         return settings.text_model()
     if profile.kind_models and kind:
