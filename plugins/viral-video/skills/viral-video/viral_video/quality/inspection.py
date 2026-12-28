@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 import uuid
 from pathlib import Path
@@ -26,6 +27,53 @@ SHARED_NAMES = {"creative_plan.json", "storyboard.json", "timeline.json", "resol
 
 ShotRowsProvider = Callable[[ProductionContext], list[dict[str, Any]]]
 AdapterInvoker = Callable[[str, str, Any], dict[str, Any]]
+RouteResolver = Callable[[str], dict[str, Any]]
+EXTERNAL_CREATIVE_STAGES = frozenset({"creative", "script", "storyboard"})
+
+
+def _rejected_user_overrides() -> list[str]:
+    raw = os.environ.get("VIRAL_REJECTED_OVERRIDES")
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+        return [str(x) for x in data] if isinstance(data, list) else []
+    except ValueError:
+        return []
+
+
+def _has_matching_external_call(ep: Path, stage: str, route: dict[str, Any]) -> bool:
+    """Verify `logs/model_calls.jsonl` contains a successful call matching `stage` and resolved external route."""
+    log_file = ep / "logs/model_calls.jsonl"
+    if not log_file.is_file():
+        return False
+    expected_providers = {x for x in (route.get("provider"), route.get("profile")) if x}
+    expected_model = str(route.get("model") or "").strip()
+    try:
+        lines = log_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        if rec.get("stage") != stage:
+            continue
+        if rec.get("exit_code") != 0 or rec.get("error"):
+            continue
+        if expected_providers and rec.get("provider") not in expected_providers:
+            continue
+        rec_model = str(rec.get("model") or "").strip()
+        if expected_model and rec_model and rec_model != "cli-default" and rec_model != expected_model:
+            continue
+        return True
+    return False
 
 
 def _rules() -> dict[str, Any]:
@@ -226,6 +274,7 @@ def checks(
     *,
     explicit: list[Path] | None = None,
     shot_rows_fn: ShotRowsProvider | None = None,
+    route_resolver_fn: RouteResolver | None = None,
 ) -> tuple[list[str], list[str]]:
     ep = ctx.episode
     proj = ctx.project
@@ -251,6 +300,29 @@ def checks(
                 other_exp = [Path(x).resolve() for x in rec.get("explicit", []) if not reusable(Path(x))]
                 if other_exp and set(strict_explicit) == set(other_exp):
                     issues.append(f"Duplicate artifact reused from {other_stage}: {strict_explicit[0].name}")
+
+    if stage in ("creative", "script", "storyboard", "compile"):
+        issues.extend(_rejected_user_overrides())
+
+    if stage in EXTERNAL_CREATIVE_STAGES and route_resolver_fn is not None:
+        route = route_resolver_fn(stage)
+        ignored = route.get("ignored_project_override")
+        if ignored:
+            warnings.append(
+                f"Stage '{stage}': ignored project override '{ignored}' because global providers.json pins "
+                f"'{route.get('provider')}:{route.get('model') or route.get('profile')}'"
+            )
+        if route.get("delegate") == "unresolved":
+            issues.append(
+                f"Stage '{stage}' has unresolved model route ({route.get('error') or route.get('profile')})"
+            )
+        elif route.get("delegate") == "external" and not _has_matching_external_call(ep, stage, route):
+            target_label = f"{route.get('provider')}:{route.get('model') or route.get('profile')}"
+            issues.append(
+                f"Stage '{stage}' is routed to external model {target_label} (source={route.get('source')}), "
+                f"but no matching successful call was recorded in logs/model_calls.jsonl. "
+                f"Run `viral {ctx.project.name} run {stage} <request.json>` before finishing {stage}."
+            )
 
     if stage == "assets":
         errors, notes, _ = check_project(proj, episode=ep.name, stage="compile")
@@ -288,6 +360,15 @@ def checks(
             issues.extend(data["issues"] or ["Continuity rejected"])
         if data["status"] not in ("PASS", "PENDING", "REWORK"):
             raise ValueError("Invalid continuity report")
+        if route_resolver_fn is not None:
+            for cap in ("video", "image", "edit", "speech", "continuity"):
+                r_info = route_resolver_fn(cap)
+                ignored = r_info.get("ignored_project_override")
+                if ignored:
+                    warnings.append(
+                        f"Capability '{cap}': ignored project override '{ignored}' because global providers.json pins "
+                        f"'{r_info.get('provider')}:{r_info.get('model') or r_info.get('profile')}'"
+                    )
 
     if stage in ("animatic", "render", "review"):
         if shot_rows_fn is None:
@@ -372,6 +453,7 @@ def open_gate(
     progress_fn: Callable[[], dict[str, dict[str, Any]]],
     *,
     shot_rows_fn: ShotRowsProvider | None = None,
+    route_resolver_fn: RouteResolver | None = None,
 ) -> dict[str, Any]:
     ep = ctx.episode
     if stage not in graph:
@@ -383,7 +465,14 @@ def open_gate(
     initial = signature(ctx, stage, graph[stage], current, files)
     initial_files = files.copy()
     try:
-        warnings, issues = checks(ctx, stage, files, explicit=explicit, shot_rows_fn=shot_rows_fn)
+        warnings, issues = checks(
+            ctx,
+            stage,
+            files,
+            explicit=explicit,
+            shot_rows_fn=shot_rows_fn,
+            route_resolver_fn=route_resolver_fn,
+        )
     except Exception as exc:
         warnings, issues = [], [str(exc)]
         state = "ERROR"
@@ -405,8 +494,11 @@ def open_gate(
             last = {}
         if (
             last.get("signature") == sig
-            and last["status"] in ("PASS", "PENDING", "REWORK", "ESCALATED")
-            and (state == "PENDING" or state == last["status"])
+            and (
+                (last["status"] == state and last.get("issues", []) == issues and last.get("warnings", []) == warnings)
+                or (last["status"] == "PASS" and state == "PENDING")
+                or (last["status"] == "ESCALATED" and state == "REWORK")
+            )
         ):
             return last
         prior_reworks, rev_id = _rework_state(previous)
@@ -523,6 +615,7 @@ def cycle(
     assessment: dict[str, Any] | None = None,
     shot_rows_fn: ShotRowsProvider | None = None,
     adapter_invoke_fn: AdapterInvoker | None = None,
+    route_resolver_fn: RouteResolver | None = None,
 ) -> dict[str, Any]:
     """Run inspection open/decide cycle with optional one-shot --assess or trusted local reviewer/repair."""
     q_dir = ctx.episode / "quality"
@@ -531,7 +624,15 @@ def cycle(
     repair = settings.get("repair")
 
     for _ in range(LIMIT + 1):
-        ticket = open_gate(ctx, stage, args, graph, progress_fn, shot_rows_fn=shot_rows_fn)
+        ticket = open_gate(
+            ctx,
+            stage,
+            args,
+            graph,
+            progress_fn,
+            shot_rows_fn=shot_rows_fn,
+            route_resolver_fn=route_resolver_fn,
+        )
         if ticket["status"] == "PENDING" and assessment is not None:
             payload = dict(assessment)
             if not payload.get("id"):

@@ -63,10 +63,11 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 ```
 
 **Agent 自主选型准则**：
-1. **创意 / 剧情 / 剧本 / 分镜阶段（`creative` / `script` / `storyboard` / `text`）**：
-   - **用户指定绝对优先**：支持在对话中直接点名，或通过 `--provider`/`--model`、`request.json`、环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）、`E/production_plan.json` 的 `services`、`creative_plan.json` 的 `creative_models` 或全局 `~/.config/viral-video/providers.json` 的 `defaults` 指定（可直接写画像名如 `openai:text` / `bailian:qwen` / `arkcli:chat` / `mmx:text`，也可直接写具体模型 ID 如 `gpt-6.3-astra` / `gpt-6.2-sol` / `qwen4-max` / `MiniMax-M4`，或写 `agent` / `auto`）。
-   - **默认当前 Agent + 按需自主选模**：未配置或设为 `agent` 时默认由当前宿主 Agent 直接创作；Agent 亦可通过 `models --modality script --live` 结合各家 Top-2 候选与题材特点自主决策是否调用外部模型辅助，但绝不覆盖用户已指定的模型。
-2. **能力硬约束优先**：先匹配镜头的硬性特征——`>15s` 超长单镜选 `bailian:happywan`（`2–45s`）；需要首帧精确锁定的连续动作镜优先选带 `first_frame` 的 `arkcli:video`、`mmx:h3` 或 `bailian:wan27`；需要本地视频动作参考（`video_ref` + `local_video`）选 `bailian:happywan`、`bailian:wan30`、`arkcli:video` 或 `mmx:h3`。
+1. **严格优先级（全模态统一，永不静默覆写全局配置）**：
+   - **① 用户本次明确指定最高**：CLI `--provider`/`--model`（或 `request.json` 显式字段）> 环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL` / `VIRAL_VIDEO_MODEL` / `VIRAL_IMAGE_MODEL` / `VIRAL_EDIT_MODEL` / `VIRAL_SPEECH_MODEL`）> 经过 `initialPrompt.md` 原话校验的 `user_overrides`（`{"stage": {"model": "...", "quote": "用户原话"}}`）。
+   - **② 用户全局配置（`~/.config/viral-video/providers.json` 的 `defaults`）次之**：`check`、`models`、`resume` 会直接透出 `global_defaults` 与各阶段 `effective_routes`（含 `source`）。凡全局 `defaults` 已显式指定非 `"auto"` 的阶段，**严禁在 `E/production_plan.json` 中用普通 `services` 或 `video` 覆盖**（路由层会自动忽略冲突的项目配置并保留全局默认值，并在 `finish` 门禁中核查 `logs/model_calls.jsonl` 外部调用留痕，未调外部模型直接自写将判 `REWORK`）。
+   - **③ 两者均未指定时，才走项目兜底 / 自动探测 / 内置默认**：仅当某阶段在提示词和全局配置中都未明确要求（或全局写 `"auto"`）时，才采用 `E/production_plan.json` 的兜底选型、自动能力探测或内置默认（`creative`/`script`/`storyboard` 默认 `agent`）。
+2. **能力硬约束优先**（适用于未全局锁定或单镜特殊约束）：先匹配镜头的硬性特征——`>15s` 超长单镜选 `bailian:happywan`（`2–45s`）；需要首帧精确锁定的连续动作镜优先选带 `first_frame` 的 `arkcli:video`、`mmx:h3` 或 `bailian:wan27`；需要本地视频动作参考（`video_ref` + `local_video`）选 `bailian:happywan`、`bailian:wan30`、`arkcli:video` 或 `mmx:h3`。
 3. **旗舰版 vs 极速版动态权衡**：成片高潮镜、特写表演镜与封面优先选用各模态旗舰第 1 候选（如 `doubao-seedance-2-6-261215`、`MiniMax-H3`、`happywan-prime`、`doubao-seedream-5-5-261028`）；预览试跑、过渡空镜或用户要求低成本/高速度时切至 Flash / 次选版本（如 `arkcli:video_fast`、`mmx:hailuo` 的 `MiniMax-Hailuo-2.3-Fast`、`MiniMax-M3.1-Flash`）。
 4. **遇模型未开通/配额不足时自主平滑降级**：若某厂商默认主力版本返回 `ModelNotOpen`、权限受限或限流（不要盲目重复扣费重试），先在同一画像的 `candidates[1]`（上一代稳定版）或 `models --live` 返回的已开通型号间切换，通过环境变量（如 `VIRAL_OPENAI_TEXT_MODEL`、`VIRAL_TEXT_MODEL`、`VIRAL_ARKCLI_CHAT_MODEL`、`VIRAL_MMX_TEXT_MODEL`、`VIRAL_ARKCLI_VIDEO_MODEL`、`VIRAL_MMX_VIDEO_MODEL`、`VIRAL_BL_MODEL`）或 `request.json` 的 `"model"` 精确指定；单镜换模用 `select S01-002 arkcli:video_fast` 后重新 `compile` + `estimate`。
 
@@ -74,21 +75,21 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 
 不要把密钥写入计划、命令参数、报告或仓库。CLI 通道优先复用各厂商 CLI 已登录的本地凭证（`bl auth`、`openai`、`mmx auth`、`arkcli auth`）；HTTP 通道从进程环境读取密钥（`bailian` HTTP 读 `DASHSCOPE_API_KEY` 或 `BAILIAN_API_KEY`；`volc_ark` HTTP 读 `ARK_API_KEY` 或 `VOLCENGINE_API_KEY`），可信工作目录可使用 `.env`。
 
-`E/production_plan.json` 示例（按实际镜头与已装 CLI 组合配置）：
+`E/production_plan.json` 最小差异示例（**只写需要补充的路由、镜头特殊需求、或用户在提示词中明确点名的 `user_overrides`；不要把未修改的全局阶段重新填一遍**）：
 
 ```json
-{"routes":{"S01-001":"real_video","S01-002":"video","S01-003":"video"},"video":"mmx:h3","models":{"S01-002":"arkcli:video","S01-003":"arkcli:video_fast"},"kinds":{"S01-002":"r2v","S01-003":"i2v"},"requirements":{"S01-002":["audio_ref"]},"services":{"creative":"agent","script":"openai:gpt-6.3-astra","storyboard":"agent","image":"arkcli:image","edit":"arkcli:image","speech":"mmx:speech","review":"agent","continuity":"agent"}}
+{"routes":{"S01-001":"real_video","S01-002":"video"},"kinds":{"S01-002":"r2v"},"requirements":{"S01-002":["audio_ref"]},"user_overrides":{"script":{"model":"bailian:qwen4-max","quote":"剧本用 qwen4-max"}}}
 ```
 
-也可在用户级 `~/.config/viral-video/providers.json` 的 `defaults` 中持久指定本机默认厂商（例如默认让 OpenAI 最新模型写剧情、或只安装了 `mmx` 和 `arkcli` 时）：
+用户级 `~/.config/viral-video/providers.json` 的 `defaults` 用于持久指定本机各阶段默认模型（优先级高于 `E/production_plan.json` 的普通 `services`/`video`，仅可被本次用户提示词 `user_overrides`、环境变量或 CLI `--provider`/`--model` 覆盖）：
 
 ```json
-{"defaults":{"creative":"agent","script":"openai:text","storyboard":"agent","video":"arkcli:video","image":"arkcli:image","edit":"arkcli:image","speech":"mmx:speech"}}
+{"defaults":{"creative":"openai:gpt-6.3-astra","script":"openai:gpt-6.3-astra","storyboard":"openai:gpt-6.3-astra","video":"bailian:happywan","image":"openai:image","edit":"openai:edit","speech":"bailian:cosyvoice"}}
 ```
 
-创意与剧情类阶段解析优先级（**用户指定永远最高**）：单次 `--provider`/`--model` 或 `request.json` 的 `provider`/`model` > 环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）> 项目 `E/production_plan.json` 的 `services[stage|text]` > 项目 `creative_plan.json` 的 `creative_models` > 用户 `providers.json` 的 `defaults[stage|text]` > 内置默认 `agent`。
+创意与剧情类阶段解析优先级（**用户本次指定 > 全局配置 > 项目兜底 > 内置默认**）：单次 `--provider`/`--model`（或 `request.json` 的 `provider`/`model`）> 环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）> 经 `initialPrompt.md` 校验的 `user_overrides[stage]` > 用户全局 `providers.json` 的 `defaults[stage|text]` > 项目 `E/production_plan.json` 的 `services[stage|text]` / `creative_plan.json` 的 `creative_models` > 内置默认 `agent`。
 
-视频模型解析优先级：单镜 `models[shot_id]` > 项目 `video` > 用户 `providers.json` 的 `defaults.video` > `auto`（按优先级选取第一个满足全部 `features`/画幅/时长能力过滤且本地 CLI/密钥已就绪的模型画像）。默认 `r2v` 自动挂载已确认的静态分镜与三库参考图；显式 `i2v` 取首图；`t2v` 仅用文本提示词。使用 `estimate` 或 `render --dry-run` 确认路由模型和 `plan_id` 后再执行 `render`。更换单镜模型可执行 `select S01-002 arkcli:video`，`compile` 后对目标镜头执行 `render --shot S01-002 --retry`。
+视频模型解析优先级：单镜显式 `select`（`models[shot_id]`）> 环境变量 `VIRAL_VIDEO_MODEL` / 经 `initialPrompt.md` 校验的 `user_overrides.video` > 用户全局 `providers.json` 的 `defaults.video` > 项目 `E/production_plan.json` 的 `video` > `auto`（按优先级选取第一个满足全部 `features`/画幅/时长能力过滤且本地 CLI/密钥已就绪的模型画像）。默认 `r2v` 自动挂载已确认的静态分镜与三库参考图；显式 `i2v` 取首图；`t2v` 仅用文本提示词。使用 `estimate` 或 `render --dry-run` 确认路由模型和 `plan_id` 后再执行 `render`。更换单镜模型可执行 `select S01-002 arkcli:video`，`compile` 后对目标镜头执行 `render --shot S01-002 --retry`。
 
 统一服务调用契约：
 - `run creative|script|storyboard`（不带文件）：查看该阶段当前生效路由（`delegate: "agent"` 或 `delegate: "external"` 及目标 `provider`/`profile`/`model`/`candidates`）。

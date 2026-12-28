@@ -11,17 +11,19 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from viral_video.adapters import multimodal, review as review_adapter, video as video_adapter
 from viral_video.adapters.models.catalog import (
     CREATIVE_STAGES,
     PROVIDER_ALIASES,
+    ROUTED_STAGES,
     ModelProfile,
     all_profiles,
     capability_for_stage,
     effective_model_id,
     fingerprint_dict,
+    global_stage_default,
     narration_options,
     normalize_identifier,
     parse_external_profiles,
@@ -55,6 +57,87 @@ def catalog() -> dict[str, dict[str, Any]]:
     return {name: public_descriptor(prof, missing=probe_missing(prof)) for name, prof in profiles.items()}
 
 
+def _load_env_json(var_name: str, default: Any) -> Any:
+    raw = os.environ.get(var_name)
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return default
+
+
+def _select_stage_target(
+    stage: str,
+    requested: str | None = None,
+    *,
+    cfg: Mapping[str, Any] | None = None,
+    extra_project_fallback: str | None = None,
+) -> tuple[str, str, str | None]:
+    """Select the effective raw model target and provenance source for `stage`.
+
+    Strict priority:
+      1. Explicit CLI/call `requested` (`source="cli"`)
+      2. Env vars & verified `user_overrides` (`source="env"` or `"user_prompt"`)
+      3. User global `providers.json` `defaults` (`source="global_config"`, when non-`"auto"`)
+      4. Project fallbacks from `production_plan.json` / `creative_plan.json` (`source="project_fallback"`)
+      5. Built-in defaults (`source="builtin_default"` or `"global_config"` if global set `"auto"`)
+    """
+    if requested and requested.strip():
+        return requested.strip(), "cli", None
+
+    if cfg is None:
+        cfg = _load_config()
+
+    user_overrides = _load_env_json("VIRAL_USER_OVERRIDES", {})
+    if isinstance(user_overrides, dict):
+        uo_entry = user_overrides.get(stage)
+        if not uo_entry and stage in CREATIVE_STAGES:
+            uo_entry = user_overrides.get("text")
+        if isinstance(uo_entry, dict) and str(uo_entry.get("target") or "").strip():
+            return str(uo_entry["target"]).strip(), str(uo_entry.get("source") or "user_prompt"), None
+
+    proj_map = _load_env_json("VIRAL_PROJECT_FALLBACKS", None)
+    if not isinstance(proj_map, dict):
+        proj_map = _load_env_json("VIRAL_SERVICES", {})
+    proj_val: str | None = None
+    if isinstance(proj_map, dict):
+        raw_p = proj_map.get(stage)
+        if not raw_p and stage in CREATIVE_STAGES:
+            raw_p = proj_map.get("text")
+        if isinstance(raw_p, str) and raw_p.strip():
+            proj_val = raw_p.strip()
+    if extra_project_fallback and extra_project_fallback.strip() and not proj_val:
+        proj_val = extra_project_fallback.strip()
+
+    global_val = global_stage_default(stage, cfg)
+    if global_val is not None and global_val.lower() != "auto":
+        ignored = None
+        if proj_val and proj_val.lower() != "auto":
+            profiles = all_profiles(cfg)
+            ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
+            g_pair = split_model_target(global_val, ext_keys, stage=stage)
+            p_pair = split_model_target(proj_val, ext_keys, stage=stage)
+            if p_pair != g_pair:
+                ignored = proj_val
+        return global_val, "global_config", ignored
+
+    if proj_val:
+        return proj_val, "project_fallback", None
+
+    builtin_val = stage_default(stage, cfg)
+    source = "global_config" if (global_val is not None and global_val.lower() == "auto") else "builtin_default"
+    return builtin_val, source, None
+
+
+def resolve_video_target(*, shot_choice: str | None = None, project_video: str | None = None) -> str:
+    """Resolve the video model target for a shot honoring strict user > global > project > auto priority."""
+    if shot_choice and shot_choice.strip() and shot_choice.strip().lower() != "auto":
+        return shot_choice.strip()
+    raw_target, _, _ = _select_stage_target("video", extra_project_fallback=project_video)
+    return raw_target or "auto"
+
+
 def discover_models(
     *,
     provider: str | None = None,
@@ -84,7 +167,19 @@ def discover_models(
                 "candidates": list(prof.candidates) if prof.candidates else ([eff] if eff else []),
             }
         )
-    out: dict[str, Any] = {"configured": configured}
+    summary = routing_summary()
+    out: dict[str, Any] = {
+        "global_config_path": summary["config_path"],
+        "global_defaults": summary["global_defaults"],
+        "effective_routes": (
+            {modality: summary["effective_routes"][modality]}
+            if modality and modality in summary["effective_routes"]
+            else summary["effective_routes"]
+        ),
+        "configured": configured,
+    }
+    if summary["routing_warnings"]:
+        out["routing_warnings"] = summary["routing_warnings"]
     if live:
         out["live_cli_catalog"] = discover_vendor_models(provider=norm_prov, modality=modality, limit=limit)
     return out
@@ -164,11 +259,8 @@ def resolve(
 
 
 def service_spec(stage: str, *, check: bool = True) -> tuple[str, str | None]:
-    overrides = json.loads(os.environ.get("VIRAL_SERVICES", "{}"))
-    requested = overrides.get(stage)
-    if not requested and stage in CREATIVE_STAGES:
-        requested = overrides.get("text")
-    return resolve_with_model(stage, requested, check=check)
+    raw_target, _, _ = _select_stage_target(stage)
+    return resolve_with_model(stage, raw_target, check=check)
 
 
 def service(stage: str) -> str:
@@ -176,29 +268,87 @@ def service(stage: str) -> str:
 
 
 def describe_stage_route(stage: str, requested: str | None = None) -> dict[str, Any]:
-    """Describe the resolved routing target (host agent or external model profile) for a stage."""
-    key, explicit_model = resolve_with_model(stage, requested, check=False) if requested else service_spec(stage, check=False)
+    """Describe the resolved routing target (host agent or external model profile) and provenance for a stage."""
+    raw_target, source, ignored_project = _select_stage_target(stage, requested)
+    try:
+        if raw_target.lower() == "auto":
+            try:
+                key, explicit_model = resolve_with_model(stage, raw_target, check=True)
+            except ValueError:
+                key, explicit_model = resolve_with_model(stage, raw_target, check=False)
+        else:
+            key, explicit_model = resolve_with_model(stage, raw_target, check=False)
+    except ValueError as exc:
+        out_err: dict[str, Any] = {
+            "delegate": "unresolved",
+            "provider": None,
+            "profile": raw_target,
+            "model": None,
+            "source": source,
+            "ready": False,
+            "missing": [],
+            "error": str(exc),
+        }
+        if ignored_project:
+            out_err["ignored_project_override"] = ignored_project
+        return out_err
+
     if key == "agent":
-        return {
+        out_agent: dict[str, Any] = {
             "delegate": "agent",
             "provider": "agent",
             "profile": "agent",
             "model": None,
+            "source": source,
             "ready": True,
             "missing": [],
         }
+        if ignored_project:
+            out_agent["ignored_project_override"] = ignored_project
+        return out_agent
+
     profiles, _ = _profiles_and_config()
     prof = profiles[key]
     missing = probe_missing(prof)
     eff_model = explicit_model or effective_model_id(prof)
-    return {
+    out: dict[str, Any] = {
         "delegate": "external",
         "provider": prof.provider,
         "profile": key,
         "model": eff_model,
         "candidates": list(prof.candidates) if prof.candidates else ([eff_model] if eff_model else []),
+        "source": source,
         "ready": not missing,
         "missing": missing,
+    }
+    if ignored_project:
+        out["ignored_project_override"] = ignored_project
+    return out
+
+
+def effective_routes(stages: Iterable[str] = ROUTED_STAGES) -> dict[str, dict[str, Any]]:
+    return {stage: describe_stage_route(stage) for stage in stages}
+
+
+def routing_summary() -> dict[str, Any]:
+    cfg_path = settings.providers_file()
+    cfg = _load_config()
+    routes = effective_routes()
+    rejected = _load_env_json("VIRAL_REJECTED_OVERRIDES", [])
+    warnings: list[str] = [str(w) for w in rejected] if isinstance(rejected, list) else []
+    for stage, info in routes.items():
+        ignored = info.get("ignored_project_override")
+        if ignored:
+            warnings.append(
+                f"Stage '{stage}': ignored project override '{ignored}' because global providers.json pins "
+                f"'{info.get('provider')}:{info.get('model') or info.get('profile')}'. "
+                "Use user_overrides (with an exact quote from initialPrompt.md), VIRAL_*_MODEL env, or --provider to override."
+            )
+    return {
+        "config_path": str(cfg_path),
+        "global_defaults": dict(cfg.get("defaults") or {}) if isinstance(cfg.get("defaults"), Mapping) else {},
+        "effective_routes": routes,
+        "routing_warnings": warnings,
     }
 
 

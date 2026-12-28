@@ -70,12 +70,7 @@ def compile_batch(
             needs.add("remote")
 
         opts = dict(duration=shot.duration, kind=kind, ratio=spec["ratio"], resolution=spec["resolution"])
-        requested_model = (
-            None
-            if row["model"] == "auto" and not plan.get("video") and not plan.get("models", {}).get(sid)
-            else row["model"]
-        )
-        provider = adapters.resolve("video", requested_model, features=needs, **opts)
+        provider = adapters.resolve("video", row["model"], features=needs, **opts)
         item: dict[str, Any] = dict(
             id=sid,
             provider=provider,

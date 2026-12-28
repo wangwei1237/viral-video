@@ -17,7 +17,14 @@ WORKER = SKILL_ROOT / "viral_video/application/worker.py"
 
 
 def _dispatch(ep: Path, task: str, p: dict[str, Any], frame: str | None) -> str | None:
-    env = dict(os.environ, VIRAL_TASK=task, VIRAL_SHOT=p["id"], VIRAL_SERVICES=json.dumps({"review": p["review"]}))
+    env = dict(
+        os.environ,
+        VIRAL_TASK=task,
+        VIRAL_SHOT=p["id"],
+        VIRAL_SERVICES=json.dumps({"review": p["review"]}),
+        VIRAL_PROJECT_FALLBACKS=json.dumps({"review": p["review"]}),
+        VIRAL_USER_OVERRIDES=json.dumps({"review": {"target": p["review"], "source": "frozen_plan"}}),
+    )
     if frame:
         env["VIRAL_FIRST_FRAME"] = frame
     else:

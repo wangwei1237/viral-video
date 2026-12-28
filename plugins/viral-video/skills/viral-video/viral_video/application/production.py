@@ -16,7 +16,7 @@ from typing import Any, Callable
 from viral_video import adapters
 from viral_video.application import compiler, executor
 from viral_video.core import settings as runtime_settings
-from viral_video.core.context import ProductionContext
+from viral_video.core.context import ProductionContext, sync_routing_env
 from viral_video.core.version import COMPILER_VERSION, VERSION
 from viral_video.creation import storyboard as sb_creation
 from viral_video.domain.plan import mode, video_spec
@@ -155,7 +155,10 @@ def _evaluate_shots(
                     if f.is_file() and sid in f.name:
                         assets[str(f.relative_to(ep))] = sha(f)
 
-            row["model"] = choices.get(sid, plan.get("video")) or "auto"
+            row["model"] = adapters.resolve_video_target(
+                shot_choice=choices.get(sid),
+                project_video=plan.get("video"),
+            )
             row["kind"] = plan.get("kinds", {}).get(sid, "r2v")
             if row["kind"] not in ("t2v", "i2v", "r2v"):
                 raise ValueError("Unsupported kind")
@@ -243,7 +246,7 @@ def compute_shot_rows(ctx: ProductionContext) -> list[dict[str, Any]]:
         spec = video_spec(p)
         resolve(p)
         plan = read(ctx.episode / "production_plan.json", {})
-        os.environ["VIRAL_SERVICES"] = json.dumps(plan.get("services", {}))
+        sync_routing_env(ctx)
         st = ledger.restore(state_file)
         _, _, rows, _ = _evaluate_shots(ctx, p, spec, plan, st)
         _build_report(ctx.episode, st, rows)
@@ -312,7 +315,7 @@ def execute_action(
         spec = video_spec(p)
         resolve(p)
         plan = read(ep / "production_plan.json", {})
-        os.environ["VIRAL_SERVICES"] = json.dumps(plan.get("services", {}))
+        sync_routing_env(ctx)
         st = ledger.restore(state_file)
         jobs = st.setdefault("jobs", {})
 
@@ -591,7 +594,8 @@ def execute_action(
             raise ValueError("Invalid concurrency")
 
         if args.dry_run or not selected:
-            return {
+            summary = adapters.routing_summary()
+            out_dry: dict[str, Any] = {
                 **compiler.estimate(plans, sb, concurrency),
                 "plan_id": plan_id,
                 "targets": targets,
@@ -601,6 +605,9 @@ def execute_action(
                 "submitted": False,
                 "needs_animatic": missing_panels,
             }
+            if summary["routing_warnings"]:
+                out_dry["routing_warnings"] = summary["routing_warnings"]
+            return out_dry
 
         if check_render_ready is not None:
             check_render_ready()

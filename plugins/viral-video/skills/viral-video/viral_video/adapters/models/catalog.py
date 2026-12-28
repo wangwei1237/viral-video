@@ -197,6 +197,19 @@ ALIASES: dict[str, str] = {
 }
 
 CREATIVE_STAGES: frozenset[str] = frozenset({"creative", "script", "storyboard"})
+ROUTED_STAGES: tuple[str, ...] = (
+    "creative",
+    "script",
+    "storyboard",
+    "image",
+    "edit",
+    "video",
+    "speech",
+    "review",
+    "continuity",
+    "text",
+    "search",
+)
 TEXT_COMPAT_STAGES: frozenset[str] = frozenset({"text", "continuity", *CREATIVE_STAGES})
 TEXT_PROVIDER_PROFILES: dict[str, str] = {
     "openai": "openai_text",
@@ -867,14 +880,24 @@ def all_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelProfile]:
     return {**BUILTIN_MODELS, **parse_external_profiles(raw_config)}
 
 
-def stage_default(stage: str, raw_config: Mapping[str, Any]) -> str:
+def global_stage_default(stage: str, raw_config: Mapping[str, Any]) -> str | None:
+    """Return the user's explicitly configured default for `stage` in `providers.json`, or `None`."""
     defaults_cfg = raw_config.get("defaults") if isinstance(raw_config, Mapping) else None
     if isinstance(defaults_cfg, Mapping):
         configured = defaults_cfg.get(stage)
-        if configured:
-            return str(configured)
-        if stage in CREATIVE_STAGES and defaults_cfg.get("text"):
-            return str(defaults_cfg["text"])
+        if isinstance(configured, str) and configured.strip():
+            return configured.strip()
+        if stage in CREATIVE_STAGES:
+            text_cfg = defaults_cfg.get("text")
+            if isinstance(text_cfg, str) and text_cfg.strip():
+                return text_cfg.strip()
+    return None
+
+
+def stage_default(stage: str, raw_config: Mapping[str, Any]) -> str:
+    configured = global_stage_default(stage, raw_config)
+    if configured:
+        return configured
     tts_env = os.getenv("VIRAL_NARRATOR_TTS_MODEL", "")
     if stage == "speech":
         if tts_env.startswith("qwen-audio-"):

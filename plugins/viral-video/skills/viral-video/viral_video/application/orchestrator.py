@@ -10,7 +10,7 @@ from typing import Any
 
 from viral_video import adapters
 from viral_video.application import production, workflow
-from viral_video.core.context import ProductionContext
+from viral_video.core.context import ProductionContext, sync_routing_env
 from viral_video.core.settings import auto_viewer, config_dir
 from viral_video.creation import scaffold as scaffold_engine, storyboard as sb_engine
 from viral_video.domain.plan import mode, video_spec
@@ -233,45 +233,6 @@ def _parse_service_run_args(argv: list[str]) -> tuple[str | None, str | None, st
     return req_path, (provider.strip() if provider else None), (model.strip() if model else None)
 
 
-def _merge_service_overrides(ctx: ProductionContext) -> dict[str, Any]:
-    """Merge creative/service routing overrides in ascending priority:
-    creative_plan.json['creative_models'] < production_plan.json['services'] < env VIRAL_*_MODEL.
-    """
-    merged: dict[str, Any] = {}
-    if ctx.plan_path.exists():
-        try:
-            plan_cfg = read(ctx.plan_path, {})
-        except (ValueError, OSError):
-            plan_cfg = {}
-        if isinstance(plan_cfg, dict):
-            cm = plan_cfg.get("creative_models")
-            if isinstance(cm, str) and cm.strip():
-                for stg in CREATIVE_MODEL_STAGES:
-                    merged[stg] = cm.strip()
-            elif isinstance(cm, dict):
-                for k, v in cm.items():
-                    if isinstance(v, str) and v.strip():
-                        merged[str(k)] = v.strip()
-
-    prod_cfg = read(ctx.episode / "production_plan.json", {})
-    if isinstance(prod_cfg, dict) and isinstance(prod_cfg.get("services"), dict):
-        merged.update(prod_cfg["services"])
-
-    writing_env = os.environ.get("VIRAL_WRITING_MODEL", "").strip()
-    if writing_env:
-        for stg in CREATIVE_MODEL_STAGES:
-            merged[stg] = writing_env
-    for stg, env_key in (
-        ("creative", "VIRAL_CREATIVE_MODEL"),
-        ("script", "VIRAL_SCRIPT_MODEL"),
-        ("storyboard", "VIRAL_STORYBOARD_MODEL"),
-    ):
-        val = os.environ.get(env_key, "").strip()
-        if val:
-            merged[stg] = val
-    return merged
-
-
 def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) -> Any:
     if name in ("compile", "render", "stitch", "status"):
         return _run_production_action(ctx, name, argv)
@@ -334,7 +295,7 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
 
 def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
     bind_task_recorder(ledger.record_task)
-    os.environ["VIRAL_SERVICES"] = json.dumps(_merge_service_overrides(ctx))
+    sync_routing_env(ctx)
 
     if command == "gate":
         if argv[:1] != ["check"] or len(argv) < 2:

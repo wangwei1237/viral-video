@@ -36,12 +36,13 @@ class CommandProvider:
                     parsed = raw
             except ValueError:
                 parsed = None
+        req_model = str(payload.get("model") or "").strip() if isinstance(payload, Mapping) else ""
         telemetry.log_model_call(
             provider=profile.key,
             transport="subprocess",
             stage=stage,
             kind=f"command_{stage}",
-            model=profile.default_model or profile.key,
+            model=req_model or profile.default_model or profile.key,
             duration_ms=elapsed_s * 1000,
             cmd=list(profile.command),
             exit_code=proc.returncode,

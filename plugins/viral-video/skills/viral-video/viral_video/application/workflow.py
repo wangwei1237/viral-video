@@ -20,6 +20,23 @@ from viral_video.storage import ledger
 from viral_video.storage.registry import lock, read
 
 
+_STAGE_ROUTE_CAPABILITIES: dict[str, tuple[str, ...]] = {
+    "creative": ("creative",),
+    "script": ("script",),
+    "storyboard": ("storyboard",),
+    "character": ("image",),
+    "scene": ("image",),
+    "prop": ("image",),
+    "graphics": ("image",),
+    "assets": ("image", "edit"),
+    "voice": ("speech",),
+    "compile": ("continuity",),
+    "animatic": ("edit", "image"),
+    "render": ("video",),
+    "review": ("review",),
+}
+
+
 def doctor() -> dict[str, Any]:
     required = {t: bool(shutil.which(t)) for t in ("ffmpeg", "ffprobe")}
     required.update(pillow=bool(find_spec("PIL")), python=sys.version_info >= (3, 10))
@@ -27,7 +44,19 @@ def doctor() -> dict[str, Any]:
         required["libass"] = " ass " in sp.check_output(
             ["ffmpeg", "-hide_banner", "-filters"], text=True, stderr=sp.DEVNULL
         )
-    return dict(ok=all(required.values()), version=VERSION, required=required, providers=adapters.catalog())
+    summary = adapters.routing_summary()
+    out: dict[str, Any] = dict(
+        ok=all(required.values()),
+        version=VERSION,
+        required=required,
+        global_config_path=summary["config_path"],
+        global_defaults=summary["global_defaults"],
+        effective_routes=summary["effective_routes"],
+        providers=adapters.catalog(),
+    )
+    if summary["routing_warnings"]:
+        out["routing_warnings"] = summary["routing_warnings"]
+    return out
 
 
 def graph(ctx: ProductionContext) -> dict[str, list[str]]:
@@ -89,11 +118,27 @@ def resume_info(ctx: ProductionContext) -> dict[str, Any]:
     result = progress(ctx)
     queue = [k for k, v in result.items() if v["status"] == "READY"]
     latest = {r["stage"]: r for r in quality.history(ctx)}
-    return dict(
+    summary = adapters.routing_summary()
+    eff = summary["effective_routes"]
+    ready_routes: dict[str, Any] = {}
+    for stg in queue:
+        caps = _STAGE_ROUTE_CAPABILITIES.get(stg)
+        if not caps:
+            continue
+        if len(caps) == 1 and caps[0] in eff:
+            ready_routes[stg] = eff[caps[0]]
+        else:
+            ready_routes[stg] = {c: eff[c] for c in caps if c in eff}
+    out: dict[str, Any] = dict(
         ready=queue,
         stages=result,
         inspections={k: latest[k] for k in queue if k in latest and latest[k]["status"] != "PASS"},
     )
+    if ready_routes:
+        out["routes"] = ready_routes
+    if summary["routing_warnings"]:
+        out["routing_warnings"] = summary["routing_warnings"]
+    return out
 
 
 def finish_stage(
@@ -128,6 +173,7 @@ def finish_stage(
         assessment=assessment,
         shot_rows_fn=shot_rows_fn,
         adapter_invoke_fn=adapters.invoke_external,
+        route_resolver_fn=adapters.describe_stage_route,
     )
 
 

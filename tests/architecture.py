@@ -649,6 +649,131 @@ print('{}')
         assert story_res["text"] == "script::story-v1::反差萌小奶猫"
         assert story_out.read_text(encoding="utf-8") == "script::story-v1::反差萌小奶猫"
 
+        # R10c. Strict precedence (user_prompt > global providers.json > project fallback > builtin) + gate audit
+        gate_proj = root / "projects/route_guard"
+        gate_ep = gate_proj / "episode-001"
+        gate_ep.mkdir(parents=True)
+        (gate_proj / "initialPrompt.md").write_text("12月简约高级穿搭，剧本请用 storybot2 来写。", encoding="utf-8")
+        (gate_proj / "creative_plan.json").write_text(
+            json.dumps(
+                dict(
+                    duration=6,
+                    primary="commercial",
+                    secondary=[],
+                    dialogue=False,
+                    narration=False,
+                    subtitles=False,
+                    production_mode="drama",
+                    allow_empty_assets=True,
+                    allow_empty_assets_reason="route guard fixture",
+                )
+            ),
+            encoding="utf-8",
+        )
+        (gate_proj / "research_notes.md").write_text("Verified research notes for route guard fixture.", encoding="utf-8")
+        (gate_ep / "script.md").write_text("Scene 1 script text for route guard fixture.", encoding="utf-8")
+        guard_cfg = root / "guard-config"
+        guard_cfg.mkdir()
+        (guard_cfg / "providers.json").write_text(
+            json.dumps(
+                dict(
+                    defaults=dict(script="storybot", video="vidglobal"),
+                    adapters=dict(
+                        storybot=dict(
+                            command=[sys.executable, str(writer_adapter)],
+                            capabilities=["text"],
+                            model="story-v2",
+                            candidates=["story-v2"],
+                        ),
+                        storybot2=dict(
+                            command=[sys.executable, str(writer_adapter)],
+                            capabilities=["text"],
+                            model="story-alt",
+                            candidates=["story-alt"],
+                        ),
+                        vidglobal=dict(command=[sys.executable, str(writer_adapter)], capabilities=["video"]),
+                        vidproj=dict(command=[sys.executable, str(writer_adapter)], capabilities=["video"]),
+                    ),
+                )
+            ),
+            encoding="utf-8",
+        )
+
+        def cli_guard(*args: str | Path, fail: bool = False, extra_env: dict[str, str] | None = None) -> str:
+            run_env = {**env, "VIRAL_CONFIG_DIR": str(guard_cfg), **(extra_env or {})}
+            res = sp.run([V / "scripts/viral", "route_guard", *map(str, args)], env=run_env, cwd=root, capture_output=True, text=True, timeout=60)
+            assert bool(res.returncode) == fail, (args, res.stdout[-500:], res.stderr[-500:])
+            return res.stderr if fail else res.stdout
+
+        # Agent writes production_plan.json trying to override global providers.json without user_overrides
+        (gate_ep / "production_plan.json").write_text(
+            json.dumps(dict(video="vidproj", services=dict(script="agent"))),
+            encoding="utf-8",
+        )
+        chk = json.loads(cli_guard("check"))
+        assert chk["global_defaults"]["script"] == "storybot"
+        assert chk["effective_routes"]["script"]["profile"] == "storybot"
+        assert chk["effective_routes"]["script"]["source"] == "global_config"
+        assert chk["effective_routes"]["script"]["ignored_project_override"] == "agent"
+        assert chk["effective_routes"]["video"]["profile"] == "vidglobal"
+        assert chk["effective_routes"]["video"]["source"] == "global_config"
+        assert chk.get("routing_warnings")
+
+        mods = json.loads(cli_guard("models"))
+        assert mods["effective_routes"]["script"]["profile"] == "storybot"
+        assert mods["effective_routes"]["script"]["source"] == "global_config"
+
+        # Pass creative + research (both route to agent) so script becomes READY
+        c_t = json.loads(cli_guard("finish", "creative", gate_proj / "creative_plan.json"))
+        c_ass = root / "guard_c.json"
+        c_ass.write_text(json.dumps(dict(id=c_t["id"], verdict="PASS", evidence={k: f"Checked {k} ok" for k in c_t["criteria"]})), encoding="utf-8")
+        assert json.loads(cli_guard("assess", "creative", c_ass))["status"] == "PASS"
+        r_t = json.loads(cli_guard("finish", "research", gate_proj / "research_notes.md"))
+        r_ass = root / "guard_r.json"
+        r_ass.write_text(json.dumps(dict(id=r_t["id"], verdict="PASS", evidence={k: f"Checked {k} ok" for k in r_t["criteria"]})), encoding="utf-8")
+        assert json.loads(cli_guard("assess", "research", r_ass))["status"] == "PASS"
+
+        res_ready = json.loads(cli_guard("resume"))
+        assert res_ready["ready"] == ["script"]
+        assert res_ready["routes"]["script"]["profile"] == "storybot"
+        assert res_ready["routes"]["script"]["source"] == "global_config"
+
+        # Gate MUST block finish script with REWORK when external model was NOT called in logs/model_calls.jsonl
+        s_blocked = json.loads(cli_guard("finish", "script", gate_ep / "script.md"))
+        assert s_blocked["status"] == "REWORK", s_blocked
+        assert any("model_calls.jsonl" in x for x in s_blocked["issues"]), s_blocked
+
+        # Fake user_overrides whose quote does NOT appear in initialPrompt.md is rejected and still blocked
+        (gate_ep / "production_plan.json").write_text(
+            json.dumps(dict(user_overrides=dict(script=dict(model="agent", quote="不存在的伪造指令")))),
+            encoding="utf-8",
+        )
+        fake_route = json.loads(cli_guard("run", "script"))
+        assert fake_route["profile"] == "storybot" and fake_route["source"] == "global_config"
+        s_fake = json.loads(cli_guard("finish", "script", gate_ep / "script.md"))
+        assert s_fake["status"] in ("REWORK", "ESCALATED")
+        assert any("Rejected user_overrides.script" in x for x in s_fake["issues"]), s_fake
+
+        # Verified user_overrides with exact quote from initialPrompt.md beats global providers.json
+        (gate_ep / "production_plan.json").write_text(
+            json.dumps(dict(user_overrides=dict(script=dict(model="storybot2", quote="剧本请用 storybot2")))),
+            encoding="utf-8",
+        )
+        ver_route = json.loads(cli_guard("run", "script"))
+        assert ver_route["profile"] == "storybot2" and ver_route["source"] == "user_prompt"
+
+        # Calling `run script` logs to logs/model_calls.jsonl, allowing `finish script` to proceed to PENDING -> PASS
+        g_req = root / "guard_script_req.json"
+        g_req.write_text(json.dumps(dict(prompt="写12月穿搭剧本")), encoding="utf-8")
+        g_run = json.loads(cli_guard("run", "script", g_req))
+        assert g_run["profile"] == "storybot2" and g_run["model"] == "story-alt"
+        assert g_run["text"] == "script::default::写12月穿搭剧本"
+        s_ok = json.loads(cli_guard("finish", "script", gate_ep / "script.md"))
+        assert s_ok["status"] == "PENDING", s_ok
+        s_ass = root / "guard_s.json"
+        s_ass.write_text(json.dumps(dict(id=s_ok["id"], verdict="PASS", evidence={k: f"Checked {k} ok" for k in s_ok["criteria"]})), encoding="utf-8")
+        assert json.loads(cli_guard("assess", "script", s_ass))["status"] == "PASS"
+
         # R11. Auto-viewer refreshes silently at visual milestones, syncs shot status, and renders all 15 sections cleanly
         viewer_path = ep / "viewer.html"
         viewer_path.unlink(missing_ok=True)
