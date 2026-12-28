@@ -36,3 +36,9 @@
 用 `paths` 确认实际路径。在工作区固定绝对路径 `VIRAL_PROJECTS_DIR` 和项目名 `P`，多集用 `VIRAL_EPISODE=002` 等编号。每项目一个 `production.db`，各表按 `episode` 隔离，账本内部自动将项目路径编码为 `@project` 相对标记。默认工作区下的 `projects/` 目录存产物，严禁将项目根目录设在技能目录或用户配置目录内。用户配置目录统一通过 `VIRAL_CONFIG_DIR` 解析（回退顺序：`VIRAL_CONFIG_DIR` → `$XDG_CONFIG_HOME/viral-video` → `~/.config/viral-video/`），其中 `preferences.json` 的 `voices` 可按风格 ID、服务名设置默认 `voice`、`rate`、`model`。沙箱环境若无法直接读取 `~/.config/viral-video/providers.json`，可通过 `VIRAL_PROVIDERS_JSON` 环境变量内联传入 JSON 配置，或运行 `"$R" "$P" config sync-sandbox <工作区配置目录>` 以 `0600` 权限同步配置文件并导出 `VIRAL_CONFIG_DIR`（运行 `"$R" "$P" config show` 查看当前生效配置源）。
 
 移动整个项目文件夹后，关闭写入进程，在新位置固定 `VIRAL_PROJECTS_DIR` 后执行 `"$R" "$P" relocate <旧项目绝对目录>`。该命令原子备份并重写项目所属 JSON 清单（含 `voice_plan.json` / `mix_plan.json` / `audio_plan.json`）内的路径引用；随后执行 `compile`、`status`、`resume` 复核。备份与恢复均以整项目目录为单位。
+
+## 本地照片运镜
+
+`motion "$PLAN" photo.png out.mp4 --duration 3 --motion zoom-in --fit contain --anchor 0.5 0.36 --register-shot S01-002 --episode-dir "$E"`。锚点是适配画幅后从左上角起算的横、纵比例，范围 0–1，默认居中。推拉保持锚点固定，横移仅使用纵向锚点。横移、推拉均采用缓入缓出。生成后检查首尾裁切，尤其是 contain 的边缘主体。
+
+分层视差使用 `motion "$PLAN" clean.png out.mp4 --duration 3 --motion zoom-in --fit cover --foreground subject.png`。两张图应同尺寸同构图，前景 PNG 带透明通道，背景不能再含该主体。前景运动幅度略大。没有合格图层时使用普通单图，无自动抠图。静止镜头使用 `--motion static`。

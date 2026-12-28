@@ -97,7 +97,7 @@ def project_inputs(project: Path, ep: Path) -> dict[str, str]:
     return result
 
 
-def register(ep: Path, sid: str, clip: Path, source: str | Path, method: str) -> dict[str, Any]:
+def register(ep: Path, sid: str, clip: Path, source: str | Path, method: str, *, motion_info: dict | None = None) -> dict[str, Any]:
     valid(sid)
     ep = ep.resolve()
     reg = ep / "shot_registry.json"
@@ -129,6 +129,8 @@ def register(ep: Path, sid: str, clip: Path, source: str | Path, method: str) ->
             review={"verdict": "PENDING"},
             **info,
         )
+        if motion_info is not None:
+            item["motion_info"] = motion_info
         history.append(item)
         ledger.save_artifacts(reg, data)
         return item

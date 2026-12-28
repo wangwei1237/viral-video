@@ -291,6 +291,39 @@ def _prior_receipts(ctx: ProductionContext, exclude_stage: str) -> dict[str, Any
     return {k: v for k, v in rows.items() if k != exclude_stage}
 
 
+def photo_sequence_warnings(rows, registry):
+    """Follow actual storyboard order, including mixed local/video sequences."""
+    notes = []
+    previous = None
+    seconds = 0.
+    start = None
+    for row in rows:
+        sid = row["id"]
+        history = registry.get(sid, [])
+        item = history[-1] if history and row["method"] != "video" else {}
+        method = item.get("method", "")
+        if not method.startswith("photo-") and row["method"] != "real_photo_motion":
+            previous, seconds = None, 0.
+            continue
+        report = item.get("motion_info", {}).get("motion_quality")
+        if not report:
+            notes.append(f"{sid} 缺少照片运镜检测记录，需正常速度连播确认无抖动")
+        else:
+            notes.extend(f"{sid} {note}" for note in report["warnings"])
+        if previous is None:
+            start = sid
+        if method and previous == method:
+            notes.append(f"{sid} 与上一镜同为 {method}，检查能否换景别、改用实拍或缩短")
+        duration = float(item.get("duration", row["duration"]))
+        if duration > 4:
+            notes.append(f"{sid} 单张照片持续 {duration:.2f}s，说明真实视频检索结果或保留依据")
+        if seconds <= 6 < seconds + duration:
+            notes.append(f"{start} 至 {sid} 照片连续超过 6s，复核节奏与素材多样性")
+        seconds += duration
+        previous = method
+    return notes
+
+
 def checks(
     ctx: ProductionContext,
     stage: str,
@@ -398,6 +431,8 @@ def checks(
         if shot_rows_fn is None:
             raise ValueError("Missing shot status provider for inspection")
         shot_rows = shot_rows_fn(ctx)
+        if stage == "review":
+            warnings.extend(photo_sequence_warnings(shot_rows, ledger.artifacts(ep / "shot_registry.json")))
         targets = [r["id"] for r in shot_rows if r["method"] == "video" and r["status"] != "ACCEPT"]
         if stage == "animatic" and targets and not approval.ready(ep, targets):
             issues.append("Unapproved panels " + str(targets))
