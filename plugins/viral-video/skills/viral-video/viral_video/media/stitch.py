@@ -11,7 +11,7 @@ from viral_video.core.context import ProductionContext
 from viral_video.domain.plan import video_spec
 from viral_video.domain.storyboard import Storyboard
 from viral_video.media.bgm import resolve_track
-from viral_video.media.engine import assemble
+from viral_video.media.engine import assemble, load_audio_plan
 from viral_video.media.ffmpeg_helpers import audio_atempo, mix_bgm, mux_audio, probe_duration, xfade_continuation
 from viral_video.storage.registry import read
 
@@ -58,7 +58,7 @@ def stitch_episode(
     if [s.id for s in sb.shots] != [r["id"] for r in rows] or any(r["status"] != "ACCEPT" for r in rows):
         raise ValueError("Review every current clip before stitching")
 
-    audio: dict[str, Any] = read(ep / "audio_plan.json", {})
+    audio: dict[str, Any] = load_audio_plan(ep)
     spec = video_spec(read(ctx.plan_path))
     name = "viral-master" if audio or any(r["method"] != "video" for r in rows) else f"{proj.name}-{ep_code}"
     out = (out_path or ep / "final" / f"{name}.mp4").resolve()

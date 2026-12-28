@@ -22,6 +22,7 @@ from viral_video.creation import storyboard as sb_creation
 from viral_video.domain.plan import mode, video_spec
 from viral_video.domain.storyboard import Storyboard
 from viral_video.domain.style import resolve
+from viral_video.media.engine import load_audio_plan
 from viral_video.media.ffmpeg_helpers import probe_duration
 from viral_video.media.stitch import stitch_episode
 from viral_video.quality import approval
@@ -219,18 +220,26 @@ def _build_report(ep: Path, st: dict[str, Any], rows: list[dict[str, Any]]) -> d
     log = ep / "logs/model_calls.jsonl"
     lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     kinds: dict[str, int] = {}
+    records: list[dict[str, Any]] = []
     for line in lines:
         try:
-            kind = json.loads(line).get("kind") or "unspecified"
+            rec = json.loads(line)
+            if isinstance(rec, dict):
+                records.append(rec)
+                kind = rec.get("kind") or "unspecified"
+            else:
+                kind = "unspecified"
         except ValueError:
             kind = "unparsed"
         kinds[kind] = kinds.get(kind, 0) + 1
+    cost_summary = adapters.summarize_costs(records)
     report = dict(
         shots=rows,
         events=ledger.events(ep),
         model_log_lines=len(lines),
         calls_by_kind=kinds,
-        fees=None,
+        fees=cost_summary["totals"] if records else None,
+        cost_summary=cost_summary,
         reserved_seconds=sum(x["seconds"] for x in st.get("submissions", [])),
         ai_seconds_due=sum(r["duration"] for r in rows if r["status"] == "NEW"),
     )
@@ -491,7 +500,7 @@ def execute_action(
             bad = [r["id"] for r in rows if r["status"] != "ACCEPT"]
             if bad:
                 raise ValueError("Missing or unreviewed clips: " + str(bad))
-            audio = read(ep / "audio_plan.json", {})
+            audio = load_audio_plan(ep)
             if not set(audio.get("voices", {})) <= set(by_id):
                 raise ValueError("Unknown voice target")
             needs_auto_speech = any(r["role"] == "narration" and r["id"] not in audio.get("voices", {}) for r in rows)

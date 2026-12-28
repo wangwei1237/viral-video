@@ -46,8 +46,8 @@
 | **MiniMax (`minimax`)** | 语音合成（TTS） | `mmx:speech` (`mmx:tts`) | `speech-2.8-hd` | `speech-2.8-hd`, `speech-2.6-hd` | `mmx_cli`（`mmx speech synthesize`） |
 | **MiniMax (`minimax`)** | 创意 / 剧本 / 文本 / 连续性 | `mmx:text` (`minimax:m4` / `mmx:script`) | `MiniMax-M4` | `MiniMax-M4`, `MiniMax-M3.1-Flash` | `mmx_cli`；`M4` 旗舰推理（1M 上下文），`M3.1-Flash` 高速低成本，支持 `--system` |
 | **MiniMax (`minimax`)** | 语音转写 / 联网搜索 | `mmx:asr` / `mmx:search` | `asr-1.0` / CLI 内置 | `asr-1.0` | `mmx_cli`（`speech transcribe` / `search query`） |
-| **OpenAI (`openai`)** | 创意 / 剧本 / 文本 / 连续性 | `openai:text` (`openai_text` / `openai:script` / `gpt-6.3-astra`) | `gpt-6.3-astra` | `gpt-6.3-astra`, `gpt-6.2-sol` | `openai_cli`（`openai responses create --instructions ... --answer-only`）；默认 `gpt-6.3-astra`，备选 `gpt-6.2-sol` |
-| **OpenAI (`openai`)** | 图像生成与编辑 | `openai:image` (`openai`) | CLI 按账号权限自动选型 | `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` | `openai_cli`；可通过 `VIRAL_OPENAI_IMAGE_MODEL` 或 `request.json` 的 `"model"` 显式指定（另有快速版 `gpt-image-2.6-flare`） |
+| **OpenAI (`openai`)** | 创意 / 剧本 / 文本 / 连续性 | `openai:text` (`openai_text` / `openai:script` / `gpt-6.3-astra`) | `gpt-6.3-astra` | `gpt-6.3-astra`, `gpt-6.2-sol` | `openai_cli`（`openai responses create --instructions ... --format json`）；自动记录真实返回 `model` 与 token `usage`（含 `reasoning_tokens`） |
+| **OpenAI (`openai`)** | 图像生成与编辑 | `openai:image` (`openai`) | `gpt-image-2.6-sunburst`（按账号默认） | `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` | `openai_cli`；自动记录真实图像型号、分辨率与参考图数，可通过 `VIRAL_OPENAI_IMAGE_MODEL` 或 `request.json` 的 `"model"` 指定（另有快速版 `gpt-image-2.6-flare`） |
 
 ## Agent 运行时模型发现与自主判断协议
 
@@ -71,9 +71,15 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 3. **旗舰版 vs 极速版动态权衡**：成片高潮镜、特写表演镜与封面优先选用各模态旗舰第 1 候选（如 `doubao-seedance-2-6-261215`、`MiniMax-H3`、`happywan-prime`、`doubao-seedream-5-5-261028`）；预览试跑、过渡空镜或用户要求低成本/高速度时切至 Flash / 次选版本（如 `arkcli:video_fast`、`mmx:hailuo` 的 `MiniMax-Hailuo-2.3-Fast`、`MiniMax-M3.1-Flash`）。
 4. **遇模型未开通/配额不足时自主平滑降级**：若某厂商默认主力版本返回 `ModelNotOpen`、权限受限或限流（不要盲目重复扣费重试），先在同一画像的 `candidates[1]`（上一代稳定版）或 `models --live` 返回的已开通型号间切换，通过环境变量（如 `VIRAL_OPENAI_TEXT_MODEL`、`VIRAL_TEXT_MODEL`、`VIRAL_ARKCLI_CHAT_MODEL`、`VIRAL_MMX_TEXT_MODEL`、`VIRAL_ARKCLI_VIDEO_MODEL`、`VIRAL_MMX_VIDEO_MODEL`、`VIRAL_BL_MODEL`）或 `request.json` 的 `"model"` 精确指定；单镜换模用 `select S01-002 arkcli:video_fast` 后重新 `compile` + `estimate`。
 
-## 凭证安全与配置示例
+## 凭证安全、沙箱配置与费用遥测
 
 不要把密钥写入计划、命令参数、报告或仓库。CLI 通道优先复用各厂商 CLI 已登录的本地凭证（`bl auth`、`openai`、`mmx auth`、`arkcli auth`）；HTTP 通道从进程环境读取密钥（`bailian` HTTP 读 `DASHSCOPE_API_KEY` 或 `BAILIAN_API_KEY`；`volc_ark` HTTP 读 `ARK_API_KEY` 或 `VOLCENGINE_API_KEY`），可信工作目录可使用 `.env`。
+
+在沙箱受限环境无法直接读取 `~/.config/viral-video/providers.json` 时，支持两种无侵入方案：
+1. 设置环境变量 `VIRAL_PROVIDERS_JSON='{"defaults":{"video":"bailian:happywan",...}}'` 内联传入配置；
+2. 运行 `"$R" "$P" config sync-sandbox <工作区目录>` 将 `providers.json` / `preferences.json` 以 `0600` 权限同步到沙箱可访问目录，再导出 `VIRAL_CONFIG_DIR=<工作区目录>`（可用 `"$R" "$P" config show` 校验当前生效配置源）。
+
+所有模型调用通过线程锁与 `fcntl.flock` 并发安全地写入 `episode-NNN/logs/model_calls.jsonl`（包含脱敏命令、耗时与真实 `usage` 用量：token 数、图像张数/尺寸、视频秒数/分辨率、TTS 字符数）。随时执行 `"$R" "$P" cost` 可按模型与阶段汇总实际调用耗时、用量与参考费用（同时写入 `production_report.json["cost_summary"]` 与 `fees`）。
 
 `E/production_plan.json` 最小差异示例（**只写需要补充的路由、镜头特殊需求、或用户在提示词中明确点名的 `user_overrides`；不要把未修改的全局阶段重新填一遍**）：
 

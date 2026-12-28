@@ -1038,3 +1038,204 @@ def public_descriptor(profile: ModelProfile, *, missing: list[str]) -> dict[str,
     if "video" in profile.capabilities:
         row["unverified"] = list(profile.unverified)
     return row
+
+
+USD_TO_CNY_REF = 7.25
+
+# Declarative public list-price reference rates (estimate only; actual bills follow provider consoles).
+# Text models: USD or CNY per 1M tokens. Image models: USD/CNY per image. Video: per second. TTS: per 1M tokens or 10k chars.
+REFERENCE_PRICING: dict[str, dict[str, Any]] = {
+    # Bailian (CNY)
+    "happywan": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.40, "720P": 0.60, "1080P": 1.00}, "default_per_sec": 0.60},
+    "happywan-prime": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.60, "720P": 0.90, "1080P": 1.50, "4K": 2.40}, "default_per_sec": 0.90},
+    "wan3.0-video": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.40, "720P": 0.60, "1080P": 1.00}, "default_per_sec": 0.60},
+    "qwen-audio-3.1-tts-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.00},
+    "cosyvoice-v3.5-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 2.00},
+    "cosyvoice-v3-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 2.00},
+    "qwen-image-3.0": {"currency": "CNY", "unit": "image", "per_image": 0.25},
+    "qwen4-max": {"currency": "CNY", "unit": "tokens", "input_per_1m": 10.0, "output_per_1m": 30.0},
+    # OpenAI (USD)
+    "gpt-6.3-astra": {"currency": "USD", "unit": "tokens", "input_per_1m": 8.0, "cached_input_per_1m": 0.4, "output_per_1m": 40.0},
+    "gpt-6.2-sol": {"currency": "USD", "unit": "tokens", "input_per_1m": 3.0, "cached_input_per_1m": 0.15, "output_per_1m": 15.0},
+    "gpt-image-2.6-sunburst": {"currency": "USD", "unit": "image", "per_size": {"1024x1024": 0.053, "1024x1536": 0.041, "1536x1024": 0.041}, "per_image": 0.048, "per_ref_image": 0.002},
+    "gpt-image-2.5-sunburst": {"currency": "USD", "unit": "image", "per_size": {"1024x1024": 0.043, "1024x1536": 0.034, "1536x1024": 0.034}, "per_image": 0.040, "per_ref_image": 0.002},
+    # Volcengine Ark (CNY)
+    "doubao-seedance-2-6-261215": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.40, "720P": 0.65, "1080P": 1.10}, "default_per_sec": 0.65},
+    "doubao-seedance-2-6-flash-261215": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.25, "720P": 0.40, "1080P": 0.70}, "default_per_sec": 0.40},
+    "doubao-seedream-5-5-261028": {"currency": "CNY", "unit": "image", "per_image": 0.25},
+    # MiniMax (CNY)
+    "MiniMax-H3": {"currency": "CNY", "unit": "video_second", "per_sec": {"720P": 0.60, "768P": 0.60, "1080P": 1.00}, "default_per_sec": 0.60},
+    "MiniMax-H3-Image": {"currency": "CNY", "unit": "image", "per_image": 0.25},
+}
+
+
+def _match_pricing(model_name: str | None) -> dict[str, Any] | None:
+    if not model_name:
+        return None
+    raw = str(model_name).strip()
+    if raw in REFERENCE_PRICING:
+        return REFERENCE_PRICING[raw]
+    low = raw.lower()
+    for key, spec in REFERENCE_PRICING.items():
+        if low == key.lower() or low.startswith(key.lower() + "-"):
+            return spec
+    return None
+
+
+def estimate_call_cost(record: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Compute reference cost estimate for one model_calls.jsonl record (pure function, zero I/O)."""
+    if record.get("exit_code") not in (None, 0) or record.get("error"):
+        return None
+    kind = str(record.get("kind") or "")
+    if "poll" in kind or "download" in kind:
+        return None
+    model = record.get("model")
+    spec = _match_pricing(str(model) if model else None)
+    if not spec:
+        return None
+    usage = record.get("usage") if isinstance(record.get("usage"), Mapping) else {}
+    unit = spec["unit"]
+    amount: float | None = None
+
+    if unit == "video_second":
+        secs = usage.get("video_seconds")
+        if secs is None:
+            cmd = record.get("cmd")
+            if isinstance(cmd, list) and "--duration" in cmd:
+                idx = cmd.index("--duration")
+                if idx + 1 < len(cmd):
+                    try:
+                        secs = float(cmd[idx + 1])
+                    except ValueError:
+                        secs = None
+        if secs is not None and float(secs) > 0:
+            res = str(usage.get("resolution") or "720P").upper()
+            rate = float((spec.get("per_sec") or {}).get(res, spec.get("default_per_sec", 0.6)))
+            amount = float(secs) * rate
+    elif unit == "image":
+        count = int(usage.get("images") or 1)
+        size = str(usage.get("size") or "")
+        if not size and isinstance(record.get("cmd"), list) and "--size" in record["cmd"]:
+            idx = record["cmd"].index("--size")
+            if idx + 1 < len(record["cmd"]):
+                size = str(record["cmd"][idx + 1])
+        base = float((spec.get("per_size") or {}).get(size, spec.get("per_image", 0.05)))
+        ref_n = int(usage.get("ref_images") or 0)
+        amount = count * base + ref_n * float(spec.get("per_ref_image", 0.0))
+    elif unit == "tokens":
+        in_tok = float(usage.get("input_tokens") or 0)
+        cached_tok = float(usage.get("cached_tokens") or 0)
+        out_tok = float(usage.get("output_tokens") or 0)
+        if in_tok > 0 or out_tok > 0:
+            billable_in = max(0.0, in_tok - cached_tok)
+            amount = (
+                (billable_in / 1_000_000.0) * float(spec["input_per_1m"])
+                + (cached_tok / 1_000_000.0) * float(spec.get("cached_input_per_1m", spec["input_per_1m"]))
+                + (out_tok / 1_000_000.0) * float(spec["output_per_1m"])
+            )
+    elif unit == "tts_chars":
+        chars = usage.get("chars")
+        if chars is None and isinstance(record.get("cmd"), list) and "--text" in record["cmd"]:
+            idx = record["cmd"].index("--text")
+            if idx + 1 < len(record["cmd"]):
+                chars = len(str(record["cmd"][idx + 1]))
+        if chars is not None and float(chars) > 0:
+            amount = (float(chars) / 10_000.0) * float(spec["per_10k_chars"])
+
+    if amount is None:
+        return None
+    curr = spec["currency"]
+    cny = amount if curr == "CNY" else amount * USD_TO_CNY_REF
+    usd = amount if curr == "USD" else amount / USD_TO_CNY_REF
+    return {"currency": curr, "amount": round(amount, 6), "cny": round(cny, 4), "usd": round(usd, 5)}
+
+
+def summarize_call_costs(records: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """Aggregate execution durations, units, and reference costs from model_calls.jsonl records."""
+    by_model: dict[str, dict[str, Any]] = {}
+    by_stage: dict[str, dict[str, Any]] = {}
+    total_cny = 0.0
+    total_usd = 0.0
+    total_duration_ms = 0.0
+    priced_calls = 0
+    unpriced_calls = 0
+
+    for rec in records:
+        if not isinstance(rec, Mapping):
+            continue
+        kind = str(rec.get("kind") or "unspecified")
+        stage = str(rec.get("stage") or "unknown")
+        provider = str(rec.get("provider") or "unknown")
+        model = str(rec.get("model") or "unknown")
+        dur_ms = float(rec.get("duration_ms") or 0.0)
+        ok = rec.get("exit_code") in (None, 0) and not rec.get("error")
+        total_duration_ms += dur_ms
+
+        s_slot = by_stage.setdefault(stage, {"calls": 0, "ok": 0, "failed": 0, "duration_ms": 0.0, "estimated_cny": 0.0})
+        s_slot["calls"] += 1
+        s_slot["ok" if ok else "failed"] += 1
+        s_slot["duration_ms"] = round(s_slot["duration_ms"] + dur_ms, 2)
+
+        if "poll" in kind or "download" in kind:
+            continue
+
+        m_key = f"{provider}:{model}"
+        m_slot = by_model.setdefault(
+            m_key,
+            {
+                "provider": provider,
+                "model": model,
+                "calls": 0,
+                "ok": 0,
+                "failed": 0,
+                "duration_ms": 0.0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "reasoning_tokens": 0,
+                "images": 0,
+                "video_seconds": 0.0,
+                "tts_chars": 0,
+                "estimated_cny": 0.0,
+                "estimated_usd": 0.0,
+            },
+        )
+        m_slot["calls"] += 1
+        m_slot["ok" if ok else "failed"] += 1
+        m_slot["duration_ms"] = round(m_slot["duration_ms"] + dur_ms, 2)
+
+        usage = rec.get("usage") if isinstance(rec.get("usage"), Mapping) else {}
+        if ok:
+            m_slot["input_tokens"] += int(usage.get("input_tokens") or 0)
+            m_slot["output_tokens"] += int(usage.get("output_tokens") or 0)
+            m_slot["reasoning_tokens"] += int(usage.get("reasoning_tokens") or 0)
+            m_slot["images"] += int(usage.get("images") or (1 if "image" in kind else 0))
+            if usage.get("video_seconds"):
+                m_slot["video_seconds"] = round(m_slot["video_seconds"] + float(usage["video_seconds"]), 2)
+            if usage.get("chars"):
+                m_slot["tts_chars"] += int(usage["chars"])
+
+        est = estimate_call_cost(rec)
+        if est is not None:
+            priced_calls += 1
+            total_cny += est["cny"]
+            total_usd += est["usd"]
+            m_slot["estimated_cny"] = round(m_slot["estimated_cny"] + est["cny"], 4)
+            m_slot["estimated_usd"] = round(m_slot["estimated_usd"] + est["usd"], 5)
+            s_slot["estimated_cny"] = round(s_slot["estimated_cny"] + est["cny"], 4)
+        elif ok:
+            unpriced_calls += 1
+
+    return {
+        "estimated": True,
+        "usd_to_cny_ref": USD_TO_CNY_REF,
+        "note": "Reference list-price estimates based on logged usage; actual billing follows provider console and discounts.",
+        "totals": {
+            "cny": round(total_cny, 4),
+            "usd": round(total_usd, 5),
+            "duration_s": round(total_duration_ms / 1000.0, 2),
+            "priced_calls": priced_calls,
+            "unpriced_calls": unpriced_calls,
+        },
+        "by_model": by_model,
+        "by_stage": by_stage,
+    }

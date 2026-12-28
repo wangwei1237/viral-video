@@ -263,12 +263,13 @@ def compile_scenes(
     if len(json_files) != len(md_files):
         print(f"WARN: {len(md_files)} md vs {len(json_files)} json", file=sys.stderr)
 
+    merged_text = "".join(
+        [f"# {proj_name} / {ep_code}\n", *(f"{f.read_text(encoding='utf-8')}\n\n---\n\n" for f in md_files)]
+    ).rstrip() + "\n"
+    (ep_dir / "compiled_script.md").write_text(merged_text, encoding="utf-8")
     script_md = ep_dir / "script.md"
-    parts = [f"# {proj_name} / {ep_code}\n"]
-    for f in md_files:
-        parts.append(f.read_text(encoding="utf-8"))
-        parts.append("\n\n---\n\n")
-    script_md.write_text("".join(parts).rstrip() + "\n", encoding="utf-8")
+    if not script_md.exists():
+        script_md.write_text(merged_text, encoding="utf-8")
 
     scenes: list[dict] = []
     shots: list[dict] = []

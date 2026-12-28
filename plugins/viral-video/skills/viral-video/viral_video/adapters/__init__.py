@@ -22,6 +22,7 @@ from viral_video.adapters.router import (
     routing_summary,
     service,
     service_spec,
+    summarize_costs,
     validate_review,
     worker_timeout,
 )
@@ -45,6 +46,7 @@ __all__ = [
     "routing_summary",
     "service",
     "service_spec",
+    "summarize_costs",
     "validate_review",
     "worker_timeout",
 ]

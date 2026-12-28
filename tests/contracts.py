@@ -308,8 +308,27 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
 
     def mock_openai_text(cmd, **kwargs):
         if "responses" in cmd and "create" in cmd:
-            assert "--store=false" in cmd and "--answer-only" in cmd
-            return sp.CompletedProcess(cmd, 0, f"plot from {cmd[cmd.index('--model') + 1]}\n", "")
+            assert "--store=false" in cmd and "--format" in cmd and "json" in cmd
+            model_used = cmd[cmd.index("--model") + 1]
+            return sp.CompletedProcess(
+                cmd,
+                0,
+                json.dumps(
+                    {
+                        "id": "resp_test_1",
+                        "model": model_used,
+                        "output_text": f"plot from {model_used}",
+                        "usage": {
+                            "input_tokens": 1200,
+                            "input_tokens_details": {"cached_tokens": 200},
+                            "output_tokens": 350,
+                            "output_tokens_details": {"reasoning_tokens": 50},
+                            "total_tokens": 1550,
+                        },
+                    }
+                ),
+                "",
+            )
         if "models" in cmd and "list" in cmd:
             return sp.CompletedProcess(
                 cmd,
@@ -339,6 +358,12 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
             {"prompt": "写三幕反转短剧", "system": "你是顶级编剧", "max_tokens": 2048},
         )
         assert oai_txt["text"] == "plot from gpt-6.3-astra"
+        assert oai_txt["model"] == "gpt-6.3-astra"
+        assert oai_txt["usage"]["input_tokens"] == 1200 and oai_txt["usage"]["output_tokens"] == 350
+        assert oai_txt["usage"]["reasoning_tokens"] == 50
+
+        # Plain-text fallback compatibility
+        assert openai_prov._parse_responses_output("plain reply\n") == ("plain reply", None, None)
 
         oai_sol = adapters.execute_service(
             "creative",
@@ -367,6 +392,17 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
     assert ("volc_ark", "ark_cli") in transports_seen
     assert ("minimax", "mmx_cli") in transports_seen
     assert ("openai", "openai_cli") in transports_seen
+    # Real image model + structured usage telemetry
+    oai_img_rows = [r for r in logged if r["provider"] == "openai" and r["kind"] == "openai_image_generate"]
+    assert oai_img_rows and oai_img_rows[0]["model"] == "gpt-image-2.6-sunburst"
+    assert oai_img_rows[0]["usage"]["images"] == 1 and oai_img_rows[0]["usage"]["size"] == "1024x1536"
+    oai_txt_rows = [r for r in logged if r["provider"] == "openai" and r["kind"] == "openai_responses_create"]
+    assert oai_txt_rows and oai_txt_rows[0]["usage"]["total_tokens"] == 1550
+    cost_summary = adapters.summarize_costs(logged)
+    assert cost_summary["totals"]["priced_calls"] >= 3
+    assert cost_summary["totals"]["cny"] > 0 and cost_summary["totals"]["usd"] > 0
+    assert cost_summary["by_model"]["openai:gpt-image-2.6-sunburst"]["images"] == 1
+    assert cost_summary["by_model"]["openai:gpt-6.3-astra"]["input_tokens"] == 1200
     for secret in ("secret-test-key", "secret-ark-key", "secret-arkcli-flag-key", "secret-mmx-flag-key"):
         assert secret not in raw_log, f"Secret leaked in telemetry: {secret}"
 

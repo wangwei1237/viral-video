@@ -45,6 +45,52 @@ def _is_general_text_model(item: Mapping[str, Any]) -> bool:
     return not any(tok in low for tok in _NON_TEXT_TOKENS)
 
 
+def _parse_responses_output(stdout: str) -> tuple[str, str | None, dict[str, Any] | None]:
+    """Parse `openai responses create --format json` output, falling back gracefully to plain text."""
+    raw = (stdout or "").strip()
+    if not raw or not raw.startswith("{"):
+        return raw, None, None
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, ValueError):
+        return raw, None, None
+    if not isinstance(data, dict):
+        return raw, None, None
+
+    text = ""
+    if isinstance(data.get("output_text"), str) and data["output_text"].strip():
+        text = data["output_text"].strip()
+    else:
+        chunks: list[str] = []
+        for item in data.get("output") or []:
+            if not isinstance(item, dict):
+                continue
+            for part in item.get("content") or []:
+                if isinstance(part, dict) and isinstance(part.get("text"), str):
+                    chunks.append(part["text"])
+        if chunks:
+            text = "\n".join(chunks).strip()
+        elif isinstance(data.get("text"), str):
+            text = data["text"].strip()
+        else:
+            text = raw
+
+    resolved_model = str(data.get("model") or "").strip() or None
+    usage_raw = data.get("usage")
+    usage: dict[str, Any] | None = None
+    if isinstance(usage_raw, dict):
+        in_details = usage_raw.get("input_tokens_details") or {}
+        out_details = usage_raw.get("output_tokens_details") or {}
+        usage = {
+            "input_tokens": int(usage_raw.get("input_tokens") or 0),
+            "cached_tokens": int(in_details.get("cached_tokens") or 0) if isinstance(in_details, dict) else 0,
+            "output_tokens": int(usage_raw.get("output_tokens") or 0),
+            "reasoning_tokens": int(out_details.get("reasoning_tokens") or 0) if isinstance(out_details, dict) else 0,
+            "total_tokens": int(usage_raw.get("total_tokens") or 0),
+        }
+    return text, resolved_model, usage
+
+
 class OpenAIProvider:
     provider_id = "openai"
 
@@ -70,35 +116,44 @@ class OpenAIProvider:
             max_out = payload.get("max_output_tokens") or payload.get("max_tokens")
             if max_out is not None:
                 resp_args += ["--max-output-tokens", str(int(max_out))]
-            resp_args += ["--input", str(payload["prompt"]), "--store=false", "--answer-only"]
+            resp_args += ["--input", str(payload["prompt"]), "--store=false", "--format", "json"]
 
             openai_bin = find_openai_binary()
             cmd = [openai_bin, *resp_args]
             t0 = time.monotonic()
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=base.env_with_binary_dir(openai_bin))
             elapsed_ms = (time.monotonic() - t0) * 1000
+            parsed_text, actual_model, usage = _parse_responses_output(proc.stdout) if proc.returncode == 0 else ("", None, None)
+            logged_model = actual_model or model or "cli-default"
             telemetry.log_model_call(
                 provider="openai",
                 transport="openai_cli",
                 stage=stage,
                 kind="openai_responses_create",
-                model=model or "cli-default",
+                model=logged_model,
                 duration_ms=elapsed_ms,
                 cmd=["openai", *resp_args],
                 exit_code=proc.returncode,
                 stdout=proc.stdout,
                 stderr=proc.stderr,
                 error=None if proc.returncode == 0 else (proc.stderr or "")[-500:],
+                usage=usage,
             )
             if proc.returncode:
                 raise RuntimeError(f"{stage}/openai failed: {(proc.stderr or proc.stdout or '')[-500:]}")
-            return {"text": (proc.stdout or "").strip()}
+            out: dict[str, Any] = {"text": parsed_text}
+            if actual_model:
+                out["model"] = actual_model
+            if usage is not None:
+                out["usage"] = usage
+            return out
 
         if stage not in ("image", "edit"):
             raise ValueError(f"OpenAIProvider does not support stage {stage}")
         sub = "edit" if stage == "edit" else "generate"
         img_args = [sub, "--output-dir", str(payload["directory"]), "--name", str(payload["name"])]
-        for image in payload.get("images", []) or []:
+        ref_images = list(payload.get("images", []) or [])
+        for image in ref_images:
             img_args += ["--image", str(image)]
 
         size = payload.get("size")
@@ -114,6 +169,15 @@ class OpenAIProvider:
             if resolved.get(option):
                 img_args += ["--" + option, str(resolved[option])]
 
+        logged_img_model = str(
+            resolved.get("model")
+            or (profile.candidates[0] if profile.candidates else "gpt-image-2.6-sunburst")
+        )
+        img_usage = {
+            "images": 1,
+            "size": str(resolved.get("size") or "auto"),
+            "ref_images": len(ref_images),
+        }
         openai_bin = find_openai_binary()
         cmd = [openai_bin, "images", *img_args]
         t0 = time.monotonic()
@@ -124,7 +188,7 @@ class OpenAIProvider:
             transport="openai_cli",
             stage=stage,
             kind=f"openai_image_{sub}",
-            model=str(resolved.get("model") or "cli-default-unreported"),
+            model=logged_img_model,
             duration_ms=elapsed_ms,
             cmd=["openai", "images", *img_args],
             exit_code=proc.returncode,
@@ -132,10 +196,11 @@ class OpenAIProvider:
             stderr=proc.stderr,
             error=None if proc.returncode == 0 else (proc.stderr or "")[-500:],
             shot_hint=str(payload.get("name") or ""),
+            usage=img_usage if proc.returncode == 0 else None,
         )
         if proc.returncode:
             raise RuntimeError(f"{stage}/openai failed: {(proc.stderr or '')[-500:]}")
-        return {"text": proc.stdout}
+        return {"text": proc.stdout, "model": logged_img_model, "usage": img_usage}
 
     def discover_models(self, *, modality: str | None = None, limit: int = 6) -> dict[str, Any]:
         want_image = modality in (None, "image", "edit")

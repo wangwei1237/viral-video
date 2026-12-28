@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -11,7 +13,7 @@ from typing import Any
 from viral_video import adapters
 from viral_video.application import production, workflow
 from viral_video.core.context import ProductionContext, sync_routing_env
-from viral_video.core.settings import auto_viewer, config_dir
+from viral_video.core.settings import auto_viewer, config_dir, image_concurrency, preferences_file, providers_file, safe_workspace_path
 from viral_video.creation import scaffold as scaffold_engine, storyboard as sb_engine
 from viral_video.domain.plan import mode, video_spec
 from viral_video.domain.style import resolve as resolve_style
@@ -30,7 +32,7 @@ PRODUCTION_ACTIONS = frozenset(
 )
 VIEWER_REFRESH_ACTIONS = frozenset({"compile", "render", "judge", "review", "recover", "resolve-task", "adopt", "stitch"})
 CREATIVE_MODEL_STAGES = frozenset({"creative", "script", "storyboard"})
-PREVIEWABLE_SERVICES = frozenset({"image", "edit", "speech", "music", "sound", "text", "asr", "search", "continuity", *CREATIVE_MODEL_STAGES})
+PREVIEWABLE_SERVICES = frozenset({"image", "edit", "image-batch", "speech", "music", "sound", "text", "asr", "search", "continuity", *CREATIVE_MODEL_STAGES})
 
 
 def _sync_shot_report(ctx: ProductionContext) -> None:
@@ -101,6 +103,7 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
     p_anim.add_argument("--model", default="")
     p_anim.add_argument("--size", default=None)
     p_anim.add_argument("--generate", action="store_true")
+    p_anim.add_argument("--concurrency", type=int, default=image_concurrency())
     p_anim.add_argument("--force", action="store_true")
     p_anim.add_argument("--confirm", action="store_true")
     p_anim.add_argument("--unconfirm", action="store_true")
@@ -158,11 +161,16 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
             prev_phase = os.environ.get("VIRAL_PHASE")
             os.environ["VIRAL_PHASE"] = "animatic"
             try:
+                pending: list[dict[str, Any]] = []
                 for item in manifest["panels"]:
                     prefix = item["id"]
                     if not args.force and sb_engine.find_generated_panel_images(panel_dir, prefix):
                         print(f"[animatic] skip {prefix}: image already exists", file=sys.stderr)
                         continue
+                    pending.append(item)
+
+                def _gen_panel(item: dict[str, Any]) -> str:
+                    prefix = item["id"]
                     prompt_text = Path(item["prompt"]).read_text(encoding="utf-8")
                     images = [ref["path"] for ref in item["reference_images"]]
                     adapters.execute_service(
@@ -176,6 +184,24 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
                             model=args.model,
                         ),
                     )
+                    return prefix
+
+                workers = max(1, min(int(args.concurrency or 1), len(pending) or 1))
+                if workers > 1 and len(pending) > 1:
+                    errors: list[str] = []
+                    with ThreadPoolExecutor(max_workers=workers) as pool:
+                        futs = {pool.submit(_gen_panel, item): item["id"] for item in pending}
+                        for fut in as_completed(futs):
+                            pid = futs[fut]
+                            try:
+                                fut.result()
+                            except Exception as exc:
+                                errors.append(f"{pid}: {exc}")
+                    if errors:
+                        raise RuntimeError("Animatic generation failed: " + "; ".join(errors))
+                else:
+                    for item in pending:
+                        _gen_panel(item)
                 sb_engine.refresh_animatic_images(panel_dir, manifest_path, confirm_path, manifest)
             finally:
                 if prev_phase is None:
@@ -203,11 +229,107 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
     return 0
 
 
-def _parse_service_run_args(argv: list[str]) -> tuple[str | None, str | None, str | None]:
-    """Parse optional `[request.json] [--provider SPEC] [--model ID]` for service/creative runs."""
+def _run_image_batch(
+    payload: dict[str, Any],
+    *,
+    provider_flag: str | None = None,
+    model_flag: str | None = None,
+    concurrency_override: int | None = None,
+) -> dict[str, Any]:
+    """Execute a dependency-aware wave batch of image/edit requests concurrently."""
+    items = payload.get("items") if isinstance(payload, dict) else payload
+    if not isinstance(items, list) or not items:
+        raise ValueError("image-batch requires non-empty 'items' list")
+    workers = max(1, min(8, int(concurrency_override or payload.get("concurrency") or image_concurrency())))
+    by_id: dict[str, dict[str, Any]] = {}
+    for idx, raw in enumerate(items, 1):
+        if not isinstance(raw, dict):
+            raise ValueError(f"image-batch item #{idx} must be an object")
+        iid = str(raw.get("id") or raw.get("name") or f"item-{idx}").strip()
+        if iid in by_id:
+            raise ValueError(f"Duplicate image-batch id: {iid}")
+        by_id[iid] = dict(raw, _id=iid)
+
+    for iid, item in by_id.items():
+        for dep in item.get("depends_on") or []:
+            if dep not in by_id:
+                raise ValueError(f"image-batch item {iid} depends on unknown id {dep}")
+
+    resolved_files: dict[str, str] = {}
+    results: dict[str, Any] = {}
+    remaining = set(by_id.keys())
+    waves: list[list[str]] = []
+
+    def _run_one(item: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
+        mode_name = str(item.get("mode") or ("edit" if item.get("images") else "image")).strip()
+        if mode_name not in ("image", "edit"):
+            raise ValueError(f"image-batch invalid mode: {mode_name}")
+        req = {k: v for k, v in item.items() if k not in ("id", "_id", "mode", "depends_on")}
+        if model_flag and not req.get("model"):
+            req["model"] = model_flag
+        if req.get("images"):
+            resolved_imgs: list[str] = []
+            for img in req["images"]:
+                s = str(img)
+                if s.startswith("@"):
+                    ref_id = s[1:]
+                    if ref_id not in resolved_files:
+                        raise ValueError(f"Unresolved @ref {s} in image-batch item {item['_id']}")
+                    resolved_imgs.append(resolved_files[ref_id])
+                else:
+                    resolved_imgs.append(s)
+            req["images"] = resolved_imgs
+        out_dir = Path(str(req["directory"]))
+        name_prefix = str(req["name"])
+        res = adapters.execute_service(mode_name, req, name=provider_flag)
+        matches = sorted(
+            p for p in out_dir.glob(f"{name_prefix}*")
+            if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+        )
+        out_path = str(matches[-1]) if matches else ""
+        return item["_id"], res, out_path
+
+    while remaining:
+        wave = sorted(
+            iid for iid in remaining
+            if all(dep not in remaining for dep in (by_id[iid].get("depends_on") or []))
+        )
+        if not wave:
+            raise ValueError("Cyclic depends_on detected in image-batch")
+        waves.append(wave)
+        wave_workers = max(1, min(workers, len(wave)))
+        if wave_workers > 1:
+            errors: list[str] = []
+            with ThreadPoolExecutor(max_workers=wave_workers) as pool:
+                futs = {pool.submit(_run_one, by_id[iid]): iid for iid in wave}
+                for fut in as_completed(futs):
+                    iid = futs[fut]
+                    try:
+                        rid, res, out_path = fut.result()
+                        results[rid] = dict(res, file=out_path)
+                        if out_path:
+                            resolved_files[rid] = out_path
+                    except Exception as exc:
+                        errors.append(f"{iid}: {exc}")
+            if errors:
+                raise RuntimeError("image-batch failed: " + "; ".join(errors))
+        else:
+            for iid in wave:
+                rid, res, out_path = _run_one(by_id[iid])
+                results[rid] = dict(res, file=out_path)
+                if out_path:
+                    resolved_files[rid] = out_path
+        remaining.difference_update(wave)
+
+    return {"concurrency": workers, "waves": waves, "files": resolved_files, "results": results}
+
+
+def _parse_service_run_args(argv: list[str]) -> tuple[str | None, str | None, str | None, int | None]:
+    """Parse optional `[request.json] [--provider SPEC] [--model ID] [--concurrency N]` for service/creative runs."""
     req_path: str | None = None
     provider: str | None = None
     model: str | None = None
+    concurrency: int | None = None
     it = iter(argv)
     for tok in it:
         if tok == "--provider":
@@ -224,13 +346,20 @@ def _parse_service_run_args(argv: list[str]) -> tuple[str | None, str | None, st
                 raise ValueError("--model requires a value")
         elif tok.startswith("--model="):
             model = tok.split("=", 1)[1]
+        elif tok == "--concurrency":
+            try:
+                concurrency = int(next(it))
+            except (StopIteration, ValueError):
+                raise ValueError("--concurrency requires an integer value")
+        elif tok.startswith("--concurrency="):
+            concurrency = int(tok.split("=", 1)[1])
         elif tok.startswith("-"):
             raise ValueError(f"Unknown option: {tok}")
         elif req_path is None:
             req_path = tok
         else:
             raise ValueError(f"Unexpected argument: {tok}")
-    return req_path, (provider.strip() if provider else None), (model.strip() if model else None)
+    return req_path, (provider.strip() if provider else None), (model.strip() if model else None), concurrency
 
 
 def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) -> Any:
@@ -255,7 +384,7 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
         return None
 
     if name in PREVIEWABLE_SERVICES:
-        req_path, provider_flag, model_flag = _parse_service_run_args(argv)
+        req_path, provider_flag, model_flag, concurrency_flag = _parse_service_run_args(argv)
         if name in CREATIVE_MODEL_STAGES and req_path is None:
             route = adapters.describe_stage_route(name, requested=provider_flag or model_flag)
             out: dict[str, Any] = dict(route, stage=name)
@@ -269,7 +398,7 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
             raise ValueError(f"Usage: run {name} <request.json> [--provider SPEC] [--model MODEL]")
         if ctx.intent == "production" and ctx.plan_path.exists():
             states = workflow.progress(ctx)
-            if name in ("image", "edit"):
+            if name in ("image", "edit", "image-batch"):
                 active = ("character", "scene", "prop", "graphics", "assets", "animatic")
                 if not any(states.get(k, {}).get("status") == "READY" for k in active):
                     raise ValueError(f"BLOCKED: {name} requires an active visual/animatic stage or use preview")
@@ -283,6 +412,13 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
                 if name in states and states[name]["status"] == "BLOCKED":
                     raise ValueError(f"BLOCKED: {name} requires accepted upstream artifacts or use preview")
         payload = dict(read(Path(req_path)))
+        if name == "image-batch":
+            return _run_image_batch(
+                payload,
+                provider_flag=provider_flag,
+                model_flag=model_flag,
+                concurrency_override=concurrency_flag,
+            )
         if model_flag:
             payload["model"] = model_flag
         return adapters.execute_service(name, payload, name=provider_flag)
@@ -444,6 +580,72 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
         print(json.dumps(ledger.events(ctx.episode), ensure_ascii=False, indent=2))
         return 0
 
+    if command == "cost":
+        log = ctx.episode / "logs/model_calls.jsonl"
+        records: list[dict[str, Any]] = []
+        if log.is_file():
+            for line in log.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    rec = json.loads(line)
+                    if isinstance(rec, dict):
+                        records.append(rec)
+                except ValueError:
+                    continue
+        summary = adapters.summarize_costs(records)
+        summary["project"] = ctx.project.name
+        summary["episode"] = ctx.episode.name
+        summary["log_entries"] = len(records)
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
+    if command == "config":
+        sub = argv[0] if argv else "show"
+        if sub == "show":
+            print(
+                json.dumps(
+                    {
+                        "config_dir": str(config_dir()),
+                        "providers_file": str(providers_file()),
+                        "preferences_file": str(preferences_file()),
+                        "inline_providers_json": bool(os.environ.get("VIRAL_PROVIDERS_JSON", "").strip()),
+                        "routing": adapters.routing_summary(),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+        if sub == "sync-sandbox":
+            if len(argv) != 2:
+                raise ValueError("Usage: config sync-sandbox <destination_dir>")
+            dest = safe_workspace_path(Path(argv[1]).expanduser())
+            dest.mkdir(parents=True, exist_ok=True)
+            copied: list[str] = []
+            for src in (providers_file(), preferences_file()):
+                if src.is_file():
+                    target = dest / src.name
+                    shutil.copy2(src, target)
+                    try:
+                        os.chmod(target, 0o600)
+                    except OSError:
+                        pass
+                    copied.append(str(target))
+            print(
+                json.dumps(
+                    {
+                        "destination": str(dest),
+                        "copied": copied,
+                        "export_hint": f'export VIRAL_CONFIG_DIR="{dest}"',
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+        raise ValueError("Usage: config <show | sync-sandbox <destination_dir>>")
+
     if command == "workflow":
         print(json.dumps(workflow.graph(ctx), ensure_ascii=False, indent=2))
         return 0
@@ -458,6 +660,15 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
             _refresh_viewer(ctx, quiet=True)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
+
+    if command == "checkpoint":
+        if len(argv) != 1:
+            raise ValueError("Usage: checkpoint <batch.json>")
+        res = workflow.checkpoint_batch(ctx, argv[0], shot_rows_fn=production.compute_shot_rows)
+        if any(s in VISUAL_MILESTONE_STAGES for s in res.get("passed", [])):
+            _refresh_viewer(ctx, quiet=True)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res.get("ok") else 1
 
     if command == "require":
         workflow.require(ctx, argv[0])

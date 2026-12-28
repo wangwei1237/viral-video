@@ -273,9 +273,13 @@ flowchart LR
     P7 -. "静默刷新" .-> VW
 ```
 
-### 4.2 阶段验收门禁状态机（`finish` / `assess`）
+### 4.2 阶段验收门禁状态机（`finish` / `assess` / `checkpoint`）
 
-每个阶段均受证据绑定门禁约束（拒绝 1 字节占位文件、跨阶段复用文件、敷衍占位证据及重复套话），并在前置动态文件集合增删时自动使旧凭据失效（修改 `subtitle_options` 不影响上游视频镜头）。
+每个阶段均受证据绑定门禁约束（拒绝 1 字节占位文件、跨阶段复用文件、敷衍占位证据及重复套话），并在前置动态文件集合增删时自动使旧凭据失效。为避免级联返工并压缩流程耗时，4.0 架构引入以下增强：
+- **精准签名作用域与派生文件解耦**：`research`/`facts` 对 `creative_plan.json` 忽略延展叙事字段（`title`/`hook`/`emotional_arc` 等），对 `media_sources.json` 仅校验 `topic`/`verified_facts`/`real_media_not_applicable_reason`（追加 `sourcing_decisions`/`assets` 不触发失效）；`compile` 合并场景稿写入 `compiled_script.md` 而不覆写已定稿 `script.md`；修改 `subtitle_options` 不失效上游镜头；`delivery` 签名完全脱离 `cwd`。
+- **精简门禁模式、批量提交与并发出图**：支持 `checkpoint <batch.json>` 单次提交多个就绪阶段，以及可选 `gate_profile: "streamlined"` 自动直通零预警结构阶段（高风险创意/剧本/分镜/交付门禁仍严格人工/宿主取证）；`storyboard animatic --generate --concurrency N` 与 `run/preview image-batch` 支持按 `depends_on` 分波并发出图与 `@<id>` 引用解析，底层 `telemetry.py` 通过线程锁 + `fcntl.flock` 保障 `model_calls.jsonl` 并发写入完整性。
+- **配音/混音解耦与原生动态混音**：支持将 `audio_plan.json` 拆分为 `voice_plan.json`（`voice` 阶段）与 `mix_plan.json`（`sound` 阶段），修改 BGM/音效不失效 `voice` 凭据；`media/engine.py` 原生支持 `mute_shots`/`mute_windows`/`mute_fade_s`、`duck_on_speech`/`duck_shots`/`duck_gain`、`fade_in_s`/`fade_out_s` 与 EBU R128 `loudnorm`，无需手工拼接复杂 FFmpeg 命令。
+- **真实用量遥测与费用汇总**：`openai responses create --format json` 捕获真实返回 `model` 与 token `usage`（含 `reasoning_tokens`），图像/视频/语音通道统一记录单位用量；`catalog.py` 纯数据声明参考单价，`scripts/viral <P> cost` 与 `production_report.json["cost_summary"]` 提供分模型/分阶段耗时与估算费用。
 
 ```mermaid
 stateDiagram-v2
@@ -330,4 +334,4 @@ flowchart TD
 1. **并发隔离与单次提交保护**：`executor.py` 按镜头依赖链（`render_graph.py` 拓扑拆分）将互不依赖的镜头链并发派发到独立 `worker.py` 子进程；每镜每种输入指纹在 `counts` 表中严格限制最多 2 次提交预算；提交前落盘 `reservations`/`tasks`，中断后状态标记为 `UNRESOLVED`，优先走 `recover` 拉回原远端任务，防止重复扣费。
 2. **账本唯一事实源**：`production_state.json`、`shots_state.json`、`shot_registry.json` 均为 `production.db` 的投影导出，删除后可通过 `status` 从 SQLite 完整回放重建。
 3. **跨目录可移植性**：写入数据库的所有项目内路径均自动编码为 `@project/...` 相对标记；整目录移动后执行 `scripts/viral <P> relocate <旧绝对路径>` 即可原子备份并重绑定项目 JSON 清单路径。
-4. **工作区与密钥边界**：`core/settings.py` 强制禁止将项目目录指向技能目录或用户配置目录（`VIRAL_CONFIG_DIR` / `~/.config/viral-video`）；密钥仅从环境变量或可信 `.env` 读取，写入 `model_calls.jsonl` 时由 `telemetry.py` 自动脱敏，绝不落盘至计划或仓库。
+4. **工作区与沙箱配置边界**：`core/settings.py` 强制禁止将项目目录指向技能目录或用户配置目录（`VIRAL_CONFIG_DIR` / `~/.config/viral-video`）；沙箱受限环境可通过 `VIRAL_PROVIDERS_JSON` 内联 JSON 或 `scripts/viral <P> config sync-sandbox <dest_dir>`（`0600` 权限同步）无侵入注入配置，同时保留配置文件不可读时的 fail-loud `PermissionError` 防护；密钥仅从环境变量或可信 `.env` 读取，写入 `model_calls.jsonl` 时由 `telemetry.py` 自动脱敏，绝不落盘至计划或仓库。

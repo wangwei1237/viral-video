@@ -62,6 +62,7 @@ def _run_bl(
     model: str | None = None,
     timeout: int = 300,
     shot_hint: str | None = None,
+    usage: dict[str, Any] | None = None,
 ) -> subprocess.CompletedProcess:
     bl_bin = find_bl_binary()
     cmd = [bl_bin, *args]
@@ -96,6 +97,7 @@ def _run_bl(
             stderr=proc.stderr,
             error=None if proc.returncode == 0 else (proc.stderr or "")[-500:],
             shot_hint=shot_hint,
+            usage=usage if proc.returncode == 0 else None,
         )
         if proc.returncode == 0:
             return proc
@@ -424,7 +426,20 @@ class BailianProvider:
             args += ["--config", str(extra["config"])]
 
         started = time.time()
-        proc = _run_bl(args, stage="video", kind="video_submit", model=str(explicit_model) if explicit_model else None, timeout=120)
+        vid_usage = {
+            "video_seconds": max(0, clamped_dur),
+            "resolution": str(extra.get("resolution") or "720P").upper(),
+            "ref_images": len(images),
+            "ref_videos": len(ref_videos),
+        }
+        proc = _run_bl(
+            args,
+            stage="video",
+            kind="video_submit",
+            model=str(explicit_model) if explicit_model else None,
+            timeout=120,
+            usage=vid_usage,
+        )
         data = _json_stdout(proc)
         output_obj = data.get("output") if isinstance(data.get("output"), dict) else {}
         task_id = data.get("task_id") or output_obj.get("task_id")
@@ -558,7 +573,14 @@ class BailianProvider:
             model = str(payload.get("model") or effective_model_id(profile))
             if model:
                 args += ["--model", model]
-            proc = _run_bl(args, stage="speech", kind="bl_speech_synthesize", model=model or None, timeout=300)
+            proc = _run_bl(
+                args,
+                stage="speech",
+                kind="bl_speech_synthesize",
+                model=model or None,
+                timeout=300,
+                usage={"chars": len(str(payload["text"]))},
+            )
             return {"text": proc.stdout}
 
         if stage in ("image", "edit") and profile.transport == "bl_cli":
@@ -588,6 +610,7 @@ class BailianProvider:
                 model=model or None,
                 timeout=300,
                 shot_hint=str(payload.get("name") or ""),
+                usage={"images": 1, "size": str(payload.get("size") or "auto"), "ref_images": len(payload.get("images") or [])},
             )
             return {"text": proc.stdout}
 

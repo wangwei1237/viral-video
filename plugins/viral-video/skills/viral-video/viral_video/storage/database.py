@@ -126,6 +126,8 @@ def relocate(project: Path | str, old: Path | str) -> dict[str, Any]:
                 "shots_state.json",
                 "production_plan.json",
                 "audio_plan.json",
+                "voice_plan.json",
+                "mix_plan.json",
                 "cast.json",
                 "props.json",
                 "movie_set.json",

@@ -146,6 +146,7 @@ def finish_stage(
     stage: str,
     *artifacts: str,
     shot_rows_fn: quality.ShotRowsProvider | None = None,
+    assessment_data: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     assess_path = None
     files: list[str] = []
@@ -162,7 +163,7 @@ def finish_stage(
                 raise ValueError("--assess requires a JSON result file path")
         else:
             files.append(tok)
-    assessment = read(Path(assess_path)) if assess_path else None
+    assessment = assessment_data if assessment_data is not None else (read(Path(assess_path)) if assess_path else None)
     g = graph(ctx)
     return quality.cycle(
         ctx,
@@ -175,6 +176,42 @@ def finish_stage(
         adapter_invoke_fn=adapters.invoke_external,
         route_resolver_fn=adapters.describe_stage_route,
     )
+
+
+def checkpoint_batch(
+    ctx: ProductionContext,
+    batch_path: str | Path,
+    *,
+    shot_rows_fn: quality.ShotRowsProvider | None = None,
+) -> dict[str, Any]:
+    """Commit multiple stages sequentially in a single CLI invocation, stopping on first non-PASS."""
+    raw = read(Path(batch_path))
+    items = raw.get("stages") if isinstance(raw, dict) else raw
+    if not isinstance(items, list) or not items:
+        raise ValueError("checkpoint batch must be a non-empty JSON list or {'stages': [...]}")
+    results: list[dict[str, Any]] = []
+    passed: list[str] = []
+    for idx, entry in enumerate(items, 1):
+        if not isinstance(entry, dict) or not entry.get("stage"):
+            raise ValueError(f"checkpoint item #{idx} missing 'stage'")
+        stage = str(entry["stage"]).strip()
+        raw_files = entry.get("files") or []
+        if not isinstance(raw_files, list) or not raw_files:
+            raise ValueError(f"checkpoint item #{idx} ({stage}) missing non-empty 'files'")
+        assess_raw = entry.get("assess") if entry.get("assess") is not None else entry.get("assessment")
+        assess_dict = assess_raw if isinstance(assess_raw, dict) else (read(Path(assess_raw)) if isinstance(assess_raw, str) and assess_raw.strip() else None)
+        res = finish_stage(
+            ctx,
+            stage,
+            *(str(f) for f in raw_files),
+            shot_rows_fn=shot_rows_fn,
+            assessment_data=assess_dict,
+        )
+        results.append(res)
+        if res.get("status") != "PASS":
+            return {"ok": False, "stopped_at": stage, "passed": passed, "results": results}
+        passed.append(stage)
+    return {"ok": True, "passed": passed, "results": results}
 
 
 def assess_stage(ctx: ProductionContext, stage: str, result_path: str | Path) -> dict[str, Any]:

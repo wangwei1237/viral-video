@@ -5,10 +5,17 @@ import datetime as dt
 import json
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
+
 _MAX_STR = 8000
+_LOG_THREAD_LOCK = threading.Lock()
 _SECRET_KEYS = frozenset({"authorization", "api_key", "apikey", "token", "access_token", "secret"})
 _SECRET_FLAGS = frozenset({"--api-key", "--apikey", "--token", "--access-token", "--secret"})
 _SHOT_RE = re.compile(r"^(S\d+-\d+)(?:[^0-9A-Za-z].*)?$")
@@ -98,6 +105,7 @@ def log_model_call(
     stderr: str | None = None,
     error: str | None = None,
     shot_hint: str | None = None,
+    usage: dict[str, Any] | None = None,
 ) -> None:
     try:
         target = _resolve_log_target()
@@ -142,7 +150,18 @@ def log_model_call(
             record["stderr_excerpt"] = stderr[:2048]
         if error is not None:
             record["error"] = error
-        with target.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        if usage is not None:
+            record["usage"] = _sanitize(usage)
+        line = json.dumps(record, ensure_ascii=False, default=str) + "\n"
+        with _LOG_THREAD_LOCK:
+            with target.open("a", encoding="utf-8") as fh:
+                if fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+                try:
+                    fh.write(line)
+                    fh.flush()
+                finally:
+                    if fcntl is not None:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
     except OSError:
         return

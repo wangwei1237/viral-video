@@ -31,6 +31,7 @@ from viral_video.adapters.models.catalog import (
     public_descriptor,
     split_model_target,
     stage_default,
+    summarize_call_costs,
 )
 from viral_video.adapters.providers.registry import command_provider, discover_vendor_models, probe_missing
 from viral_video.core import settings
@@ -39,6 +40,15 @@ _AGENT_STAGES = frozenset({"review", "continuity", "text", "search", *CREATIVE_S
 
 
 def _load_config() -> dict[str, Any]:
+    inline_json = os.environ.get("VIRAL_PROVIDERS_JSON", "").strip()
+    if inline_json:
+        try:
+            parsed = json.loads(inline_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid VIRAL_PROVIDERS_JSON: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise ValueError("VIRAL_PROVIDERS_JSON must decode to a JSON object")
+        return parsed
     p = settings.providers_file()
     try:
         return json.loads(p.read_text(encoding="utf-8"))
@@ -48,8 +58,14 @@ def _load_config() -> dict[str, Any]:
         raise PermissionError(
             f"Cannot read global providers config '{p}': {exc}. "
             "Grant read access to the config directory in your terminal sandbox, "
-            "retry outside the sandbox, or point VIRAL_CONFIG_DIR / VIRAL_PROVIDERS_FILE to a readable path."
+            "retry outside the sandbox, set VIRAL_PROVIDERS_JSON / VIRAL_CONFIG_DIR, "
+            "or mirror config once via `viral <PROJECT> config sync-sandbox <dir>`."
         ) from exc
+
+
+def summarize_costs(records: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """Summarize execution durations, usage units, and reference costs from telemetry records."""
+    return summarize_call_costs(records)
 
 
 def _profiles_and_config() -> tuple[dict[str, ModelProfile], dict[str, Any]]:

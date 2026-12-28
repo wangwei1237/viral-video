@@ -11,6 +11,18 @@ DEFAULT_RESOLUTION = "720P"
 DEFAULT_MAX_DURATION = 60
 VALID_MODES = frozenset({"drama", "cinematic", "documentary", "educational", "commercial", "atmospheric"})
 SUBTITLE_ONLY_KEYS = ("subtitle_options",)
+NON_CORE_PLAN_KEYS = frozenset({"subtitle_options", "gate_profile"})
+CREATIVE_ELABORATION_KEYS = frozenset({
+    "title",
+    "audience",
+    "selection_rationale",
+    "hook",
+    "emotional_arc",
+    "shot_count",
+    "sound_and_music",
+    "secondary_segments",
+})
+PRE_CREATIVE_STAGES = frozenset({"research", "facts"})
 _RES_SHORT = {"2K": 1440, "4K": 2160}
 
 
@@ -111,8 +123,15 @@ def mode(p: dict) -> str:
     return actual
 
 
-def plan_hash(plan_or_path: dict | Path, *, include_subtitles: bool = False) -> str:
+def plan_hash(plan_or_path: dict | Path, *, include_subtitles: bool = False, stage: str | None = None) -> str:
     raw = json.loads(Path(plan_or_path).read_text(encoding="utf-8")) if isinstance(plan_or_path, (str, Path)) else plan_or_path
-    if not include_subtitles and isinstance(raw, dict):
-        raw = {k: v for k, v in raw.items() if k not in SUBTITLE_ONLY_KEYS}
+    if isinstance(raw, dict):
+        excluded: set[str] = set()
+        if not include_subtitles:
+            excluded.update(NON_CORE_PLAN_KEYS)
+        else:
+            excluded.add("gate_profile")
+        if stage in PRE_CREATIVE_STAGES:
+            excluded.update(CREATIVE_ELABORATION_KEYS)
+        raw = {k: v for k, v in raw.items() if k not in excluded}
     return hashlib.sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()

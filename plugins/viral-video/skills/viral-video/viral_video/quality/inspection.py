@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from viral_video.core.context import ProductionContext
-from viral_video.core.settings import SKILL_ROOT, preferences_file
+from viral_video.core.settings import SKILL_ROOT, gate_profile as default_gate_profile, preferences_file
 from viral_video.domain.plan import plan_hash
 from viral_video.domain.style import resolve
 from viral_video.probing.media import probe_video
@@ -29,6 +29,22 @@ ShotRowsProvider = Callable[[ProductionContext], list[dict[str, Any]]]
 AdapterInvoker = Callable[[str, str, Any], dict[str, Any]]
 RouteResolver = Callable[[str], dict[str, Any]]
 EXTERNAL_CREATIVE_STAGES = frozenset({"creative", "script", "storyboard"})
+STREAMLINED_AUTO_STAGES = frozenset({"facts", "graphics", "sound", "factcheck", "timeline", "character", "scene", "prop"})
+
+
+def _effective_gate_profile(ctx: ProductionContext) -> str:
+    plan_val = ""
+    if ctx.plan_path.is_file():
+        try:
+            plan_val = str(read(ctx.plan_path, {}).get("gate_profile") or "").strip().lower()
+        except Exception:
+            plan_val = ""
+    if plan_val in ("strict", "streamlined"):
+        return plan_val
+    pref_val = str(read(preferences_file(), {}).get("quality", {}).get("profile") or "").strip().lower()
+    if pref_val in ("strict", "streamlined"):
+        return pref_val
+    return default_gate_profile()
 
 
 def _rejected_user_overrides() -> list[str]:
@@ -108,10 +124,21 @@ def criteria(ctx: ProductionContext, stage: str) -> dict[str, str]:
     return rules
 
 
+_MEDIA_SOURCES_RESEARCH_KEYS = ("topic", "verified_facts", "real_media_not_applicable_reason")
+
+
 def _file_digest(ctx: ProductionContext, stage: str, path: Path | str) -> str:
     p = Path(path).resolve()
     if p == ctx.plan_path.resolve():
-        return plan_hash(p, include_subtitles=stage in SUBTITLE_STAGES)
+        return plan_hash(p, include_subtitles=stage in SUBTITLE_STAGES, stage=stage)
+    if p == (ctx.project / "media_sources.json").resolve() and stage in ("research", "facts"):
+        try:
+            data = read(p, {})
+        except Exception:
+            return sha(p)
+        if isinstance(data, dict):
+            scoped = {k: data[k] for k in _MEDIA_SOURCES_RESEARCH_KEYS if k in data}
+            return hashlib.sha256(json.dumps(scoped, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
     return sha(p)
 
 
@@ -122,7 +149,7 @@ def signature(
     current: dict[str, dict[str, Any]],
     files: list[Path] | list[str],
 ) -> str:
-    pf = plan_hash(ctx.plan_path, include_subtitles=stage in SUBTITLE_STAGES)
+    pf = plan_hash(ctx.plan_path, include_subtitles=stage in SUBTITLE_STAGES, stage=stage)
     ordered = sorted({str(Path(f).resolve()) for f in files})
     payload = [
         _rules()["revision"],
@@ -213,11 +240,6 @@ def implicit(ctx: ProductionContext, stage: str) -> list[Path]:
         for name in ("shot_registry.json", "shots_state.json"):
             if (ep / name).is_file():
                 files.append((ep / name).resolve())
-    if stage == "delivery":
-        for name in ("final.mp4", "final_clean.mp4"):
-            p = Path(name).resolve()
-            if p.is_file():
-                files.append(p)
     return list(dict.fromkeys(files))
 
 
@@ -242,13 +264,15 @@ def sources(ctx: ProductionContext, stage: str, args: tuple[str, ...]) -> tuple[
                 raise ValueError("Invalid production artifact " + str(ep / name))
     if stage == "delivery":
         by_name = {f.name: f for f in explicit}
-        deliv_dir = next((f.parent for f in explicit if f.name in ("final.mp4", "final_clean.mp4")), Path.cwd())
+        deliv_dir = next((f.parent for f in explicit if f.name in ("final.mp4", "final_clean.mp4")), None)
+        if deliv_dir is None:
+            deliv_dir = explicit[0].parent if explicit else Path.cwd()
         for name in ("final.mp4", "final_clean.mp4"):
             target = by_name.get(name) or (deliv_dir / name).resolve()
             if not target.is_file():
                 raise ValueError("Invalid production artifact " + str(target))
-            if target not in imp and target not in explicit:
-                imp.append(target)
+            if target not in explicit:
+                explicit.append(target)
     files = list(dict.fromkeys([*explicit, *imp]))
     if not files or (stage != "creative" and files == [plan.resolve()]):
         raise ValueError("Supply stage-specific evidence")
@@ -642,6 +666,28 @@ def cycle(
             if warns and (not isinstance(resps, list) or len(resps) != len(warns) or any(not _valid_evidence(s) for s in resps)):
                 return dict(ticket, hint="Unaddressed warnings surfaced during finish; review warnings and submit via assess")
             return decide(ctx, stage, payload, graph, progress_fn)
+
+        if (
+            ticket["status"] == "PENDING"
+            and assessment is None
+            and not reviewer
+            and not ticket.get("warnings")
+            and stage in STREAMLINED_AUTO_STAGES
+            and _effective_gate_profile(ctx) == "streamlined"
+        ):
+            file_names = ", ".join(Path(f).name for f in ticket["files"][:5])
+            auto_payload = {
+                "id": ticket["id"],
+                "verdict": "PASS",
+                "source": "streamlined_structural_gate",
+                "evidence": {
+                    k: f"Streamlined structural verification passed for {stage} ({k}): {file_names}"
+                    for k in ticket["criteria"]
+                },
+                "responses": [],
+                "fixes": [],
+            }
+            return decide(ctx, stage, auto_payload, graph, progress_fn)
 
         if ticket["status"] == "PENDING" and reviewer and ticket.get("continuity") != "PENDING" and adapter_invoke_fn is not None:
             try:

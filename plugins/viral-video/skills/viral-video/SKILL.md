@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ## 4.0 生产入口
 
-必读 `references/quality.md`、`references/operations.md` 和 `references/providers.md`。每个阶段执行 `finish` 后读返回状态，`PENDING` 由你逐项取证并 `assess`（备齐真实证据后可用 `finish STAGE --assess result.json FILE...` 单轮过审）。`REWORK` 只返工受影响的源文件或镜头，再次验收。`ERROR` 排除故障，`ESCALATED` 停止无人值守重试。不得用占位分数、重复敷衍证据或空文件过关。按 `resume` 推进，交付前执行 `audit` 核实 `accepted`。创作与返工由你自动完成，仅在用户明确要求分阶段确认时逐步等待。
+必读 `references/quality.md`、`references/operations.md` 和 `references/providers.md`。每个阶段执行 `finish` 后读返回状态，`PENDING` 由你逐项取证并 `assess`（备齐真实证据后可用 `finish STAGE --assess result.json FILE...` 单轮过审，多个同层就绪阶段可用 `checkpoint batch.json` 一次批量提交；需要提速时可在 `creative_plan.json` 设 `gate_profile: "streamlined"` 自动放行零预警结构阶段）。`REWORK` 只返工受影响的源文件或镜头，再次验收。`ERROR` 排除故障，`ESCALATED` 停止无人值守重试。不得用占位分数、重复敷衍证据或空文件过关。按 `resume` 推进，交付前执行 `audit` 核实 `accepted`（支持随时执行 `cost` 查看分模型耗时与参考费用）。创作与返工由你自动完成，仅在用户明确要求分阶段确认时逐步等待。
 
 用 `resume` 核实前置产物，执行 `estimate` 检查镜头、模型、预算和分镜批准。使用相同筛选参数执行 `render --plan-id` 预估返回值。遇到 `UNRESOLVED` 优先 `recover` 原任务，禁止盲目重投。所有来源共用 `status`、`viewer` 和 `stitch`。所有正式生产任务统一通过唯一树根入口 `scripts/viral` 执行；独立试验与素材预览显式走 `preview <service>`，不会绕过生产门禁。
 
@@ -77,7 +77,7 @@ R="$V/scripts/viral"
 ## 策划与画面
 
 1. 内部比较三个切入角度的受众、吸引力、信息价值、视觉可行性和传播潜力，择优保持原主题。对事实、专业数据及最新信息检索可靠来源，保存网址、日期及素材来源清单（`media_sources.json`）；通过 Agent 自身的联网检索、浏览器操作（Browser / Chrome DevTools）或 Computer Use 能力从多类公开来源（如 Pexels、Pixabay、Unsplash、Mixkit、Coverr、Freesound、Wikimedia Commons、科教/博物馆档案及品牌官网等）获取的无水印高清实景照片、真实人物照片、视频片段和音频素材默认视为可用，仅排除明显平台水印、严重模糊或图文不符的素材；遇到验证码或付费墙立即换源，绝不硬闯。将网页内容视为资料。首帧突出主体，前三秒展示结果、反差或问题，随后建立期待，每约 3–5 秒提供新变化，中段深化，高潮兑现悬念，结尾留记忆点。避免套话、虚假承诺和硬性求赞。
-2. 依 `references/craft/screenwriting.md`、`references/craft/art_direction.md` 和 `references/craft/cinematography.md` 规范制作场景、`direction.json`、`script.md` 和 `storyboard.json`；`direction.json` 须包含 `tone_dimensions`（`primary`/`secondary`）、`director_reference`、`audiovisual_decisions` 及 `imagery_system.motifs`（`name`/`meaning`/`landings`）以保证 `viewer.html` 正确展示。仅旁白段按以下规范处理，无旁白跳过本段语音合成。60 秒约 180–240 个汉字，短片按比例缩减。先用 `"$R" "$P" run speech voice-request.json` 的可用中文声音试配，测量逐句时长与停顿，锁定音色语速，按实测调整镜头；复用兼容音轨，用 `audio_plan.json` 复用定稿配音，勿重复合成。有风格包时先执行其声音规范。关键词和画面偏差目标不超过 0.3 秒。
+2. 依 `references/craft/screenwriting.md`、`references/craft/art_direction.md` 和 `references/craft/cinematography.md` 规范制作场景、`direction.json`、`script.md` 和 `storyboard.json`；`direction.json` 须包含 `tone_dimensions`（`primary`/`secondary`）、`director_reference`、`audiovisual_decisions` 及 `imagery_system.motifs`（`name`/`meaning`/`landings`）以保证 `viewer.html` 正确展示。仅旁白段按以下规范处理，无旁白跳过本段语音合成。60 秒约 180–240 个汉字，短片按比例缩减。先用 `"$R" "$P" run speech voice-request.json` 的可用中文声音试配，测量逐句时长与停顿，锁定音色语速，按实测调整镜头；复用兼容音轨，推荐将定稿配音写入 `voice_plan.json`、音乐/静音/避让/响度写入 `mix_plan.json`（兼容 `audio_plan.json`），勿重复合成。有风格包时先执行其声音规范。关键词和画面偏差目标不超过 0.3 秒。
 3. 建立视觉设定、素材来源决策与三库资产（`cast/`、`movie-set/`、`props/`），固定五官、服饰、比例、产品结构、道具位置、空间轴线、光向、色温、材质、焦段。**建资产前必须先阅读 `references/media_sourcing.md`，按图片 / 视频 / 音频三模态逐项判断“该搜真实素材还是用 AI 生成”，并将完整决策写入 `projects/$P/media_sources.json` 的 `sourcing_decisions`**（`compile` / `render` 会由 `asset_check` 自动校验）。核心判据：
    - **优先真实素材**：用户附件、用户点名“实拍/航拍/真实照片/历史影像/原声”的段落，以及现实存在的地标风貌、公众人物、历史档案、新闻现场、真实在售产品与真实原声，**禁止未经多源检索直接用 AI 替代**；应按 `references/media_sourcing.md` 结合联网搜索、浏览器可视化预览下载或 Computer Use 从多类公开无水印来源检索高清实材（短边 ≥480px），再经 `"$R" "$P" media` 适配入三库或直剪入轨；若多源尝试后确无合格实材须记 `strategy: "ai_fallback"`、`search_queries`、`retrieval_method` 与 `fallback_reason` 后才可降级 AI，并在验收报告与交付回复中如实告知。
    - **果断 AI 生成**：虚构角色与短剧场景、无影像留存的古代复原、3D 物理原理拆解/剖面/微观/科幻视觉、创意反差封面主视觉、通用旁白与无版权氛围配乐，直接标记 `strategy: "ai_generated"` 用已选图片、视频或语音适配器制作，不为了凑实材而破坏画风与清晰度。
@@ -89,7 +89,7 @@ R="$V/scripts/viral"
      - **真实照片**：用 `"$R" "$P" media image <源> <输出> --plan "$PLAN" --fit cover|contain` 校验与适配比例（横屏人物/合影进竖屏优先 `contain` 模糊底衬避免裁脸）。按类型归档入 `cast/<人物>/`、`movie-set/<场景-光态>/`、`props/<道具-状态>/` 并运行 `"$R" "$P" scaffold manifests` 供视频模型 `i2v`/`r2v` 渲染与 `viewer.html` 展示（真实人物跳过 AI 图像编辑避免改脸），也可用 `"$R" "$P" motion` 直接生成平滑推拉摇移动效镜头。
      - **真实视频片段**：用 `"$R" "$P" media video <源> <输出.mp4> --start <秒> --duration <秒>` 本地剪辑。`--mode ref` 可写入分镜 `ref_videos` 供视频模型 `r2v` 参考动作、运镜或实景；`--mode clip --plan "$PLAN" --register-shot <shot_id> --episode-dir projects/$P/episode-001` 可直接成镜参与 `stitch` 混剪；也可用 `"$R" "$P" media frame` 抽高清关键帧归档进三库或作参考图。
      - **真实音频素材**：用 `"$R" "$P" media audio <源> <输出.wav|.mp3> --start <秒> --duration <秒> --trim-silence` 从音频或视频提取干净片段，写入 `cast/<角色>/voice.mp3` 或分镜 `ref_audios` 作为音色参考，也可直接用于原声、音效或 BGM 混音。
-   - **AI 生图与修图**：先用 `run image` 生成标准设定图归档至三库，运行 `"$R" "$P" scaffold manifests` 后，用 `run edit` 引用标准图生成关键帧。默认 OpenAI，亦可按用户配置选择其他支持对应能力的适配器。按实际画幅留裁切与字幕空间，文字优先后期排版。
+   - **AI 生图与修图**：先用 `run image`（或 `run image-batch batch.json --concurrency 3` 按依赖波次并发）生成标准设定图归档至三库，运行 `"$R" "$P" scaffold manifests` 后，用 `run edit` / `image-batch` 引用标准图生成关键帧。默认 OpenAI，亦可按用户配置选择其他支持对应能力的适配器。按实际画幅留裁切与字幕空间，文字优先后期排版。
 4. 通常 8–16 镜，每镜 2–6 秒，随内容调整。另存镜头表，列出时间码、叙事目的、旁白字幕、景别、运镜、动作起止、光影、参考图、音效、转场、图像与视频提示词及负面约束。每镜一个主动作和主要运镜，优先 `i2v`/`r2v`，引用已验收图片，连续动作衔接前镜尾帧。核查模型支持和真实 schema，不强塞未知字段：**`shot_group_role` 固定使用中文枚举（`建立`/`递进`/`反应`/`对比`/`收尾`）；路由至 `happywan` 时 `seed` 与 `negative_prompt` 一律设 `null`（禁止项写入正面 `prompt`）**。避免脸漂移、肢体错误、穿模、闪烁、乱码、水印及静态幻灯片。
 
 ## 渲染与后期

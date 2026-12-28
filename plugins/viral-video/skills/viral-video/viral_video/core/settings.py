@@ -56,6 +56,19 @@ def max_concurrency() -> int:
     return int(os.getenv("VIRAL_MAX_CONCURRENCY", "4"))
 
 
+def image_concurrency() -> int:
+    try:
+        val = int(os.getenv("VIRAL_IMAGE_CONCURRENCY", "3"))
+    except (TypeError, ValueError):
+        val = 3
+    return max(1, min(8, val))
+
+
+def gate_profile() -> str:
+    raw = os.getenv("VIRAL_GATE_PROFILE", "strict").strip().lower()
+    return raw if raw in ("strict", "streamlined") else "strict"
+
+
 def long_confirm_s() -> float:
     return float(os.getenv("VIRAL_LONG_CONFIRM_S", "600"))
 

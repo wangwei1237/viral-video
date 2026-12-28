@@ -995,7 +995,19 @@ def _collect_bgm(proj_dir: Path, ep_dir: Path) -> list[dict]:
                         seen_urls.add(u)
                         out.append({"name": f.name, "url": u, "source": source_label})
 
-    audio_plan = _load_json(ep_dir / "audio_plan.json")
+    audio_plan = {}
+    for _ap_name in ("audio_plan.json", "voice_plan.json", "mix_plan.json"):
+        _part = _load_json(ep_dir / _ap_name)
+        if isinstance(_part, dict):
+            if _ap_name == "voice_plan.json" and "voices" not in _part:
+                audio_plan.setdefault("voices", {}).update(_part)
+            else:
+                if isinstance(_part.get("voices"), dict):
+                    audio_plan.setdefault("voices", {}).update(_part["voices"])
+                for _k, _v in _part.items():
+                    if _k != "voices":
+                        audio_plan[_k] = _v
+    audio_plan = audio_plan or None
     if isinstance(audio_plan, dict):
         refs: list[tuple[str, str]] = []
         if isinstance(audio_plan.get("bgm"), str):
@@ -1872,7 +1884,7 @@ def render_viewer(
         "lore_sections": lore_sections,
         "direction": _load_json(ep_dir / "direction.json"),
         "media_sources": _collect_media_sources(proj_dir, ep_dir),
-        "script": _read_text(ep_dir / "script.md"),
+        "script": _read_text(ep_dir / "script.md") or _read_text(ep_dir / "compiled_script.md"),
         "scenes": _collect_scenes(ep_dir),
         "cast_groups": cast_groups,
         "set_groups": set_groups,
