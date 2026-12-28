@@ -774,6 +774,29 @@ print('{}')
         s_ass.write_text(json.dumps(dict(id=s_ok["id"], verdict="PASS", evidence={k: f"Checked {k} ok" for k in s_ok["criteria"]})), encoding="utf-8")
         assert json.loads(cli_guard("assess", "script", s_ass))["status"] == "PASS"
 
+        # R10d. Unreadable global providers.json / preferences.json must fail loudly instead of silently falling back
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            from viral_video.storage.registry import read as reg_read
+
+            guard_providers = guard_cfg / "providers.json"
+            guard_prefs = guard_cfg / "preferences.json"
+            guard_prefs.write_text(json.dumps(dict(quality=dict(reviewer="agent"))), encoding="utf-8")
+            assert reg_read(guard_cfg / "missing_nonexistent.json", {"fallback": True}) == {"fallback": True}
+            try:
+                os.chmod(guard_providers, 0)
+                os.chmod(guard_prefs, 0)
+                for cmd_args in (("check",), ("models",), ("resume",)):
+                    err_msg = cli_guard(*cmd_args, fail=True)
+                    assert "Cannot read global providers config" in err_msg, (cmd_args, err_msg)
+                try:
+                    reg_read(guard_prefs, {})
+                    raise AssertionError("Expected PermissionError for unreadable preferences.json")
+                except PermissionError as exc:
+                    assert "Cannot read JSON file" in str(exc)
+            finally:
+                os.chmod(guard_providers, 0o644)
+                os.chmod(guard_prefs, 0o644)
+
         # R11. Auto-viewer refreshes silently at visual milestones, syncs shot status, and renders all 15 sections cleanly
         viewer_path = ep / "viewer.html"
         viewer_path.unlink(missing_ok=True)

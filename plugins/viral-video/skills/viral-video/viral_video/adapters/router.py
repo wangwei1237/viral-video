@@ -40,7 +40,16 @@ _AGENT_STAGES = frozenset({"review", "continuity", "text", "search", *CREATIVE_S
 
 def _load_config() -> dict[str, Any]:
     p = settings.providers_file()
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except PermissionError as exc:
+        raise PermissionError(
+            f"Cannot read global providers config '{p}': {exc}. "
+            "Grant read access to the config directory in your terminal sandbox, "
+            "retry outside the sandbox, or point VIRAL_CONFIG_DIR / VIRAL_PROVIDERS_FILE to a readable path."
+        ) from exc
 
 
 def _profiles_and_config() -> tuple[dict[str, ModelProfile], dict[str, Any]]:

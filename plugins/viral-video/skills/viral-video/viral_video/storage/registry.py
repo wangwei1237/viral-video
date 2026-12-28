@@ -26,7 +26,12 @@ def sha(path: Path | str) -> str:
 
 def read(path: Path | str, default: Any = None) -> Any:
     p = Path(path)
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default
+    except PermissionError as exc:
+        raise PermissionError(f"Cannot read JSON file '{p}': {exc}") from exc
 
 
 def write(path: Path | str, value: Any) -> None:
