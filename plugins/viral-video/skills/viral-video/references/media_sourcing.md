@@ -68,7 +68,10 @@
 
 ## 四、本地入库与显式降级规则（Fallback）
 
-1. **统一本地校验与入库**：无论通过 Web Search、浏览器还是 Computer Use 下载，均必须使用 `"$R" "$P" media image|video|audio|frame` 校验分辨率与解码、适配目标宽高比（横屏人物/合影进竖屏优先 `--fit contain` 防裁脸），归档到 `cast/`、`movie-set/`、`props/` 并运行 `"$R" "$P" scaffold manifests`（或 `--register-shot` 直剪入轨）。
+1. **统一本地校验与入库**：无论通过 Web Search、浏览器还是 Computer Use 下载，均必须经本地媒体工具校验分辨率与解码、适配目标宽高比后再归档或入轨：
+   - **真实照片**：`"$R" "$P" media image <源> <输出> --plan "$PLAN" --fit cover|contain`（横屏人物/合影进竖屏优先 `contain` 模糊底衬防裁脸），归档入 `cast/<人物>/`、`movie-set/<场景-光态>/`、`props/<道具-状态>/` 并执行 `"$R" "$P" scaffold manifests`；真实人物禁用 AI 修图改脸。单图运镜使用 `"$R" "$P" motion`（见 [操作手册](operations.md)），正常速度连播审查抖动与连续照片预警。
+   - **真实视频**：`"$R" "$P" media video <源> <输出.mp4> --start <秒> --duration <秒>`；加 `--mode ref` 供分镜 `ref_videos` 参考动作/运镜，加 `--mode clip --plan "$PLAN" --register-shot <shot_id> --episode-dir projects/$P/episode-001` 直接注册成镜；抽高清关键帧用 `"$R" "$P" media frame`。
+   - **真实音频**：`"$R" "$P" media audio <源> <输出.wav|.mp3> --start <秒> --duration <秒> --trim-silence` 提取干净片段，写入 `cast/<角色>/voice.mp3`、`ref_audios` 或直接混音。
 2. **显式降级条件（`strategy: "ai_fallback"`）**：仅当满足以下任一真实障碍时才允许降级为 AI 生成：
    - 经多源（至少 2 个不同来源 / 2 组有效检索，含必要的浏览器检索尝试）仍找不到无水印、无明显侵权风险且短边 ≥480px 的清晰实材；
    - 所需特定视角/状态（如同一主体连续多表情、同一地标极端天气特定角度）确无合格实拍留存，且纯实拍无法支撑叙事；
