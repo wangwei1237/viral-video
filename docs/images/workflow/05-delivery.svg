@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">后期与交付｜从合格镜头到双版成片</title>
+<rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
+<rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">05    /    后期与交付｜从合格镜头到双版成片</text>
+<text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">先完成同一份无字母版，再校准时间轴、制作字幕与检查整片。重新剪辑时使用新的交付目录。</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.6</text>
+<rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   editing</text>
+<text x="139" y="258.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">剪辑与混音</text>
+<rect x="271.0" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">确认镜头版本</text>
+<text x="448.33333333333337" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按场景与入出点拼接</text>
+<text x="448.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">stitch</text>
+<rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">动作和视线匹配</text>
+<text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按台词跨切声音，保留反应</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">复用配音，人声处压低音乐</text>
+<polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">输出无字母版</text>
+<text x="1233.6666666666667" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留镜头位置与时长映射</text>
+<text x="1233.6666666666667" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">母版 MP4 + .shots.json</text>
+<polyline points="1021.3333333333335,230 1053.3333333333335,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,230.0 1044.0,235.7 1044.0,224.3" fill="#006d61"/>
+<rect x="28" y="329" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="329" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="382.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">B   /   时间轴</text>
+<text x="139" y="427.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">对齐声音与画面</text>
+<polyline points="139,300 139,327" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,327.0 133.3,317.6 144.7,317.6" fill="#006d61"/>
+<rect x="271.0" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">run timeline</text>
+<text x="448.33333333333337" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">根据实际镜长和语音校时</text>
+<text x="448.33333333333337" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">timeline.json</text>
+<rect x="663.6666666666667" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">run subtitle</text>
+<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按语义断句，检查画面遮挡</text>
+<text x="841.0000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">无字作品记录无字幕决定</text>
+<polyline points="628.6666666666667,399 660.6666666666667,399" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,399.0 651.3,404.7 651.3,393.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">quality 整片复核</text>
+<text x="1233.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对事实、节奏、黑帧与静音</text>
+<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按时间码提交摄影证据</text>
+<polyline points="1021.3333333333335,399 1053.3333333333335,399" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,399.0 1044.0,404.7 1044.0,393.3" fill="#006d61"/>
+<rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   delivery</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">导出与整理</text>
+<polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
+<rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="456.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">发行版 final.mp4</text>
+<text x="456.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按计划使用一种字幕渲染器</text>
+<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查字幕、标注和安全区域</text>
+<rect x="655.6666666666667" y="511" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">无字版 final_clean.mp4</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">不烧录字幕、标题或后期标签</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">无字幕时两版内容相同</text>
+<rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">独立交付材料</text>
+<text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">封面、平台文案、来源和报告</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">附剧本、分镜、字幕与时间轴</text>
+<rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   最终审计</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">确认交付</text>
+<polyline points="139,638 139,665" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,665.0 133.3,655.6 144.7,655.6" fill="#006d61"/>
+<rect x="271.0" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">verify</text>
+<text x="448.33333333333337" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对分辨率、时长及编码</text>
+<text x="448.33333333333337" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">确认文件可解码</text>
+<rect x="663.6666666666667" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">finish delivery</text>
+<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">提交双版成片及配套材料</text>
+<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">复核完整性与素材授权</text>
+<polyline points="628.6666666666667,737 660.6666666666667,737" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,737.0 651.3,742.7 651.3,731.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">audit</text>
+<text x="1233.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">确认 accepted 为 true</text>
+<text x="1233.6666666666667" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">交付链接，不自动发布</text>
+<polyline points="1021.3333333333335,737 1053.3333333333335,737" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,737.0 1044.0,742.7 1044.0,731.3" fill="#006d61"/>
+<rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
+<text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">字幕遮挡 → B。混音或剪点问题 → A。原片瑕疵 → 04。事实错误 → 回证据源修正后逐段复核。</text>
+<rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
+<text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
+<text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">交付双版视频和配套材料；注明实拍、生成、替代素材及未能验证的项目。审片页可追溯各阶段。</text>
+</svg>

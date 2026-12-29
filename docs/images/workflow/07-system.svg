@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">执行架构｜谁做决定，谁执行，进度存在哪里</title>
+<rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
+<rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">07    /    执行架构｜谁做决定，谁执行，进度存在哪里</text>
+<text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">从上到下看一次任务的执行方向。底部的生产记录会反馈给调度器，支持检查进度、局部返工与恢复。</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.6</text>
+<rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   创作层</text>
+<text x="139" y="258.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">用户与宿主代理</text>
+<rect x="271.0" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">用户</text>
+<text x="448.33333333333337" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">给选题、约束和可用素材</text>
+<text x="448.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">必要时指定模型或分段确认</text>
+<rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">宿主 Agent</text>
+<text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按技能与模式包选择叙事和摄影</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">调用外部模型时复核产物</text>
+<polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">统一命令入口</text>
+<text x="1233.6666666666667" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">scripts/viral</text>
+<text x="1233.6666666666667" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">区分正式制作和独立预览</text>
+<polyline points="1021.3333333333335,230 1053.3333333333335,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,230.0 1044.0,235.7 1044.0,224.3" fill="#006d61"/>
+<rect x="28" y="329" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="329" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="382.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">B   /   调度层</text>
+<text x="139" y="427.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">判断下一步</text>
+<polyline points="139,300 139,327" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,327.0 133.3,317.6 144.7,317.6" fill="#006d61"/>
+<rect x="271.0" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">流程定义</text>
+<text x="448.33333333333337" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">主模式 workflow.json</text>
+<text x="448.33333333333337" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">分集可增加无环前置依赖</text>
+<rect x="663.6666666666667" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">任务编排与模型选择</text>
+<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">读取就绪阶段、配置与预算</text>
+<text x="841.0000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按依赖链组织镜头任务</text>
+<polyline points="628.6666666666667,399 660.6666666666667,399" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,399.0 651.3,404.7 651.3,393.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">验收与恢复</text>
+<text x="1233.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按输入签名和凭据判断有效性</text>
+<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">返回状态、证据要求和预警</text>
+<polyline points="1021.3333333333335,399 1053.3333333333335,399" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,399.0 1044.0,404.7 1044.0,393.3" fill="#006d61"/>
+<rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   执行层</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">按任务分配</text>
+<polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
+<rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="456.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">创作与编译</text>
+<text x="456.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">剧本、场景、资产与分镜</text>
+<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">编译镜头，复核连续性</text>
+<rect x="655.6666666666667" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">模型适配器</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按实际配置调用图像、视频</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">配音、文本或审片服务</text>
+<rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">本地媒体工具</text>
+<text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">Pillow、FFmpeg、FFprobe</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">处理照片、剪辑、字幕和验证</text>
+<rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   记录层</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">保存与查看</text>
+<polyline points="139,638 139,665" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,665.0 133.3,655.6 144.7,655.6" fill="#006d61"/>
+<rect x="271.0" y="680" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="456.33333333333337" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">生产账本 production.db</text>
+<text x="456.33333333333337" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">任务、预算、凭据和历史</text>
+<text x="456.33333333333337" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">状态文件为导出快照</text>
+<rect x="655.6666666666667" y="680" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">文件与调用日志</text>
+<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">镜头版本、来源、模型调用记录</text>
+<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">status 查看进度，cost 看用量</text>
+<rect x="1040.3333333333335" y="680" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="1225.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">离线审片 viewer.html</text>
+<text x="1225.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">浏览分镜、镜头和交付物</text>
+<text x="1225.6666666666667" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">最终交付以验收和审计为准</text>
+<rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
+<text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">中断或改稿 → 读取账本及任务状态 → resume 回到 B。存在远程任务时先找回结果，避免重复提交。</text>
+<rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
+<text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
+<text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">这是运行职责示意。模式决定阶段依赖，创作与媒体工具生成产物，质量检查决定是否允许继续。</text>
+</svg>

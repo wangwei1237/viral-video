@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">选题与创意｜把一句话变成可执行计划</title>
+<rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
+<rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">01    /    选题与创意｜把一句话变成可执行计划</text>
+<text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">起点是一个选题。用户指定的时长、分辨率、预算、模型与禁用项优先；只有缺少选题才需要追问。</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.6</text>
+<rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   输入</text>
+<text x="139" y="258.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">明确任务</text>
+<rect x="271.0" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">接收选题与约束</text>
+<text x="448.33333333333337" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留原文，附件作素材</text>
+<text x="448.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">initialPrompt.md</text>
+<rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">检查工具与模型</text>
+<text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">识别依赖和有效配置</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">check → models</text>
+<polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">初始化项目和分集</text>
+<text x="1233.6666666666667" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">记录世界观与共用设定</text>
+<text x="1233.6666666666667" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">scaffold episode --init</text>
+<polyline points="1021.3333333333335,230 1053.3333333333335,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,230.0 1044.0,235.7 1044.0,224.3" fill="#006d61"/>
+<rect x="28" y="329" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="329" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="382.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">B   /   初研</text>
+<text x="139" y="427.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">回答三个问题</text>
+<polyline points="139,300 139,327" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,327.0 133.3,317.6 144.7,317.6" fill="#006d61"/>
+<rect x="271.0" y="342" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="456.33333333333337" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">为谁讲？</text>
+<text x="456.33333333333337" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">目标观众已知什么</text>
+<text x="456.33333333333337" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">前三秒想让谁留下</text>
+<rect x="655.6666666666667" y="342" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="841.0000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">什么可信？</text>
+<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对事实、日期和出处</text>
+<text x="841.0000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留来源与授权记录</text>
+<rect x="1040.3333333333335" y="342" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
+<text x="1225.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">能否做出来？</text>
+<text x="1225.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">评估素材、画幅与时长</text>
+<text x="1225.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">模型能力和费用是否合适</text>
+<rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   选优</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">比较创意</text>
+<polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
+<rect x="271.0" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">至少三个不同角度</text>
+<text x="448.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">改变叙事顺序或观察视角</text>
+<text x="448.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">剔除失实和不可实现的方案</text>
+<rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">评估吸引力与可行性</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">看主题、开头、信息、视觉</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">情绪、留存、分享与执行</text>
+<polyline points="628.6666666666667,568 660.6666666666667,568" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">选模式，再定风格</text>
+<text x="1233.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">一个主模式，最多两个辅助</text>
+<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">辅助只影响指定段落</text>
+<polyline points="1021.3333333333335,568 1053.3333333333335,568" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,568.0 1044.0,573.7 1044.0,562.3" fill="#006d61"/>
+<rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   落盘</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">启动调度</text>
+<polyline points="139,638 139,665" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,665.0 133.3,655.6 144.7,655.6" fill="#006d61"/>
+<rect x="271.0" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">写创意计划</text>
+<text x="448.33333333333337" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">时长、画幅、声音、字幕</text>
+<text x="448.33333333333337" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">creative_plan.json</text>
+<rect x="663.6666666666667" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">校验风格与计划</text>
+<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">用户点名模型优先于全局配置</text>
+<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">style → plan</text>
+<polyline points="628.6666666666667,737 660.6666666666667,737" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,737.0 651.3,742.7 651.3,731.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">加载主模式依赖</text>
+<text x="1233.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">读取验收要求和就绪阶段</text>
+<text x="1233.6666666666667" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">workflow → criteria → resume</text>
+<polyline points="1021.3333333333335,737 1053.3333333333335,737" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,737.0 1044.0,742.7 1044.0,731.3" fill="#006d61"/>
+<rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
+<text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">查不到依据就缩小陈述范围。计划超限先改规格或镜头方案；外部委托需保留模型调用记录。</text>
+<rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
+<text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
+<text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">创意计划就绪 → 02 主模式分流。所有模式均有初研，独立的调研验收按模式配置执行。</text>
+</svg>

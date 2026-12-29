@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">制作与审片｜不同来源，统一验收</title>
+<rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
+<rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">04    /    制作与审片｜不同来源，统一验收</text>
+<text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">逐镜选一路，同一成片可以混用三路。独立链之间可并发，链内后一镜需等待前一镜的尾帧。</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.6</text>
+<rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   逐镜选材</text>
+<text x="139" y="258.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">确定制作路径</text>
+<rect x="271.0" y="173" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="456.33333333333337" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">AI 生成</text>
+<text x="456.33333333333337" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按估价时的筛选条件提交</text>
+<text x="456.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">render --plan-id → judge</text>
+<rect x="655.6666666666667" y="173" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">真实视频</text>
+<text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">选择入出点、裁切与适配</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">media video → 登记 → review</text>
+<rect x="1040.3333333333335" y="173" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="1225.6666666666667" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">真实照片</text>
+<text x="1225.6666666666667" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">校正构图、锚点或分层视差</text>
+<text x="1225.6666666666667" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">motion → 检测 → 登记 → review</text>
+<rect x="28" y="329" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="329" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="382.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">B   /   各查各项</text>
+<text x="139" y="427.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">制作与自检</text>
+<polyline points="139,300 139,327" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,327.0 133.3,317.6 144.7,317.6" fill="#006d61"/>
+<rect x="271.0" y="342" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="456.33333333333337" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">AI 任务按依赖分组</text>
+<text x="456.33333333333337" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">链一 A1 → A2 → A3</text>
+<text x="456.33333333333337" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">链二 B1 → B2，可与链一并发</text>
+<rect x="655.6666666666667" y="342" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="841.0000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">实拍核对素材依据</text>
+<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">来源、地点、日期、裁切与水印</text>
+<text x="841.0000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">不以无关画面代替事件证据</text>
+<rect x="1040.3333333333335" y="342" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="1225.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">照片核对连续帧</text>
+<text x="1225.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">误差超过 0.8 像素记一次跳变</text>
+<text x="1225.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">至少 3 次且占比达 8% 则拒绝</text>
+<rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   汇合</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">逐镜连播</text>
+<polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
+<rect x="271.0" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">核对实际画面</text>
+<text x="448.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按镜号和时间核对焦点与停点</text>
+<text x="448.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查口型、遮挡、抖动与变形</text>
+<rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">检查相邻镜头</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">审视线、动作方向和反应时机</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核查同运镜、长照片预警</text>
+<polyline points="628.6666666666667,568 660.6666666666667,568" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">汇总审核结果</text>
+<text x="1233.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">每镜都需 ACCEPT</text>
+<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">status → 提交审片记录</text>
+<polyline points="1021.3333333333335,568 1053.3333333333335,568" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,568.0 1044.0,573.7 1044.0,562.3" fill="#006d61"/>
+<rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   按模式</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">进入剪辑前</text>
+<polyline points="139,638 139,665" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="139.0,665.0 133.3,655.6 144.7,655.6" fill="#006d61"/>
+<rect x="271.0" y="680" width="563.0" height="114" rx="12" fill="#edf4fd"/>
+<text x="552.5" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">纪录片与科普</text>
+<text x="552.5" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">声音设计与事实复核并行，二者通过再合流</text>
+<text x="552.5" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">对照画面、解说、数字和出处，核实同期声与配乐</text>
+<rect x="848.0" y="680" width="563.0" height="114" rx="12" fill="#edf4fd"/>
+<text x="1129.5" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">短剧、电影、广告、氛围</text>
+<text x="1129.5" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">已有声音方案，按计划使用原声、配音或环境声</text>
+<text x="1129.5" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">确认已有合格镜头与实际音轨映射</text>
+<rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
+<text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">审核拒绝 → 重做问题镜头并复查衔接。远程状态未知 → 先 recover 原任务，未确认失败不重投。</text>
+<rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
+<text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
+<text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">镜头全部通过且模式前置项完成 → 05。原始片段、任务号、版本与审核依据随项目保存。</text>
+</svg>

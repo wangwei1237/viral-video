@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">剧本与筹备｜同一选题，六种生产路径</title>
+<rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
+<rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">02    /    剧本与筹备｜同一选题，六种生产路径</text>
+<text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">整片选择一条主路径。A 分别指向 B、C、D，绿色框内的同层任务可以并行，必须全部通过才能继续。</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.6</text>
+<rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   选一路</text>
+<text x="139" y="258.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">进入主模式</text>
+<rect x="271.0" y="173" width="274.5" height="114" rx="12" fill="#edf4fd"/>
+<text x="408.25" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">短剧</text>
+<text x="408.25" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">创意定稿 → 剧本</text>
+<text x="408.25" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">进入 B</text>
+<rect x="559.5" y="173" width="274.5" height="114" rx="12" fill="#edf4fd"/>
+<text x="696.75" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">电影、商业广告</text>
+<text x="696.75" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">调研与创意并行 → 剧本</text>
+<text x="696.75" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">进入 B</text>
+<rect x="848.0" y="173" width="274.5" height="114" rx="12" fill="#edf4fd"/>
+<text x="985.25" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">纪录片、科普</text>
+<text x="985.25" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">调研 → 核实事实与创意并行</text>
+<text x="985.25" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">进入 C</text>
+<rect x="1136.5" y="173" width="274.5" height="114" rx="12" fill="#edf4fd"/>
+<text x="1273.75" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">氛围短片</text>
+<text x="1273.75" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">创意定稿</text>
+<text x="1273.75" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">进入 D</text>
+<rect x="28" y="329" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="329" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="382.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">B   /   五项并行</text>
+<text x="139" y="427.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">剧情与广告</text>
+<polyline points="28,230 12,230 12,399 28,399" fill="none" stroke="#006d61" stroke-width="2"/>
+<polygon points="28.0,399.0 18.6,404.7 18.6,393.3" fill="#006d61"/>
+<rect x="271.0" y="342" width="216.8" height="114" rx="12" fill="#dcf4ec"/>
+<text x="379.4" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">角色</text>
+<text x="379.4" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">外形与服装</text>
+<text x="379.4" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">cast/</text>
+<rect x="501.8" y="342" width="216.8" height="114" rx="12" fill="#dcf4ec"/>
+<text x="610.2" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">场景</text>
+<text x="610.2" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">空间轴线与光向</text>
+<text x="610.2" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">movie-set/</text>
+<rect x="732.6" y="342" width="216.8" height="114" rx="12" fill="#dcf4ec"/>
+<text x="841.0" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">道具</text>
+<text x="841.0" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">结构与使用状态</text>
+<text x="841.0" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">props/</text>
+<rect x="963.4000000000001" y="342" width="216.8" height="114" rx="12" fill="#dcf4ec"/>
+<text x="1071.8000000000002" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">配音</text>
+<text x="1071.8000000000002" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">原声或试配</text>
+<text x="1071.8000000000002" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">测量语句时长</text>
+<rect x="1194.2" y="342" width="216.8" height="114" rx="12" fill="#dcf4ec"/>
+<text x="1302.6000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">声音</text>
+<text x="1302.6000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">音乐与音效</text>
+<text x="1302.6000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">设定对白避让</text>
+<rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   串行</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">纪录片与科普</text>
+<polyline points="28,230 12,230 12,568 28,568" fill="none" stroke="#006d61" stroke-width="2"/>
+<polygon points="28.0,568.0 18.6,573.7 18.6,562.3" fill="#006d61"/>
+<rect x="271.0" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">按事实编写剧本</text>
+<text x="448.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">逐句确定证据和可见内容</text>
+<text x="448.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">script.md</text>
+<rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">试配并测量停顿</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">用实测语音安排镜长</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">voice_plan.json</text>
+<polyline points="628.6666666666667,568 660.6666666666667,568" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">进入 03 分镜</text>
+<text x="1233.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">之后准备素材，科普另做图示</text>
+<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">审片后再做声音与事实复核</text>
+<polyline points="1021.3333333333335,568 1053.3333333333335,568" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,568.0 1044.0,573.7 1044.0,562.3" fill="#006d61"/>
+<rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   两项并行</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">氛围短片</text>
+<polyline points="28,230 12,230 12,737 28,737" fill="none" stroke="#006d61" stroke-width="2"/>
+<polygon points="28.0,737.0 18.6,742.7 18.6,731.3" fill="#006d61"/>
+<rect x="271.0" y="680" width="563.0" height="114" rx="12" fill="#dcf4ec"/>
+<text x="552.5" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">场景设计</text>
+<text x="552.5" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">安排光色、构图和可见的状态变化</text>
+<text x="552.5" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">例如窗上密集雨滴逐渐变稀</text>
+<rect x="848.0" y="680" width="563.0" height="114" rx="12" fill="#dcf4ec"/>
+<text x="1129.5" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#006d61">声音设计</text>
+<text x="1129.5" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">用环境声、静默和余韵确定切点</text>
+<text x="1129.5" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">没有独立的剧本验收阶段</text>
+<rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
+<text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">只执行 A 指向的 B、C 或 D。台词过长就改稿复测；资产不一致则修对应角色、场景或道具。</text>
+<rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
+<text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
+<text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">所选路径通过 → 03。建资产前记录图像、视频与声音来源，优先使用用户附件及有权使用的实拍。</text>
+</svg>

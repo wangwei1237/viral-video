@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">验收与返工｜系统如何决定继续、重做或停止</title>
+<rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
+<rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">06    /    验收与返工｜系统如何决定继续、重做或停止</text>
+<text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">适用于 01–05 的正式验收。工作流的依赖关系保持无环，返工时由系统重新判断哪些产物已经失效。</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.6</text>
+<rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   准备</text>
+<text x="139" y="258.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">找到就绪工作</text>
+<rect x="271.0" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="448.33333333333337" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">resume</text>
+<text x="448.33333333333337" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">读取已通过记录和有效输入</text>
+<text x="448.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">同层独立工作可并行</text>
+<rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">criteria</text>
+<text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查看阶段、模式和风格要求</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">六个环节另需摄影证据</text>
+<polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
+<rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
+<text x="1233.6666666666667" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">finish</text>
+<text x="1233.6666666666667" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">提交实际产物，读取状态</text>
+<text x="1233.6666666666667" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">证据齐备可合并 --assess</text>
+<polyline points="1021.3333333333335,230 1053.3333333333335,230" fill="none" stroke="#006d61" stroke-width="3"/>
+<polygon points="1053.3,230.0 1044.0,235.7 1044.0,224.3" fill="#006d61"/>
+<rect x="28" y="329" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="329" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="382.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">B   /   证据</text>
+<text x="139" y="427.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">待审与放行</text>
+<polyline points="28,230 12,230 12,399 28,399" fill="none" stroke="#006d61" stroke-width="2"/>
+<polygon points="28.0,399.0 18.6,404.7 18.6,393.3" fill="#006d61"/>
+<rect x="271.0" y="342" width="563.0" height="114" rx="12" fill="#edf4fd"/>
+<text x="552.5" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">PENDING  待补证据</text>
+<text x="552.5" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">看原图、连播、试听，逐条答复预警</text>
+<text x="552.5" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">assess → 读取下一状态</text>
+<rect x="848.0" y="342" width="563.0" height="114" rx="12" fill="#edf4fd"/>
+<text x="1129.5" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">PASS  已通过</text>
+<text x="1129.5" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保存本阶段凭据 → resume</text>
+<text x="1129.5" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">同层全部通过后解锁下游</text>
+<rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   异常</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">按状态处理</text>
+<polyline points="28,230 12,230 12,568 28,568" fill="none" stroke="#006d61" stroke-width="2"/>
+<polygon points="28.0,568.0 18.6,573.7 18.6,562.3" fill="#006d61"/>
+<rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#fff0df"/>
+<text x="456.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">REWORK  内容问题</text>
+<text x="456.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">定位镜号或源文件 → 修复</text>
+<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">从最早失效项回到 A</text>
+<rect x="655.6666666666667" y="511" width="370.6666666666667" height="114" rx="12" fill="#fff0df"/>
+<text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">ERROR  工具故障</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">修配置或恢复工具后重试</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">不重置返工计数</text>
+<rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#fff0df"/>
+<text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">ESCALATED  停止自动重试</text>
+<text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留候选，报告未解决项</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">每阶段最多自动返工两轮</text>
+<rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
+<rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
+<text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   示例</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">确定重做范围</text>
+<rect x="271.0" y="680" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="456.33333333333337" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">仅修改字幕样式</text>
+<text x="456.33333333333337" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">从字幕预览和导出开始检查</text>
+<text x="456.33333333333337" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留合格的原镜头</text>
+<rect x="655.6666666666667" y="680" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">更换混音或剪点</text>
+<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">从母版合成开始复核</text>
+<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">重新校准时间轴与字幕</text>
+<rect x="1040.3333333333335" y="680" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
+<text x="1225.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">修改场景动作</text>
+<text x="1225.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">从分镜源文件开始重编</text>
+<text x="1225.6666666666667" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">复查动作衔接与受影响镜头</text>
+<rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
+<text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">阶段返工次数与渲染提交预算分别计算。每镜每种输入最多两轮提交；远程超时先查任务号。</text>
+<rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
+<text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
+<text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">按当前验收单逐项取证。批准后继续原流程，最后仍需核对全部交付物和 audit 结果。</text>
+</svg>
