@@ -18,16 +18,16 @@
 
 ## 镜头执行与恢复
 
-1. `compile` 从 `scenes/` 编译并按产物指纹复核，输入未变时自动复用；合并场景稿写入 `compiled_script.md`，若 `script.md` 已存在则保留原定稿剧本不覆盖。可在 `creative_plan.json` 设置 `max_ai_seconds` 限制累计预留的 AI 镜头秒数（含返工，非真实账单）；随时运行 `"$R" "$P" cost` 查看基于 `logs/model_calls.jsonl` 真实用量的分模型/分阶段耗时与参考费用汇总。
+1. 默认只做本地编译和检查。需要外部连续性审查时显式用 `compile --with-continuity`。`compile` 从 `scenes/` 编译并按产物指纹复核，输入未变时自动复用；合并场景稿写入 `compiled_script.md`，若 `script.md` 已存在则保留原定稿剧本不覆盖。可在 `creative_plan.json` 设置 `max_ai_seconds` 限制累计预留的 AI 镜头秒数（含返工，非真实账单）；随时运行 `"$R" "$P" cost` 查看基于 `logs/model_calls.jsonl` 真实用量的分模型/分阶段耗时与参考费用汇总。
 2. 用 `status` 读取 `production_report.json`（含 `cost_summary` / `fees`）、模型日志与 `production_state.json` 恢复进度。用 `judge` 审核待定的 AI 镜头。已有成片显示 `UNTRACKED` 或 `STALE` 时，确认内容、引用、审核及版本均符合后执行 `adopt 镜头ID "核查依据"`，否则定向重制。
 3. `media` 或 `motion` 的 `--register-shot` 只产生待审本地候选，每次使用新输出路径。检查首中尾帧、转场、音频、来源、裁切、水印和画质后执行 `review S01-001 1 8.5 "具体依据"`（镜头 ID、当前版本、实际分数、备注；7分以下退回，未验不得填分）。
-4. `render --dry-run`（或 `estimate`）核对执行清单。`render` 默认只提交 `NEW`；`--failed-only` 只重试已核查失败的镜头；`--shot ID --retry` 显式返工；`--rejected-only` 针对 `REJECT`。每镜每种输入最多两轮提交预算。`UNRESOLVED` 有远程编号时先执行 `recover 镜头ID` 取回原任务并用 `judge` 审核；未取得编号时，确认无在途任务再执行 `resolve-task ID "任务号与结果"`。超时不得直接重投。
-5. 所有来源共用 `stitch` 和 `.shots.json`。旁白优先复用指定音轨，缺失时依照 `speech` 服务、音色、模型、语速和台词自动合成并缓存于 `speech-cache/`。可加 `--crossfade 0.2` 做音画叠化。推荐将配音映射与音乐混音拆分为 **`E/voice_plan.json`**（`voice` 阶段产出，`{"voices":{"S01-001":"/绝对路径/voice.wav"}}`）与 **`E/mix_plan.json`**（`sound` 阶段产出，修改 BGM/音效不会失效上游 `voice` 凭据），同时完全向后兼容传统 `E/audio_plan.json`（合并优先级 `audio_plan.json < voice_plan.json < mix_plan.json`）。`mix_plan.json` 原生支持动态 BGM 控制与响度归一化：`{"bgm":"/绝对路径/music.wav","bgm_gain":0.14,"mute_shots":["S01-003"],"mute_windows":[[10.0,14.5]],"mute_fade_s":0.6,"duck_on_speech":true,"duck_gain":0.45,"fade_in_s":0.5,"fade_out_s":1.2,"loudnorm":true,"effects":[{"file":"/绝对路径/hit.wav","time":1.2,"gain":0.6}]}`。`voices` 替换原声，未指定的对白保留。
+4. `render --dry-run`（或 `estimate`）核对执行清单。实际提交须用相同筛选参数和 `render --plan-id ID`，重试须重新预估。默认由 Agent 审片，委托服务时预估和执行均加 `--with-review`。`render` 默认只提交 `NEW`；`--failed-only` 只重试已核查失败的镜头；`--shot ID --retry` 显式返工；`--rejected-only` 针对 `REJECT`。每镜每种输入最多两轮提交预算。`UNRESOLVED` 有远程编号时先执行 `recover 镜头ID` 取回原任务并用 `judge` 审核；未取得编号时，确认无在途任务再执行 `resolve-task ID "任务号与结果"`。超时不得直接重投。
+5. 所有来源共用 `stitch` 和 `.shots.json`。旁白优先复用指定音轨，无缓存时停止，只有显式执行 `stitch --synthesize-missing` 才依照 `speech` 服务、音色、模型、语速和台词合成并缓存于 `speech-cache/`。可加 `--crossfade 0.2` 做音画叠化。推荐将配音映射与音乐混音拆分为 **`E/voice_plan.json`**（`voice` 阶段产出，`{"voices":{"S01-001":"/绝对路径/voice.wav"}}`）与 **`E/mix_plan.json`**（`sound` 阶段产出，修改 BGM/音效不会失效上游 `voice` 凭据），同时完全向后兼容传统 `E/audio_plan.json`（合并优先级 `audio_plan.json < voice_plan.json < mix_plan.json`）。`mix_plan.json` 原生支持动态 BGM 控制与响度归一化：`{"bgm":"/绝对路径/music.wav","bgm_gain":0.14,"mute_shots":["S01-003"],"mute_windows":[[10.0,14.5]],"mute_fade_s":0.6,"duck_on_speech":true,"duck_gain":0.45,"fade_in_s":0.5,"fade_out_s":1.2,"loudnorm":true,"effects":[{"file":"/绝对路径/hit.wav","time":1.2,"gain":0.6}]}`。`voices` 替换原声，未指定的对白保留。
 6. `stitch` 前再次运行 `status` 确认全部镜头为 `ACCEPT`。混剪默认输出 `final/viral-master.mp4`（纯 AI 无外挂音轨时为 `<P>-<EP>.mp4`）及同名 `.shots.json`，可用 `--out` 指定新路径。字幕修改只重做后期预览与导出，换音轨只重跑合成与后续。
 
 ## AI 审核与后期交付
 
-`compile` 后若 `continuity.json` 为 `PENDING`，由宿主 Agent 完整阅读 `continuity_prompt.txt` 执行时空与动作连续性核查并在验收证据中记录。`render` 后运行 `status`，检查 `clips/<ID>-verN.mp4`、首中尾帧、完整音画并对照 `craft/review_rubric.md` 六维标准评分。`RETRY_REVIEW` 若为生成成功待审，执行 `judge S01-001 1 8.5 "具体证据"`（低于 7 分或任一单维 ≤5 分退回重制）。`review` 只用于本地注册素材。`status` 全部 `ACCEPT` 后才进入 `stitch`。
+`compile` 后若 `continuity.json` 为 `PENDING`，由宿主 Agent 完整阅读 `continuity_prompt.txt` 执行时空与动作连续性核查并在验收证据中记录。`render` 后运行 `status`，核对技术结果后提交 `finish render` 并验收，检查 `clips/<ID>-verN.mp4`、首中尾帧、完整音画并对照 `craft/review_rubric.md` 六维标准评分。`RETRY_REVIEW` 若为生成成功待审，执行 `judge S01-001 1 8.5 "具体证据"`（低于 7 分或任一单维 ≤5 分退回重制）。`review` 只用于本地注册素材。`status` 全部 `ACCEPT` 后才进入 `stitch`。
 
 每轮后期使用新交付目录，按 `production.md` 完成 `run timeline 母版`、`run subtitle 母版`、字幕预览（ASS 路径）与 `run delivery 母版`。覆盖项目所有要求后再执行 `finish delivery final.mp4 final_clean.mp4`。`gate check <stage>` 为统一质量引擎的只读视图，与 `resume` / `audit` 保持一致。
 

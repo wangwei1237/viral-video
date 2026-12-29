@@ -1,5 +1,7 @@
 # 模型架构：Adapter → Provider → Model 三层解耦与自主选型
 
+服务配置只指定路由。连续性复核、渲染附带审片、混剪补配音和外部修复建议均须按[架构与控制权](architecture.md)显式委托。审片失败后由 Agent 决定下一步，不自动撤销指定模型重试。
+
 模型执行子系统采用严格自上而下的三层树状结构，同层模块零互调：
 
 1. **Modality Adapter 层（模态契约适配层：`viral_video/adapters/{router,video,multimodal,review}.py`）**
@@ -95,7 +97,7 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 
 创意与剧情类阶段解析优先级（**用户本次指定 > 全局配置 > 项目兜底 > 内置默认**）：单次 `--provider`/`--model`（或 `request.json` 的 `provider`/`model`）> 环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）> 经 `initialPrompt.md` 校验的 `user_overrides[stage]` > 用户全局 `providers.json` 的 `defaults[stage|text]` > 项目 `E/production_plan.json` 的 `services[stage|text]` / `creative_plan.json` 的 `creative_models` > 内置默认 `agent`。
 
-视频模型解析优先级：单镜显式 `select`（`models[shot_id]`）> 环境变量 `VIRAL_VIDEO_MODEL` / 经 `initialPrompt.md` 校验的 `user_overrides.video` > 用户全局 `providers.json` 的 `defaults.video` > 项目 `E/production_plan.json` 的 `video` > `auto`（按优先级选取第一个满足全部 `features`/画幅/时长能力过滤且本地 CLI/密钥已就绪的模型画像）。默认 `r2v` 自动挂载已确认的静态分镜与三库参考图；显式 `i2v` 取首图；`t2v` 仅用文本提示词。使用 `estimate` 或 `render --dry-run` 确认路由模型和 `plan_id` 后再执行 `render`。更换单镜模型可执行 `select S01-002 arkcli:video`，`compile` 后对目标镜头执行 `render --shot S01-002 --retry`。
+视频模型解析优先级：单镜显式 `select`（`models[shot_id]`）> 环境变量 `VIRAL_VIDEO_MODEL` / 经 `initialPrompt.md` 校验的 `user_overrides.video` > 用户全局 `providers.json` 的 `defaults.video` > 项目 `E/production_plan.json` 的 `video` > `auto`（按优先级选取第一个满足全部 `features`/画幅/时长能力过滤且本地 CLI/密钥已就绪的模型画像）。默认 `r2v` 自动挂载已确认的静态分镜与三库参考图；显式 `i2v` 取首图；`t2v` 仅用文本提示词。使用 `estimate` 或 `render --dry-run` 确认路由模型和 `plan_id` 后再执行 `render --plan-id ID`。更换单镜模型可执行 `select S01-002 arkcli:video`，重新 `compile` 并运行 `estimate --shot S01-002 --retry` 核对新 `plan_id` 后，再执行 `render --shot S01-002 --retry --plan-id ID`。
 
 统一服务调用契约：
 - `run creative|script|storyboard`（不带文件）：查看该阶段当前生效路由（`delegate: "agent"` 或 `delegate: "external"` 及目标 `provider`/`profile`/`model`/`candidates`）。

@@ -19,10 +19,16 @@ def compile_batch(
     rows: dict[str, dict[str, Any]],
     targets: list[str],
     spec: dict[str, Any],
+    *, with_review: bool = False,
 ) -> dict[str, dict[str, Any]]:
     if not targets:
         return {}
-    review_svc = adapters.service("review")
+    if with_review:
+        review_svc, explicit_review_model = adapters.service_spec("review")
+        review_meta = adapters.prepare_review(review_svc, explicit_model=explicit_review_model)
+    else:
+        review_svc = "agent"
+        review_meta = dict(review_model_id=None, review_adapter_revision=None)
     scenes = {s["id"]: s for s in sb["scenes"]}
     shots = {s["id"]: s for s in sb["shots"]}
     panels = a._build_animatic_index(ep)
@@ -88,6 +94,7 @@ def compile_batch(
             **opts,
         )
         item.update(adapters.prepare(provider, kind))
+        item.update(review_meta)
         item["template_revision"] = VERSION
         item["media_sha256"] = {r: sha(r) for r in [*media, *refs] if not a._is_remote_media_ref(r)}
         item["prompt"] = prepare(ep, item, item["voice_mode"])
@@ -96,7 +103,10 @@ def compile_batch(
 
 
 def summary(plans: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    fields = "id provider model_id adapter_revision review features input predecessor duration kind ratio resolution".split()
+    fields = (
+        "id provider model_id adapter_revision review review_model_id with_review "
+        "attempt_number features input predecessor duration kind ratio resolution"
+    ).split()
     return [{k: item[k] for k in fields} for item in plans.values()]
 
 

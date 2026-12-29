@@ -35,6 +35,8 @@ ALLOWED_PACKAGE_DEPS: dict[str, set[str]] = {
 
 
 def check_static_architecture() -> None:
+    assert "(references/architecture.md)" in (V / "SKILL.md").read_text()
+    assert (V / "references/architecture.md").is_file()
     # 1. Single public CLI entry under scripts/, zero legacy directories or duplicate configs
     scripts = sorted(p.name for p in (V / "scripts").iterdir() if not p.name.startswith("."))
     assert scripts == ["viral"], f"Expected only scripts/viral, found {scripts}"
@@ -489,7 +491,14 @@ print('{}')
         (cfg_dir / "preferences.json").write_text(json.dumps(dict(quality=dict(reviewer="broken"))), encoding="utf-8")
         rev_script.write_text("Second draft still needs improvement.", encoding="utf-8")
         e1 = json.loads(rcli("finish", "script", rev_script))
-        assert e1["status"] == "ERROR"
+        assert e1["status"] == "PENDING"
+
+        # Real open_gate ERROR (corrupted JSON artifact) must not reset rework budget or revision_id
+        bad_json = rev_ep / "broken_notes.json"
+        bad_json.write_text("{not-valid-json", encoding="utf-8")
+        e_err = json.loads(rcli("finish", "script", rev_script, bad_json))
+        assert e_err["status"] == "ERROR" and e_err["attempt"] == 2 and e_err.get("revision_id") == w1["revision_id"]
+        bad_json.unlink()
 
         (cfg_dir / "preferences.json").unlink()
         rev_script.write_text("Second draft adjusted after error recovery.", encoding="utf-8")
@@ -949,5 +958,5 @@ if __name__ == "__main__":
     check_distribution_archive()
     print(
         "PASS 5-tier strict tree boundaries, zero sibling coupling, zero legacy residue, zero 3rd-party pip deps, "
-        "dynamic deps, targeted invalidation, contracts, rework budget, frozen model_id and 4.0.0 archive execution"
+        "dynamic deps, targeted invalidation, contracts, rework budget, frozen model_id and current archive execution"
     )

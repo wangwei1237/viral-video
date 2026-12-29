@@ -13,16 +13,6 @@ from viral_video.adapters.providers import base, http, telemetry
 from viral_video.core import settings
 from viral_video.ports.contracts import emit_task_event
 
-_TRANSIENT_PATTERNS = (
-    "EBADF",
-    "Network request failed",
-    "Connection reset",
-    "ConnectionError",
-    "timed out",
-    "502 Bad Gateway",
-    "503 Service Unavailable",
-    "504 Gateway Time-out",
-)
 _VIDEO_EXTS = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"}
 _AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus"}
 _SUCCESS_STATUSES = {"succeeded", "success", "completed", "finished"}
@@ -34,7 +24,7 @@ def find_mmx_binary() -> str:
 
 
 def _is_transient(stderr: str) -> bool:
-    return any(p in stderr for p in _TRANSIENT_PATTERNS)
+    return base.is_transient_error(stderr)
 
 
 def _media_modality(ref: Path | str) -> str:
@@ -97,7 +87,7 @@ def _run_mmx(
         if idx + 1 < len(args):
             inferred_model = args[idx + 1]
 
-    max_attempts = 3 if ("task" in args or "download" in args) else 1
+    max_attempts = 3 if kind in ("mmx_video_poll", "mmx_video_download") else 1
     last_err: RuntimeError | None = None
     for attempt in range(max_attempts):
         t0 = time.monotonic()

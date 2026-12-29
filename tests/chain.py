@@ -86,7 +86,10 @@ else: print(json.dumps(dict(text='OK')))
     assert not (ep/'shots_state.json').exists()
     ready()
     assert json.loads(call('render','--failed-only'))['targets']==[]
-    call('render','--concurrency','2')
+    pid=json.loads(call('estimate','--with-review'))['plan_id']
+    call('render','--with-review','--plan-id',pid,'--concurrency','2')
+    stages=json.loads(call('resume'))['stages']
+    assert stages['render']['status']=='READY' and stages['review']['status']=='BLOCKED'
     report=json.loads(call('status'))
     assert all(row['status']=='ACCEPT' for row in report['shots'])
     assert {r['detail'].get('task_id') for r in report['events']} >= {'test-red','test-blue'}

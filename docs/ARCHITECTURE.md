@@ -1,6 +1,6 @@
 # `viral-video` 4.0 系统架构全景图
 
-> **适用版本**：`viral-video 4.0.6`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
+> **适用版本**：`viral-video 4.0.7`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
 > **架构定位**：零第三方 Python 依赖（仅标准库 + Pillow）、严格五层单向树状分层、支持多 Agent 原生插件分发与离线全链路审片的端到端短视频生产引擎。
 
 ---
@@ -84,7 +84,7 @@ flowchart TD
         CLI["cli.py - 唯一 CLI 根, 绑定 ProductionContext, 加载 .env"]
     end
 
-    subgraph T1["Tier 1 · 应用编排层 (application)"]
+    subgraph T1["Tier 1 · 应用命令层 (application)"]
         ORCH["orchestrator.py - 顶层命令分发与里程碑 viewer 刷新"]
         PROD["production.py - 编译/渲染状态机/审片/恢复/合成调度"]
         WF["workflow.py - DAG 阶段调度与门禁凭据协调"]
@@ -251,16 +251,26 @@ flowchart TD
 
 ## 4. 端到端生产流水线与质量门禁状态机（Pipeline & Quality Gates）
 
-### 4.1 生产流水线与自动审片刷新
+### 4.1 Agent 主导的生产流程
+
+[架构与控制权](../plugins/viral-video/skills/viral-video/references/architecture.md) 是六种模式共用的执行规范。下图的箭头表示产物依赖。每次工具返回后，Agent 检查结果并决定下一步。
+
+| Python 审计范围 | 控制边界 |
+|---|---|
+| application/orchestrator、workflow、quality/inspection | 单命令分发，批量验收先检查就绪集合，外部建议与裁决分离，禁止代写稿件或证据 |
+| application/production、compiler、worker | 批次摘要绑定镜头、轮次和审片选项，技术回执与阶段验收分离，连续性服务和补配音须显式选择 |
+| adapters/review、providers/{bailian,minimax,volc_ark,http} | 审片错误直接返回，只允许对已知的幂等轮询和下载操作进行有界传输重试 |
+| 批次执行、媒体处理、存储与 viewer | 允许批内并发、帧接续、编码检查、原任务恢复、快照与审片页刷新，不触发下一阶段 |
+
 
 6 个模式包（`drama` / `cinematic` / `commercial` / `documentary` / `educational` / `atmospheric`）通过各自的 `modes/<mode>/workflow.json` 声明分层 DAG，同层节点可并行推进，核心主干如下：
 
 ```mermaid
 flowchart LR
     P0["1. 自主导演与调研: creative / research / facts"] --> P1["2. 剧本与三库资产: script / cast / movie-set / props / media_sources.json"]
-    P1 --> P2["3. 分镜与编译冻结: storyboard -> compile (三库校验 + 冻结 plan_id / model_id)"]
+    P1 --> P2["3. 分镜与编译: storyboard -> compile (三库校验)"]
     P2 --> P3["4. 静态预演锁定: animatic (--generate / --confirm)"]
-    P3 --> P4["5. 混合镜头生产: AI 并发渲染 (executor -> worker) + 本地实材剪辑 (media / motion)"]
+    P3 --> P4["5. 混合镜头生产: estimate 确认计划后 AI 并发渲染 (executor -> worker) + 本地实材剪辑 (media / motion)"]
     P4 --> P5["6. 逐镜审片与恢复: judge / review / recover (全部 ACCEPT 放行)"]
     P5 --> P6["7. 混剪、时间轴与字幕: stitch -> timeline -> subtitle (ASS / Y2K HTML)"]
     P6 --> P7["8. 双版交付与总审: deliver -> verify -> audit (final.mp4 + final_clean.mp4)"]
@@ -277,7 +287,7 @@ flowchart LR
 
 每个阶段均受证据绑定门禁约束（拒绝 1 字节占位文件、跨阶段复用文件、敷衍占位证据及重复套话），并在前置动态文件集合增删时自动使旧凭据失效。为避免级联返工并压缩流程耗时，4.0 架构引入以下增强：
 - **精准签名作用域与派生文件解耦**：`research`/`facts` 对 `creative_plan.json` 忽略延展叙事字段（`title`/`hook`/`emotional_arc` 等），对 `media_sources.json` 仅校验 `topic`/`verified_facts`/`real_media_not_applicable_reason`（追加 `sourcing_decisions`/`assets` 不触发失效）；`compile` 合并场景稿写入 `compiled_script.md` 而不覆写已定稿 `script.md`；修改 `subtitle_options` 不失效上游镜头；`delivery` 签名完全脱离 `cwd`。
-- **精简门禁模式、批量提交与并发出图**：支持 `checkpoint <batch.json>` 单次提交多个就绪阶段，以及可选 `gate_profile: "streamlined"` 自动直通零预警结构阶段（高风险创意/剧本/分镜/交付门禁仍严格人工/宿主取证）；`storyboard animatic --generate --concurrency N` 与 `run/preview image-batch` 支持按 `depends_on` 分波并发出图与 `@<id>` 引用解析，底层 `telemetry.py` 通过线程锁 + `fcntl.flock` 保障 `model_calls.jsonl` 并发写入完整性。
+- **批量提交与并发出图**：`checkpoint <batch.json>` 仅接收批次开始时已就绪的不同阶段，逐项检查证据。`storyboard animatic --generate --concurrency N` 与 `run/preview image-batch` 支持按 `depends_on` 分波并发出图与 `@<id>` 引用解析，底层 `telemetry.py` 通过线程锁 + `fcntl.flock` 保障 `model_calls.jsonl` 并发写入完整性。
 - **配音/混音解耦与原生动态混音**：支持将 `audio_plan.json` 拆分为 `voice_plan.json`（`voice` 阶段）与 `mix_plan.json`（`sound` 阶段），修改 BGM/音效不失效 `voice` 凭据；`media/engine.py` 原生支持 `mute_shots`/`mute_windows`/`mute_fade_s`、`duck_on_speech`/`duck_shots`/`duck_gain`、`fade_in_s`/`fade_out_s` 与 EBU R128 `loudnorm`，无需手工拼接复杂 FFmpeg 命令。
 - **真实用量遥测与费用汇总**：`openai responses create --format json` 捕获真实返回 `model` 与 token `usage`（含 `reasoning_tokens`），图像/视频/语音通道统一记录单位用量；`catalog.py` 纯数据声明参考单价，`scripts/viral <P> cost` 与 `production_report.json["cost_summary"]` 提供分模型/分阶段耗时与估算费用。
 
@@ -287,9 +297,10 @@ stateDiagram-v2
     BLOCKED --> READY: 全部前置阶段 PASS 且指纹有效
     READY --> PENDING: 执行 finish STAGE FILE...
     READY --> PASS: finish STAGE --assess result.json 无新预警且证据合规
+    READY --> ERROR: 开单校验异常 (不重置返工计数)
     PENDING --> PASS: assess 核验 PASS
     PENDING --> REWORK: assess 判定 REWORK 或占位/复用校验失败
-    PENDING --> ERROR: 外部审片适配器执行异常 (不重置返工计数)
+    PENDING --> PENDING: 外部建议失败或尚未提交评估
     ERROR --> READY: 排障后重新提交
     REWORK --> READY: 仅返工受影响产物 (返工次数 <= 预算)
     REWORK --> ESCALATED: 超过最大返工预算 (停止无人值守重试)

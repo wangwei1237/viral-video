@@ -422,6 +422,25 @@ def prepare(name: str, kind: str) -> dict[str, Any]:
     )
 
 
+def prepare_review(name: str, *, explicit_model: str | None = None) -> dict[str, Any]:
+    """Validate and freeze external review model identity and adapter revision."""
+    if name == "agent":
+        raise ValueError("--with-review requires a configured external review service (current review route is 'agent')")
+    profiles, _ = _profiles_and_config()
+    ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
+    key = normalize_identifier(name, ext_keys)
+    prof = profiles[key]
+    if prof.key in ("omni", "arkcli_review") and not review_adapter.review_enabled():
+        raise ValueError("--with-review cannot run while VIRAL_REVIEW_MODEL is empty")
+    override = review_adapter._omni_model_override() if prof.key in ("omni", "arkcli_review") else None
+    model_id = override or explicit_model or effective_model_id(prof)
+    revision = hashlib.sha256(json.dumps(fingerprint_dict(prof), sort_keys=True).encode("utf-8")).hexdigest()
+    return dict(
+        review_model_id=model_id,
+        review_adapter_revision=revision,
+    )
+
+
 def worker_timeout(name: str) -> int:
     profiles, _ = _profiles_and_config()
     ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
@@ -481,12 +500,12 @@ def execute_service(stage: str, payload: Mapping[str, Any], name: str | None = N
 def invoke_external(name: str, stage: str, payload: Any) -> dict[str, Any]:
     ext = parse_external_profiles(_load_config())
     if name not in ext:
-        raise KeyError(name)
+        raise ValueError(f"Unknown external advisor/provider: {name}")
     return command_provider().invoke_raw(ext[name], stage, payload)
 
 
-def review_clip(**kwargs: Any) -> dict[str, Any]:
-    key = service("review")
+def review_clip(*, review_key: str | None = None, **kwargs: Any) -> dict[str, Any]:
+    key = review_key or service("review")
     if key == "agent":
         return dict(verdict="PENDING", score=None)
     profiles, _ = _profiles_and_config()

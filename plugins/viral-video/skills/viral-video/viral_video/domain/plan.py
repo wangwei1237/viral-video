@@ -11,6 +11,7 @@ DEFAULT_RESOLUTION = "720P"
 DEFAULT_MAX_DURATION = 60
 VALID_MODES = frozenset({"drama", "cinematic", "documentary", "educational", "commercial", "atmospheric"})
 SUBTITLE_ONLY_KEYS = ("subtitle_options",)
+# Retain `gate_profile` in excluded keys so legacy projects with that key keep stable plan hashes.
 NON_CORE_PLAN_KEYS = frozenset({"subtitle_options", "gate_profile"})
 CREATIVE_ELABORATION_KEYS = frozenset({
     "title",

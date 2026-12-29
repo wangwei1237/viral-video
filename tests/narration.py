@@ -30,7 +30,7 @@ if d['stage']=='video':
     assert p['media'] and p['kind']=='r2v'
     subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','color=c='+sys.argv[1]+':s=180x320:r=30:d=3','-c:v','libx264',p['out_path']],check=True)
     print(json.dumps(dict(model=sys.argv[1],task_id='test-'+sys.argv[1])))
-elif d['stage']=='review': print(json.dumps(dict(score=8,critique='fixture')))
+elif d['stage']=='review': Path('unexpected-review').touch()
 elif d['stage']=='image':
     Path('image.args').write_text(json.dumps(p))
     subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=green:s=180x320','-frames:v','1',str(Path(p['directory'])/(p['name']+'.png'))],check=True)
@@ -64,9 +64,24 @@ else: print(json.dumps(dict(text='OK')))
     call('storyboard','animatic','--confirm')
     ready()
     assert json.loads(call('estimate'))['tts']['estimated_chars']==22
-    call('render')
+    pid=json.loads(call('estimate'))['plan_id']
+    call('render','--with-review','--plan-id',pid,fail=True)
+    # Multi-batch render without --with-review must still emit render-result.json once all shots are rendered (RETRY_REVIEW)
+    pid_s1=json.loads(call('estimate','--shot',ids[0]))['plan_id']
+    r1=json.loads(call('render','--shot',ids[0],'--plan-id',pid_s1))
+    assert 'receipt' not in r1 and not (ep/'render-result.json').exists()
+    pid_s2=json.loads(call('estimate','--shot',ids[1]))['plan_id']
+    r2=json.loads(call('render','--shot',ids[1],'--plan-id',pid_s2))
+    assert r2.get('receipt') and (ep/'render-result.json').is_file()
+    assert not (tmp/'unexpected-review').exists()
+    stages=json.loads(call('resume'))['stages']
+    assert stages['render']['status']=='READY' and stages['review']['status']=='BLOCKED'
+    for sid in ids:
+        call('judge',sid,'1','8.5','Fixture matches blue sky composition')
     ready('editing')
-    call('stitch')
+    call('stitch',fail=True)
+    assert not (tmp/'speeches').exists()
+    call('stitch','--synthesize-missing')
     ready('editing')
     call('stitch')
     assert (tmp/'speeches').read_text()=='x'

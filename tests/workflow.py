@@ -145,10 +145,16 @@ sys.exit(1)
     assert "evidence" in cli("assess", "storyboard", ep / "missing-camera.json", fail=True)
     ready()
     assert json.loads(cli("render", "--failed-only"))["targets"] == []
-    cli("render", fail=True)
+    assert "plan-id" in cli("render", fail=True)
+    assert "external review" in cli("estimate", "--with-review", fail=True)
+    pid = json.loads(cli("estimate"))["plan_id"]
+    cli("render", "--plan-id", pid, fail=True)
     assert "Reconcile" in cli("render", fail=True)
     cli("resolve-task", two, "confirmed failed")
-    cli("render", "--failed-only", fail=True)
+    cli("render", "--failed-only", "--plan-id", pid, fail=True)
+    pid2 = json.loads(cli("estimate", "--failed-only"))["plan_id"]
+    assert pid2 != pid
+    cli("render", "--failed-only", "--plan-id", pid2, fail=True)
     cli("resolve-task", two, "confirmed failed")
     assert "budget" in cli("render", "--shot", two, "--retry", fail=True)
     assert len(Path("submissions").read_text(encoding="utf-8").splitlines()) == 2
@@ -202,12 +208,17 @@ sys.exit(1)
                 (shim / "node").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
                 (shim / "node").chmod(0o755)
                 os.environ["PATH"] = str(shim) + ":" + previous
-            cli("deliver", "plan.json", master)
+            deliver_out = json.loads(cli("deliver", "plan.json", master))
         finally:
             os.environ["PATH"] = previous
         exported = read(Path("render_report.json"))
+        assert deliver_out == exported
         assert exported["matching_frames"] and exported["identical_audio"]
         assert exported["renderer"] == ("ass" if renderer == "ass" else "pillow-simplified")
+        assert exported["requested_renderer"] == renderer
+        assert exported["fallback"] is (renderer != "ass")
+        if renderer == "html":
+            assert exported.get("fallback_reason")
         os.chdir(root)
 
     # Verify untracked accepted AI winner adoption alongside reviewed local clip

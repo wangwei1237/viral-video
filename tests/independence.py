@@ -99,8 +99,12 @@ else: print(json.dumps(dict(text='OK')))
     ready()
     assert json.loads(call('render','--failed-only'))['targets']==[]
     call('render','--plan-id','changed',fail=True)
-    preview=json.loads(call('estimate'))
-    call('render','--plan-id',preview['plan_id'],'--concurrency','2')
+    def retry(sid,fail=False):
+        args=['--shot',sid,'--retry']
+        pid=json.loads(call('estimate',*args))['plan_id']
+        return call('render',*args,'--plan-id',pid,fail=fail)
+    preview=json.loads(call('estimate','--with-review'))
+    call('render','--with-review','--plan-id',preview['plan_id'],'--concurrency','2')
     report=json.loads(call('status'))
     assert all(row['status']=='ACCEPT' for row in report['shots'])
     assert {r['detail'].get('task_id') for r in report['events']} >= {'test-red','test-blue'}
@@ -125,7 +129,7 @@ else: print(json.dumps(dict(text='OK')))
     call('compile')
     assert json.loads(call('status'))['shots'][0]['status']=='STALE'
     ready()
-    call('render','--shot',ids[0],'--retry')
+    retry(ids[0])
     call('stitch',fail=True)
     call('judge',ids[0],'1','8','old',fail=True)
     call('judge',ids[0],'2','8','fixture')
@@ -135,7 +139,7 @@ else: print(json.dumps(dict(text='OK')))
     put(prod,selected)
     call('compile')
     ready()
-    call('render','--shot',ids[0],'--retry')
+    retry(ids[0])
     call('render','--shot',ids[0],'--retry','--dry-run',fail=True)
     conf=json.loads(cfg.read_text())
     for item in conf['adapters'].values():
@@ -143,7 +147,7 @@ else: print(json.dumps(dict(text='OK')))
         item['capabilities'].append('collect')
     put(cfg,conf)
     (tmp/'async').touch()
-    call('render','--shot',ids[1],'--retry',fail=True)
+    retry(ids[1],fail=True)
     assert json.loads(call('status'))['shots'][1]['status']=='UNRESOLVED'
     call('recover',ids[1],fail=True)
     (tmp/'ready').touch()

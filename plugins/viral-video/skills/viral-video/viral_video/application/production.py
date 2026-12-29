@@ -49,13 +49,18 @@ def _asset_gate(ctx: ProductionContext, stage: str) -> None:
         raise ValueError("\n".join(errors))
 
 
-def _run_continuity_service(ep_dir: Path, prompt: str, lint_warnings: list[str]) -> None:
+def _run_continuity_service(ep_dir: Path, prompt: str, lint_warnings: list[str], *, delegated: bool) -> None:
     report: dict[str, Any] = dict(
         status="PENDING",
         storyboard=sha(ep_dir / "storyboard.json"),
         warnings=lint_warnings,
         issues=[],
     )
+    if not delegated:
+        write(ep_dir / "continuity.json", report)
+        return
+    if adapters.service("continuity") == "agent":
+        raise ValueError("--with-continuity requires a configured external continuity service (current continuity route is 'agent')")
     try:
         response = adapters.execute_service("continuity", {"prompt": prompt})
         if not response.get("delegate"):
@@ -262,7 +267,7 @@ def compute_shot_rows(ctx: ProductionContext) -> list[dict[str, Any]]:
         return rows
 
 
-def _ensure_narration_cache(ctx: ProductionContext, sb: Storyboard, existing_voices: dict[str, str]) -> dict[str, Path]:
+def _ensure_narration_cache(ctx: ProductionContext, sb: Storyboard, existing_voices: dict[str, str], *, synthesize: bool) -> dict[str, Path]:
     ep = ctx.episode
     key = adapters.service("speech")
     base_opts = adapters.narration_defaults(key)
@@ -287,6 +292,8 @@ def _ensure_narration_cache(ctx: ProductionContext, sb: Storyboard, existing_voi
         token = hashlib.sha256(json.dumps([key, opts, shot.narration_text], sort_keys=True).encode("utf-8")).hexdigest()
         cached = cache_dir / f"{token}.wav"
         if not cached.exists():
+            if not synthesize:
+                raise ValueError(f"Missing narration for {shot.id}. Supply voice_plan.json or explicitly use stitch --synthesize-missing")
             with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".wav", delete=False) as tf:
                 tmp_wav = Path(tf.name)
             tmp_wav.unlink(missing_ok=True)
@@ -308,7 +315,6 @@ def execute_action(
     *,
     check_render_ready: Callable[[], None] | None = None,
     check_stitch_ready: Callable[[bool], None] | None = None,
-    on_batch_complete: Callable[[Path], None] | None = None,
 ) -> dict[str, Any]:
     if action == "capabilities":
         return capabilities()
@@ -345,7 +351,11 @@ def execute_action(
             _asset_gate(ctx, "compile")
             opt = argparse.ArgumentParser(allow_abbrev=False)
             opt.add_argument("--narrator-voice")
+            opt.add_argument("--with-continuity", action="store_true")
             c_args = opt.parse_args(argv)
+            continuity_svc = adapters.service("continuity") if c_args.with_continuity else "agent"
+            if c_args.with_continuity and continuity_svc == "agent":
+                raise ValueError("--with-continuity requires a configured external continuity service (current continuity route is 'agent')")
             before = project_inputs(ctx.project, ep)
             if (
                 compiled.is_file()
@@ -353,6 +363,7 @@ def execute_action(
                 and read(ep / "continuity.json", {}).get("storyboard") == sha(compiled)
                 and before == st.get("inputs")
                 and st.get("compile_args") == argv
+                and st.get("continuity_service", "agent") == continuity_svc
                 and sha(compiled) == st.get("storyboard")
                 and st.get("compiler") == COMPILER_VERSION
             ):
@@ -366,11 +377,17 @@ def execute_action(
                 resolution=spec["resolution"],
                 narrator_voice=c_args.narrator_voice,
             )
-            _run_continuity_service(ep, prompt, lint_warnings)
+            _run_continuity_service(ep, prompt, lint_warnings, delegated=c_args.with_continuity)
             if before != project_inputs(ctx.project, ep):
                 raise ValueError("Inputs changed during compile")
             _asset_gate(ctx, "render")
-            st.update(inputs=before, storyboard=sha(compiled), compile_args=argv, compiler=COMPILER_VERSION)
+            st.update(
+                inputs=before,
+                storyboard=sha(compiled),
+                compile_args=argv,
+                continuity_service=continuity_svc,
+                compiler=COMPILER_VERSION,
+            )
             ledger.commit(state_file, st)
             return dict(compiled=str(compiled), sha256=st["storyboard"])
 
@@ -509,12 +526,19 @@ def execute_action(
             s_opt = argparse.ArgumentParser(allow_abbrev=False)
             s_opt.add_argument("--crossfade", type=float, default=0.0)
             s_opt.add_argument("--out", type=Path, default=None)
+            s_opt.add_argument("--synthesize-missing", action="store_true")
             s_args = s_opt.parse_args(argv)
             sb_obj = Storyboard.model_validate(sb)
-            precomputed = _ensure_narration_cache(ctx, sb_obj, audio.get("voices", {})) if needs_auto_speech else {}
+            precomputed = {}
+            if needs_auto_speech:
+                precomputed = _ensure_narration_cache(
+                    ctx, sb_obj, audio.get("voices", {}), synthesize=s_args.synthesize_missing,
+                )
             stitch_episode(ctx, crossfade=s_args.crossfade, out_path=s_args.out, precomputed_voices=precomputed)
             return {"stitched": True}
 
+        if action != "render":
+            raise ValueError(f"Unknown production action: {action}")
         opt = argparse.ArgumentParser(allow_abbrev=False)
         opt.add_argument("--shot", action="append", default=[])
         opt.add_argument("--concurrency", type=int)
@@ -522,6 +546,7 @@ def execute_action(
         selection.add_argument("--failed-only", action="store_true")
         selection.add_argument("--rejected-only", action="store_true")
         opt.add_argument("--plan-id")
+        opt.add_argument("--with-review", action="store_true")
         opt.add_argument("--dry-run", action="store_true")
         selection.add_argument("--retry", action="store_true")
         args = opt.parse_args(argv)
@@ -568,7 +593,7 @@ def execute_action(
         if missing_panels and not args.dry_run:
             raise ValueError("Unconfirmed animatic; review storyboard-panels before reserving budget")
 
-        plans = compiler.compile_batch(ep, sb, plan, by_id, targets, spec)
+        plans = compiler.compile_batch(ep, sb, plan, by_id, targets, spec, with_review=args.with_review)
         route = {sid: item["provider"] for sid, item in plans.items()}
         for i, (sid, _) in enumerate(selected):
             history = st["attempt_counts"][sid]
@@ -583,7 +608,12 @@ def execute_action(
             selected[i] = (sid, count)
             plans[sid]["budget_key"] = effective
 
+        for sid, count in selected:
+            plans[sid]["attempt_number"] = count + 1
+            plans[sid]["with_review"] = args.with_review
         plan_id = _digest(plans)
+        if selected and not args.dry_run and not args.plan_id:
+            raise ValueError("Run estimate first and authorize this batch with render --plan-id")
         if args.plan_id and args.plan_id != plan_id:
             raise ValueError("Execution plan changed")
         if plans:
@@ -611,6 +641,7 @@ def execute_action(
                 "seconds": seconds,
                 "reserved_seconds": report["reserved_seconds"],
                 "models": route,
+                "review": {sid: item["review"] for sid, item in plans.items()},
                 "submitted": False,
                 "needs_animatic": missing_panels,
             }
@@ -661,9 +692,12 @@ def execute_action(
         ledger.commit(state_file, st)
         if any(jobs[sid]["pending"] for sid in targets):
             raise ValueError("Reconcile incomplete submission before retry")
-        if all(r["id"] in targets or r["status"] == "ACCEPT" for r in rows):
+        if (
+            not skipped
+            and all(not jobs[sid].get("failed") for sid in targets)
+            and all(r["id"] in targets or r["status"] in ("ACCEPT", "RETRY_REVIEW") for r in rows)
+        ):
             receipt = ep / "render-result.json"
             write(receipt, {r["id"]: jobs.get(r["id"], {}).get("task") or r["key"] for r in rows})
-            if on_batch_complete is not None:
-                on_batch_complete(receipt)
+            return {"submitted": targets, "models": route, "receipt": str(receipt)}
         return {"submitted": targets, "models": route}

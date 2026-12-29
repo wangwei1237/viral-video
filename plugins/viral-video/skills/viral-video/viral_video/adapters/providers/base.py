@@ -10,6 +10,26 @@ from typing import Any, Mapping, Protocol
 
 from viral_video.adapters.models.catalog import ModelProfile
 
+TRANSIENT_ERROR_PATTERNS = (
+    "EBADF",
+    "Network request failed",
+    "Connection reset",
+    "ConnectionError",
+    "ConnectionResetError",
+    "ConnectionAbortedError",
+    "RemoteDisconnected",
+    "Temporary failure in name resolution",
+    "timed out",
+    "Read timed out",
+    "502 Bad Gateway",
+    "503 Service Unavailable",
+    "504 Gateway Time-out",
+)
+
+
+def is_transient_error(stderr: str) -> bool:
+    return any(p in stderr for p in TRANSIENT_ERROR_PATTERNS)
+
 
 def try_find_cli_binary(name: str, *, probe_login_shell: bool = False) -> str | None:
     """Locate an installed vendor CLI binary across PATH and standard npm/Homebrew/managed prefixes."""

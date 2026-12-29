@@ -1,9 +1,11 @@
 """Adapter -> Provider -> Model contracts with zero network calls and zero third-party pip dependencies."""
+import io
 import json
 import os
 import subprocess as sp
 import sys
 import tempfile
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,6 +19,91 @@ from viral_video.adapters.providers import bailian, http, minimax, openai as ope
 
 with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_effect=AssertionError("network disabled")):
     root = Path(d)
+    for module, prefix, run in (
+        (bailian, "bl", bailian._run_bl),
+        (minimax, "mmx", minimax._run_mmx),
+        (volc_ark, "arkcli", volc_ark._run_arkcli),
+    ):
+        for operation, expected in (("submit", 1), ("poll", 3), ("download", 3)):
+            with patch.object(module, f"find_{prefix}_binary", return_value="/mock/cli"), patch.object(
+                module, "_is_transient", return_value=True
+            ), patch.object(module.telemetry, "log_model_call"), patch("time.sleep"), patch(
+                "subprocess.run", return_value=sp.CompletedProcess([], 1, "", "timeout")
+            ) as invoke:
+                try:
+                    run(["video", "generate", "--prompt", "task", "download"], stage="video", kind=f"{prefix}_video_{operation}")
+                except RuntimeError:
+                    assert invoke.call_count == expected, (prefix, operation, invoke.call_count)
+                else:
+                    raise AssertionError("Expected transport failure")
+
+    # HTTP idempotent download/poll retry contracts
+    class _FakeResp:
+        def __init__(self, status: int, body: bytes):
+            self.status = status
+            self._buf = io.BytesIO(body)
+        def read(self, n: int = -1) -> bytes:
+            return self._buf.read(n)
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    dl_out = root / "dl.mp4"
+    dl_calls = {"n": 0}
+    def _flaky_dl(*a, **kw):
+        dl_calls["n"] += 1
+        if dl_calls["n"] < 3:
+            raise urllib.error.URLError("transient reset")
+        return _FakeResp(200, b"video-bytes")
+    with patch("urllib.request.urlopen", side_effect=_flaky_dl), patch("time.sleep"):
+        http.download_file("https://example.invalid/v.mp4", dl_out)
+    assert dl_calls["n"] == 3 and dl_out.read_bytes() == b"video-bytes"
+    assert not list(root.glob("*.downloading"))
+
+    poll_calls = {"n": 0}
+    def _flaky_poll(*a, **kw):
+        poll_calls["n"] += 1
+        if poll_calls["n"] < 2:
+            raise urllib.error.HTTPError("https://example.invalid", 503, "unavailable", {}, io.BytesIO(b"busy"))
+        return _FakeResp(200, b'{"ok":true}')
+    with patch("urllib.request.urlopen", side_effect=_flaky_poll), patch("time.sleep"):
+        st_code, payload = http.request_json("GET", "https://example.invalid/poll", max_attempts=3)
+    assert st_code == 200 and payload == {"ok": True} and poll_calls["n"] == 2
+
+    # External review preparation guards & model freezing
+    cfg_iso = {"VIRAL_CONFIG_DIR": str(root / "cfg")}
+    for bad_env, key in ((cfg_iso, "agent"), ({**cfg_iso, "VIRAL_REVIEW_MODEL": ""}, "omni")):
+        with patch.dict(os.environ, bad_env, clear=False):
+            try:
+                adapters.prepare_review(key)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"Expected prepare_review({key!r}) to fail")
+    with patch.dict(
+        os.environ,
+        {**cfg_iso, "VIRAL_REVIEW_MODEL": "omni", "VIRAL_REVIEW_OMNI_MODEL": "qwen3.5-omni-flash"},
+        clear=False,
+    ):
+        rev_meta = adapters.prepare_review("omni")
+        assert rev_meta["review_model_id"] == "qwen3.5-omni-flash" and rev_meta["review_adapter_revision"]
+
+    clip = root / "fixture.mp4"
+    clip.touch()
+    for fault in (RuntimeError("invalid model"), sp.TimeoutExpired("review", 1)):
+        with patch.object(review, "get_provider") as provider, patch.object(
+            review, "_omni_model_override", return_value="chosen"
+        ), patch.object(review, "review_enabled", return_value=True):
+            invoke = provider.return_value.invoke_service
+            invoke.side_effect = fault
+            result = review.score_clip(
+                BUILTIN_MODELS["omni"], ep_dir=root, shot_id="S01-001", version=1,
+                video_path=clip, characters=[], prompt="fixture", duration=3,
+            )
+            assert result["verdict"] == "ERROR"
+            invoke.assert_called_once()
+            assert invoke.call_args.args[2]["model"] == "chosen"
     log_dir = root / "logs"
     os.environ.update(
         VIRAL_EP=str(root / "episode-001"),

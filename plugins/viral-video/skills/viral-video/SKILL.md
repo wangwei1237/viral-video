@@ -6,13 +6,15 @@ disable-model-invocation: true
 
 # 从选题到成片
 
+**启动或恢复项目时，先读并遵守[架构与控制权](references/architecture.md)，再调用任何脚本。由 Agent 选择并验收每一步。**
+
 将命令后的文字作为选题和可选约束，附件仅作素材。仅缺选题时追问。默认自动选模式，有语音时优先普通话；视频规格默认竖版 9:16、分辨率 720P（720×1280）、时长 30–55 秒（不超过 60 秒）。**用户若明确指定时长、分辨率或宽高比，以用户要求为准；未明确指定的项沿用本技能默认值**，统一写入 `creative_plan.json` 并透传全链路。用户已委托自主选角度、脚本、风格、配音、音乐和剪辑。直接制作，勿停在方案阶段，勿自动发布。遵守平台授权、费用上限和用户限制。若明确要求预览或试跑，仅做对应阶段。
 
 ## 4.0 生产入口
 
-必读 `references/quality.md`、`references/operations.md` 和 `references/providers.md`。每个阶段执行 `finish` 后读返回状态，`PENDING` 由你逐项取证并 `assess`（备齐真实证据后可用 `finish STAGE --assess result.json FILE...` 单轮过审，多个同层就绪阶段可用 `checkpoint batch.json` 一次批量提交；需要提速时可在 `creative_plan.json` 设 `gate_profile: "streamlined"` 自动放行零预警结构阶段）。`REWORK` 只返工受影响的源文件或镜头，再次验收。`ERROR` 排除故障，`ESCALATED` 停止无人值守重试。不得用占位分数、重复敷衍证据或空文件过关。按 `resume` 推进，交付前执行 `audit` 核实 `accepted`（支持随时执行 `cost` 查看分模型耗时与参考费用）。创作与返工由你自动完成，仅在用户明确要求分阶段确认时逐步等待。
+必读 `references/quality.md`、`references/operations.md` 和 `references/providers.md`。每个阶段执行 `finish` 后读返回状态，`PENDING` 由你逐项取证并 `assess`（备齐真实证据后可用 `finish STAGE --assess result.json FILE...` 单轮过审，多个同层就绪阶段可用 `checkpoint batch.json` 一次批量提交）。`REWORK` 只返工受影响的源文件或镜头，再次验收。`ERROR` 排除故障，`ESCALATED` 停止无人值守重试。不得用占位分数、重复敷衍证据或空文件过关。按 `resume` 推进，交付前执行 `audit` 核实 `accepted`（支持随时执行 `cost` 查看分模型耗时与参考费用）。创作与返工由你自动完成，仅在用户明确要求分阶段确认时逐步等待。
 
-用 `resume` 核实前置产物，执行 `estimate` 检查镜头、模型、预算和分镜批准。使用相同筛选参数执行 `render --plan-id` 预估返回值。遇到 `UNRESOLVED` 优先 `recover` 原任务，禁止盲目重投。所有来源共用 `status`、`viewer` 和 `stitch`。所有正式生产任务统一通过唯一树根入口 `scripts/viral` 执行；独立试验与素材预览显式走 `preview <service>`，不会绕过生产门禁。
+用 `resume` 核实前置产物，执行 `estimate` 检查镜头、模型、预算和分镜批准。使用相同筛选参数执行 `render --plan-id ID`，ID 取自预估结果。如委托模型审片，两次都加 `--with-review`。渲染后核对回执并单独验收 render 阶段。遇到 `UNRESOLVED` 优先 `recover` 原任务，禁止盲目重投。所有来源共用 `status`、`viewer` 和 `stitch`。所有正式生产任务统一通过唯一树根入口 `scripts/viral` 执行；独立试验与素材预览显式走 `preview <service>`，不会绕过生产门禁。
 
 ## 运行环境
 
@@ -101,7 +103,7 @@ R="$V/scripts/viral"
 ## 渲染与后期
 
 - 每场同时写 `scenes/scene-01.md` 和同名 `.json`，按 `references/craft/cinematography.md` 规范填写，再执行 `"$R" "$P" compile`（自动校验 `cast`/`movie-set`/`props` 三库归档、清单同步及人物绑定，并从计划读取底层模式、宽高比与分辨率写入 `storyboard.json`），复核 `storyboard.json`。调用 `storyboard` 的 `validate`、`graph` 和 `estimate` 子命令。核对计划宽高比（默认 9:16）、分辨率（默认 720P）、选定模型、成片时长及预算，估价包括图片、配音和返工；不虚构价格。尊重超限提示。先完成创意自审，再提交。
-- 按 `references/operations.md` 审核本地镜头，检查 `status` 与 `render --dry-run`，再运行 `render`。未知提交先核查。按该文档确定单一配音负责人。
+- 按 `references/operations.md` 审核本地镜头，检查 `status` 与 `render --dry-run`，再运行 `render --plan-id ID`。未知提交先核查。按该文档确定单一配音负责人。
 - 运行 `"$R" "$P" stitch` 合成。优先动作、视线、构图匹配与自然硬切，独立记录音画入出点，按需让下一场声音先入0.3–1秒或上一场声音延续0.3–1.5秒，勿影响口型。选择授权音乐，按节奏推进，对白和旁白处压低音乐，补环境声和动作音效。统一色温、曝光和响度，目标 -14 至 -16 LUFS、真峰值不超过 -1 dBTP。
 - 按 `references/production.md` 建立统一时间轴、同步并导出。`final_clean.mp4` 永不烧字；`final.mp4` 每次仅选择一个字幕渲染器。无字幕两版相同。输出无水印 MP4，像素尺寸按计划分辨率与宽高比（默认 720×1280）、恒定 30fps、H.264 `yuv420p`、建议 4–10 Mbps（720P 约 6M、1080P 约 10M）、AAC 48kHz 192kbps、`faststart`。仅使用允许无水印导出的来源。
 

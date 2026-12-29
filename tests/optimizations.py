@@ -305,7 +305,7 @@ def test_opt1_signatures_compiled_script_and_cwd_delivery(tmp: Path) -> None:
     assert sig_in_deliv == sig_elsewhere, f"delivery signature changed with CWD!\n{sig_in_deliv}\nvs\n{sig_elsewhere}"
 
 
-def test_opt2_streamlined_checkpoint_and_concurrent_images(tmp: Path) -> None:
+def test_opt2_checkpoint_and_concurrent_images(tmp: Path) -> None:
     proj_dir = tmp / "projects_opt2"
     cfg_dir = tmp / "cfg_opt2"
     cfg_dir.mkdir(parents=True, exist_ok=True)
@@ -381,7 +381,7 @@ def test_opt2_streamlined_checkpoint_and_concurrent_images(tmp: Path) -> None:
     res_creative_no_assess = json.loads(_run([p, "finish", "creative", str(plan_path)], env=env).stdout)
     assert res_creative_no_assess["status"] == "PENDING", f"creative should not auto-pass: {res_creative_no_assess}"
 
-    # 2b. `checkpoint` batch: commit creative (with assessment), facts (auto-pass under streamlined!), and script (with assessment)
+    # 2b. `checkpoint` batch: commit creative (with assessment), facts (missing assessment), and script (with assessment)
     (ep / "script.md").write_text("# 测试剧本\n第一场：妈妈与孩子互动朗读儿歌并留白。\n", encoding="utf-8")
     batch_file = _write_json(
         ep / "batch_checkpoint.json",
@@ -404,10 +404,27 @@ def test_opt2_streamlined_checkpoint_and_concurrent_images(tmp: Path) -> None:
             ]
         },
     )
-    cp_out = json.loads(_run([p, "checkpoint", str(batch_file)], env=env).stdout)
-    assert cp_out["ok"] is True and len(cp_out["results"]) == 3, f"checkpoint failed: {cp_out}"
-    assert [r["status"] for r in cp_out["results"]] == ["PASS", "PASS", "PASS"]
-    assert cp_out["results"][1]["decision"]["source"] == "streamlined_structural_gate"
+    assert _run([p, "checkpoint", str(batch_file)], env=env, check=False).returncode
+    batch = json.loads(batch_file.read_text())
+    script_entry = batch["stages"].pop()
+    # Pre-validation: if item #2 points to a missing assessment file, item #1 must NOT be half-committed
+    bad_batch = _write_json(
+        ep / "bad_checkpoint.json",
+        {
+            "stages": [
+                batch["stages"][0],
+                {**batch["stages"][1], "assessment": str(ep / "does_not_exist.json")},
+            ]
+        },
+    )
+    assert _run([p, "checkpoint", str(bad_batch)], env=env, check=False).returncode != 0
+    assert json.loads(_run([p, "resume"], env=env).stdout)["stages"]["creative"]["status"] == "READY"
+    assert json.loads(_run([p, "finish", "facts", str(ep / "facts_sheet.md")], env=env).stdout)["status"] == "PENDING"
+    batch["stages"][1]["assessment"] = _assess_payload("逐条核验事实来源", "mode.educational")
+    for entries in (batch["stages"], [script_entry]):
+        _write_json(batch_file, {"stages": entries})
+        cp_out = json.loads(_run([p, "checkpoint", str(batch_file)], env=env).stdout)
+        assert cp_out["ok"] and [r["status"] for r in cp_out["results"]] == ["PASS"] * len(entries)
 
     # 2c. Wave-based concurrent `preview image-batch` with `@ref` resolution + concurrent telemetry integrity
     img_out = ep / "batch_imgs"
@@ -811,11 +828,11 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as td:
         tmp_path = Path(td).resolve()
         test_opt1_signatures_compiled_script_and_cwd_delivery(tmp_path)
-        test_opt2_streamlined_checkpoint_and_concurrent_images(tmp_path)
+        test_opt2_checkpoint_and_concurrent_images(tmp_path)
         test_opt3_decoupled_voice_mix_dynamic_bgm_loudnorm_and_relocate(tmp_path)
         test_opt4_and_opt5_cost_and_sandbox_config(tmp_path)
     print(
         "PASS 5 architecture optimizations: scoped signatures/compiled_script/CWD delivery, "
-        "streamlined/checkpoint/concurrent image-batch, decoupled voice+mix/dynamic BGM/loudnorm/relocate, "
+        "checkpoint/concurrent image-batch, decoupled voice+mix/dynamic BGM/loudnorm/relocate, "
         "usage cost reporting, and VIRAL_PROVIDERS_JSON/config sync-sandbox"
     )

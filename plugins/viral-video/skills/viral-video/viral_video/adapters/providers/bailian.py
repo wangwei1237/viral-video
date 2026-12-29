@@ -17,27 +17,12 @@ from viral_video.adapters.providers import base, http, telemetry
 from viral_video.core import settings
 from viral_video.ports.contracts import emit_task_event
 
-_TRANSIENT_PATTERNS = (
-    "EBADF",
-    "Network request failed",
-    "Connection reset",
-    "ConnectionError",
-    "ConnectionResetError",
-    "ConnectionAbortedError",
-    "RemoteDisconnected",
-    "Temporary failure in name resolution",
-    "timed out",
-    "Read timed out",
-    "502 Bad Gateway",
-    "503 Service Unavailable",
-    "504 Gateway Time-out",
-)
 _VIDEO_EXTS = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"}
 _AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 
 
 def _is_transient(stderr: str) -> bool:
-    return any(p in stderr for p in _TRANSIENT_PATTERNS)
+    return base.is_transient_error(stderr)
 
 
 def _media_modality(ref: Path | str) -> str:
@@ -78,7 +63,7 @@ def _run_bl(
         if idx + 1 < len(args):
             inferred_model = args[idx + 1]
 
-    max_attempts = 3 if ("task" in args or "download" in args) else 1
+    max_attempts = 3 if kind in ("bl_video_poll", "bl_video_download") else 1
     last_err: RuntimeError | None = None
     for attempt in range(max_attempts):
         t0 = time.monotonic()
@@ -149,7 +134,8 @@ def _dashscope_request(
     timeout: int = 60,
 ) -> dict[str, Any]:
     t0 = time.monotonic()
-    status, raw = http.request_json(method, endpoint, headers=headers, body=body, timeout=timeout)
+    max_attempts = 3 if method.upper() == "GET" and kind == "video_poll" else 1
+    status, raw = http.request_json(method, endpoint, headers=headers, body=body, timeout=timeout, max_attempts=max_attempts)
     elapsed_ms = (time.monotonic() - t0) * 1000
     ok = 200 <= status < 300 and isinstance(raw, dict)
     resolved_tid = task_id

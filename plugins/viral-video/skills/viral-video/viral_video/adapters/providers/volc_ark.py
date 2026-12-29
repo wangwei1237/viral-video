@@ -47,6 +47,10 @@ def find_arkcli_binary() -> str:
     return base.find_cli_binary("arkcli", install_hint="npm install -g @volcengine/ark-cli --include=optional")
 
 
+def _is_transient(stderr: str) -> bool:
+    return base.is_transient_error(stderr)
+
+
 def _ark_base() -> str:
     return (
         os.environ.get("ARK_BASE_URL")
@@ -269,7 +273,8 @@ def _request_ark(
     prompt_for_log: str | None = None,
 ) -> dict[str, Any]:
     t0 = time.monotonic()
-    status_code, data = http.request_json(method, endpoint, headers=_headers(), body=body, timeout=60)
+    max_attempts = 3 if method.upper() == "GET" and kind == "video_wait" else 1
+    status_code, data = http.request_json(method, endpoint, headers=_headers(), body=body, timeout=60, max_attempts=max_attempts)
     elapsed_ms = (time.monotonic() - t0) * 1000
     ok = 200 <= status_code < 300 and isinstance(data, dict)
     resolved_tid = task_id or (_extract_task_id(data) if isinstance(data, dict) else None)
@@ -382,28 +387,40 @@ def _run_arkcli(
         if idx + 1 < len(args):
             inferred_model = args[idx + 1]
 
-    t0 = time.monotonic()
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(settings.SKILL_ROOT), env=env)
-    elapsed_ms = (time.monotonic() - t0) * 1000
-    telemetry.log_model_call(
-        provider="volc_ark",
-        transport="ark_cli",
-        stage=stage,
-        kind=kind,
-        model=inferred_model,
-        task_id=task_id,
-        duration_ms=elapsed_ms,
-        cmd=["arkcli", *args],
-        exit_code=proc.returncode,
-        stdout=proc.stdout,
-        stderr=proc.stderr,
-        error=None if proc.returncode == 0 else (proc.stderr or "")[-500:],
-        shot_hint=shot_hint,
-    )
-    if proc.returncode != 0:
+    max_attempts = 3 if kind in ("arkcli_video_poll", "arkcli_video_download") else 1
+    last_err: RuntimeError | None = None
+    for attempt in range(max_attempts):
+        t0 = time.monotonic()
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(settings.SKILL_ROOT), env=env)
+        elapsed_ms = (time.monotonic() - t0) * 1000
+        telemetry.log_model_call(
+            provider="volc_ark",
+            transport="ark_cli",
+            stage=stage,
+            kind=kind,
+            model=inferred_model,
+            task_id=task_id,
+            duration_ms=elapsed_ms,
+            cmd=["arkcli", *args],
+            exit_code=proc.returncode,
+            stdout=proc.stdout,
+            stderr=proc.stderr,
+            error=None if proc.returncode == 0 else (proc.stderr or "")[-500:],
+            shot_hint=shot_hint,
+        )
+        if proc.returncode == 0:
+            return proc
         safe_args = " ".join(telemetry.redact_argv(args))
-        raise RuntimeError(f"arkcli exited {proc.returncode}\nCMD: arkcli {safe_args}\nSTDERR:\n{(proc.stderr or '')[-2000:]}")
-    return proc
+        err = RuntimeError(f"arkcli exited {proc.returncode}\nCMD: arkcli {safe_args}\nSTDERR:\n{(proc.stderr or '')[-2000:]}")
+        if attempt + 1 < max_attempts and _is_transient(proc.stderr or ""):
+            backoff = 2**attempt
+            print(f"arkcli transient error (attempt {attempt + 1}/{max_attempts}), retrying in {backoff}s", file=sys.stderr)
+            time.sleep(backoff)
+            last_err = err
+            continue
+        raise err
+    assert last_err is not None
+    raise last_err
 
 
 def _json_stdout(proc: subprocess.CompletedProcess) -> dict[str, Any]:

@@ -4,7 +4,6 @@ from __future__ import annotations
 import shutil
 import subprocess as sp
 import sys
-import uuid
 from graphlib import TopologicalSorter
 from importlib.util import find_spec
 from pathlib import Path
@@ -12,7 +11,7 @@ from typing import Any
 
 from viral_video import adapters
 from viral_video.core.context import ProductionContext
-from viral_video.core.settings import SKILL_ROOT
+from viral_video.core.settings import SKILL_ROOT, preferences_file
 from viral_video.core.version import VERSION
 from viral_video.domain.style import resolve
 from viral_video.quality import inspection as quality
@@ -163,7 +162,17 @@ def finish_stage(
                 raise ValueError("--assess requires a JSON result file path")
         else:
             files.append(tok)
-    assessment = assessment_data if assessment_data is not None else (read(Path(assess_path)) if assess_path else None)
+    if assessment_data is not None:
+        assessment = assessment_data
+    elif assess_path:
+        ap = Path(assess_path)
+        if not ap.is_file():
+            raise ValueError(f"Assessment file not found: {ap}")
+        assessment = read(ap)
+        if not isinstance(assessment, dict):
+            raise ValueError("Assessment file must contain a JSON object")
+    else:
+        assessment = None
     g = graph(ctx)
     return quality.cycle(
         ctx,
@@ -173,7 +182,6 @@ def finish_stage(
         lambda: progress(ctx),
         assessment=assessment,
         shot_rows_fn=shot_rows_fn,
-        adapter_invoke_fn=adapters.invoke_external,
         route_resolver_fn=adapters.describe_stage_route,
     )
 
@@ -184,26 +192,46 @@ def checkpoint_batch(
     *,
     shot_rows_fn: quality.ShotRowsProvider | None = None,
 ) -> dict[str, Any]:
-    """Commit multiple stages sequentially in a single CLI invocation, stopping on first non-PASS."""
+    """Commit an explicit batch from a single readiness snapshot."""
     raw = read(Path(batch_path))
     items = raw.get("stages") if isinstance(raw, dict) else raw
     if not isinstance(items, list) or not items:
         raise ValueError("checkpoint batch must be a non-empty JSON list or {'stages': [...]}")
-    results: list[dict[str, Any]] = []
-    passed: list[str] = []
+    states = progress(ctx)
+    seen: set[str] = set()
+    prepared: list[tuple[str, list[str], dict[str, Any] | None]] = []
     for idx, entry in enumerate(items, 1):
-        if not isinstance(entry, dict) or not entry.get("stage"):
+        if not isinstance(entry, dict) or not str(entry.get("stage", "")).strip():
             raise ValueError(f"checkpoint item #{idx} missing 'stage'")
         stage = str(entry["stage"]).strip()
+        if stage in seen or states.get(stage, {}).get("status") != "READY":
+            raise ValueError(f"checkpoint requires distinct stages READY at batch start: {stage}")
+        seen.add(stage)
         raw_files = entry.get("files") or []
         if not isinstance(raw_files, list) or not raw_files:
             raise ValueError(f"checkpoint item #{idx} ({stage}) missing non-empty 'files'")
         assess_raw = entry.get("assess") if entry.get("assess") is not None else entry.get("assessment")
-        assess_dict = assess_raw if isinstance(assess_raw, dict) else (read(Path(assess_raw)) if isinstance(assess_raw, str) and assess_raw.strip() else None)
+        if assess_raw is None:
+            assess_dict = None
+        elif isinstance(assess_raw, dict):
+            assess_dict = assess_raw
+        elif isinstance(assess_raw, str) and assess_raw.strip():
+            assess_file = Path(assess_raw)
+            if not assess_file.is_file():
+                raise ValueError(f"checkpoint item #{idx} ({stage}) assessment file not found: {assess_file}")
+            assess_dict = read(assess_file)
+            if not isinstance(assess_dict, dict):
+                raise ValueError(f"checkpoint item #{idx} ({stage}) assessment must be a JSON object")
+        else:
+            raise ValueError(f"checkpoint item #{idx} ({stage}) has invalid 'assessment'")
+        prepared.append((stage, [str(f) for f in raw_files], assess_dict))
+    results: list[dict[str, Any]] = []
+    passed: list[str] = []
+    for stage, file_args, assess_dict in prepared:
         res = finish_stage(
             ctx,
             stage,
-            *(str(f) for f in raw_files),
+            *file_args,
             shot_rows_fn=shot_rows_fn,
             assessment_data=assess_dict,
         )
@@ -215,29 +243,42 @@ def checkpoint_batch(
 
 
 def assess_stage(ctx: ProductionContext, stage: str, result_path: str | Path) -> dict[str, Any]:
+    rp = Path(result_path)
+    if not rp.is_file():
+        raise ValueError(f"Assessment file not found: {rp}")
+    data = read(rp)
+    if not isinstance(data, dict):
+        raise ValueError("Assessment file must contain a JSON object")
     g = graph(ctx)
-    return quality.decide(ctx, stage, read(Path(result_path)), g, lambda: progress(ctx))
+    return quality.decide(ctx, stage, data, g, lambda: progress(ctx))
 
 
-def mark_rendered(ctx: ProductionContext, receipt_path: Path) -> dict[str, Any]:
-    path = Path(receipt_path).resolve()
-    with lock(ctx.episode / "workflow"):
-        curr = progress(ctx)
-        if curr["render"]["status"] == "BLOCKED":
-            raise ValueError("Stale render")
-        g = graph(ctx)
-        sig = quality.signature(ctx, "render", g["render"], curr, [path])
-        ticket = dict(
-            id=uuid.uuid4().hex,
-            stage="render",
-            signature=sig,
-            files=[str(path)],
-            non_implicit=[str(path)],
-            explicit=[str(path)],
-            criteria=quality.criteria(ctx, "render"),
-            attempt=1,
-        )
-        return quality.record(ctx, ticket, "PASS", dict(source="worker", evidence="Completed batch. Review still required."))
+def advise(ctx: ProductionContext, stage: str, kind: str) -> dict[str, Any]:
+    """Request one external opinion. Never interpret it as a decision or edit."""
+    if kind not in ("quality", "repair"):
+        raise ValueError("Expected quality or repair")
+    name = read(preferences_file(), {}).get("quality", {}).get("reviewer" if kind == "quality" else "repair")
+    if not name:
+        raise ValueError("Configure a trusted local advisor first")
+    g = graph(ctx)
+    if stage not in g:
+        raise ValueError("Unknown stage")
+    rows = quality.history(ctx, stage)
+    expected = "PENDING" if kind == "quality" else "REWORK"
+    if not rows or rows[-1]["status"] != expected:
+        raise ValueError(f"Expected {expected} ticket for {stage}")
+    ticket = rows[-1]
+    current = progress(ctx)
+    files = quality.resolve_files(ctx, stage, ticket)
+    if (
+        current[stage]["status"] != "READY"
+        or not files
+        or not all(f.is_file() for f in files)
+        or quality.signature(ctx, stage, g[stage], current, files) != ticket["signature"]
+    ):
+        raise ValueError("Stale inspection. Inspect current artifacts again")
+    suggestion = adapters.invoke_external(name, kind, ticket)
+    return dict(stage=stage, ticket_id=ticket["id"], status=expected, suggestion=suggestion)
 
 
 def audit_info(ctx: ProductionContext) -> dict[str, Any]:

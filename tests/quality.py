@@ -52,6 +52,7 @@ with tempfile.TemporaryDirectory() as folder:
 from pathlib import Path
 p=json.load(sys.stdin)
 t=p['request']
+with open('advice_calls','a') as f: print(p['stage'],file=f)
 if Path('offline').exists(): sys.exit(8)
 if p['stage']=='continuity':
     assert 'END_OF_LONG_PROMPT' in t['prompt']
@@ -68,25 +69,39 @@ else:
     put(conf/'providers.json',dict(adapters=dict(local=dict(command=[sys.executable,str(adapter)],capabilities=['quality','repair','continuity']))))
     put(conf/'preferences.json',dict(quality=dict(reviewer='local',repair='local')))
     (base/'offline').touch()
-    assert get('finish','script',script)['status']=='ERROR'
+    for cmd in ('workflow','resume','criteria','audit'):
+        call(cmd)
+    assert get('finish','script',script)['status']=='PENDING'
+    assert not (base/'advice_calls').exists()
+    call('advise','script','quality',fail=True)
     assert get('resume')['stages']['scene']['status']=='BLOCKED'
     (base/'offline').unlink()
-    assert get('finish','script',script)['status']=='PASS'
-    assert script.read_text()=='scene A: correct\nscene B: unchanged'
-    assert [x['status'] for x in get('history','script')][-4:]==['PENDING','REWORK','PENDING','PASS']
+    put(result,get('advise','script','quality')['suggestion'])
+    assert get('assess','script',result)['status']=='REWORK'
+    assert get('advise','script','repair')['suggestion']['after']=='correct'
+    assert script.read_text()=='scene A: wrong\nscene B: unchanged'
+    script.write_text('scene A: correct\nscene B: unchanged')
+    call('advise','script','repair',fail=True)
+    # Missing file or unknown advisor in preferences must fail cleanly
+    put(conf/'preferences.json',dict(quality=dict(reviewer='missing_advisor',repair='local')))
+    call('advise','script','quality',fail=True)
+    put(conf/'preferences.json',dict(quality=dict(reviewer='local',repair='local')))
+    script.unlink()
+    call('advise','script','repair',fail=True)
+    script.write_text('scene A: correct\nscene B: unchanged')
+    accept(call,ep,'script',script)
     assert get('resume')['stages']['scene']['status']=='READY'
-    (base/'loop').touch()
-    script.write_text('wrong again')
-    assert get('finish','script',script)['status']=='ESCALATED'
-    assert script.read_text()=='wrong!! again'
-    assert get('resume')['stages']['scene']['status']=='BLOCKED'
     scene=ep/'scenes/scene-01.json'
     scene.parent.mkdir()
     (project/'lore.md').write_text('---\ncamera_language: 全程推进环绕拍摄\n---\n',encoding='utf-8')
     put(scene,dict(scene=dict(id='S01',name='Sky',description='fixture'),shots=[dict(id='S01-001',scene='S01',kind='t2v',duration=3,animatic_prompt='中景缓推蓝天',prompt='Blue sky '*50+'END_OF_LONG_PROMPT',use_prev_last_frame_as_first=False)]))
     scene.with_suffix('.md').write_text('sky')
+    # --with-continuity must fail when continuity route is still default 'agent'
+    call('compile','--with-continuity',fail=True)
     put(ep/'production_plan.json',dict(services=dict(continuity='local')))
     call('compile')
+    assert json.loads((ep/'continuity.json').read_text())['status']=='PENDING'
+    call('compile','--with-continuity')
     cont_prompt=(ep/'continuity_prompt.txt').read_text(encoding='utf-8')
     assert '180度空间轴线' in cont_prompt and 'use_prev_last_frame_as_first' in cont_prompt
     cont_data=json.loads((ep/'continuity.json').read_text())
@@ -94,7 +109,7 @@ else:
     assert any('camera_language' in w for w in cont_data['warnings'])
     assert any('animatic_prompt' in w for w in cont_data['warnings'])
     (base/'offline').touch()
-    call('compile')
+    call('compile','--with-continuity')
     assert json.loads((ep/'continuity.json').read_text())['status']=='ERROR'
     assert not get('audit')['accepted']
-    print('PASS 22 stage policies, six modes, Y2K, evidence, stale results, error, bounded repair, continuous review, long prompt')
+    print('PASS 22 stage policies, six modes, Y2K, evidence, stale results, error, explicit advice, continuous review, long prompt')

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from viral_video.core.context import ProductionContext
-from viral_video.core.settings import SKILL_ROOT, gate_profile as default_gate_profile, preferences_file
+from viral_video.core.settings import SKILL_ROOT
 from viral_video.domain.plan import plan_hash
 from viral_video.domain.style import resolve
 from viral_video.probing.media import probe_video
@@ -26,25 +26,8 @@ SHARED_EXTS = {".mp4", ".mov", ".mkv"}
 SHARED_NAMES = {"creative_plan.json", "storyboard.json", "timeline.json", "resolved_style.json"}
 
 ShotRowsProvider = Callable[[ProductionContext], list[dict[str, Any]]]
-AdapterInvoker = Callable[[str, str, Any], dict[str, Any]]
 RouteResolver = Callable[[str], dict[str, Any]]
 EXTERNAL_CREATIVE_STAGES = frozenset({"creative", "script", "storyboard"})
-STREAMLINED_AUTO_STAGES = frozenset({"facts", "graphics", "sound", "factcheck", "timeline", "character", "scene", "prop"})
-
-
-def _effective_gate_profile(ctx: ProductionContext) -> str:
-    plan_val = ""
-    if ctx.plan_path.is_file():
-        try:
-            plan_val = str(read(ctx.plan_path, {}).get("gate_profile") or "").strip().lower()
-        except Exception:
-            plan_val = ""
-    if plan_val in ("strict", "streamlined"):
-        return plan_val
-    pref_val = str(read(preferences_file(), {}).get("quality", {}).get("profile") or "").strip().lower()
-    if pref_val in ("strict", "streamlined"):
-        return pref_val
-    return default_gate_profile()
 
 
 def _rejected_user_overrides() -> list[str]:
@@ -420,7 +403,7 @@ def checks(
         if data.get("status") == "PENDING":
             warnings.append("宿主须逐镜阅读 continuity_prompt.txt，把时空与行为的复核依据写入本条回复")
         if data["status"] == "ERROR":
-            raise ValueError("Continuity unavailable. Retry compile or configure host review")
+            raise ValueError("Continuity service failed. Run compile for host review or retry compile --with-continuity")
         if data["status"] == "REWORK":
             issues.extend(data["issues"] or ["Continuity rejected"])
         if data["status"] not in ("PASS", "PENDING", "REWORK"):
@@ -681,101 +664,20 @@ def cycle(
     *,
     assessment: dict[str, Any] | None = None,
     shot_rows_fn: ShotRowsProvider | None = None,
-    adapter_invoke_fn: AdapterInvoker | None = None,
     route_resolver_fn: RouteResolver | None = None,
 ) -> dict[str, Any]:
-    """Run inspection open/decide cycle with optional one-shot --assess or trusted local reviewer/repair."""
-    q_dir = ctx.episode / "quality"
-    settings = read(preferences_file(), {}).get("quality", {})
-    reviewer = settings.get("reviewer")
-    repair = settings.get("repair")
-
-    for _ in range(LIMIT + 1):
-        ticket = open_gate(
-            ctx,
-            stage,
-            args,
-            graph,
-            progress_fn,
-            shot_rows_fn=shot_rows_fn,
-            route_resolver_fn=route_resolver_fn,
-        )
-        if ticket["status"] == "PENDING" and assessment is not None:
-            payload = dict(assessment)
-            if not payload.get("id"):
-                payload["id"] = ticket["id"]
-            warns = ticket.get("warnings") or []
-            resps = payload.get("responses")
-            if warns and (not isinstance(resps, list) or len(resps) != len(warns) or any(not _valid_evidence(s) for s in resps)):
-                return dict(ticket, hint="Unaddressed warnings surfaced during finish; review warnings and submit via assess")
-            return decide(ctx, stage, payload, graph, progress_fn)
-
-        if (
-            ticket["status"] == "PENDING"
-            and assessment is None
-            and not reviewer
-            and not ticket.get("warnings")
-            and stage in STREAMLINED_AUTO_STAGES
-            and _effective_gate_profile(ctx) == "streamlined"
-        ):
-            file_names = ", ".join(Path(f).name for f in ticket["files"][:5])
-            auto_payload = {
-                "id": ticket["id"],
-                "verdict": "PASS",
-                "source": "streamlined_structural_gate",
-                "evidence": {
-                    k: f"Streamlined structural verification passed for {stage} ({k}): {file_names}"
-                    for k in ticket["criteria"]
-                },
-                "responses": [],
-                "fixes": [],
-            }
-            return decide(ctx, stage, auto_payload, graph, progress_fn)
-
-        if ticket["status"] == "PENDING" and reviewer and ticket.get("continuity") != "PENDING" and adapter_invoke_fn is not None:
-            try:
-                result = adapter_invoke_fn(reviewer, "quality", ticket)
-                ticket = decide(ctx, stage, result, graph, progress_fn)
-            except Exception as exc:
-                with lock(ctx.episode / "workflow"):
-                    last = history(ctx, stage)[-1]
-                    if last["id"] != ticket["id"] or last["status"] != "PENDING":
-                        raise
-                    return record(ctx, ticket, "ERROR", dict(error=type(exc).__name__))
-
-        if (
-            ticket["status"] != "REWORK"
-            or not repair
-            or adapter_invoke_fn is None
-            or stage not in ("script", "storyboard", "research", "facts", "creative")
-        ):
-            return ticket
-        if ticket["attempt"] > LIMIT:
-            return ticket
-
-        edit = adapter_invoke_fn(repair, "repair", ticket)
-        path = Path(edit["file"]).resolve(strict=True)
-        if str(path) not in ticket["files"] or not path.is_relative_to(ctx.project) or path.suffix not in (".md", ".txt", ".json"):
-            raise ValueError("Repair outside approved sources")
-        if path.suffix == ".json" and path != ctx.plan_path and path.parent != ctx.episode / "scenes":
-            raise ValueError("Edit source documents only")
-        old, new = edit["before"], edit["after"]
-        with lock(ctx.episode / "workflow"):
-            if (
-                history(ctx, stage)[-1]["id"] != ticket["id"]
-                or signature(ctx, stage, graph[stage], progress_fn(), list(map(Path, ticket["files"]))) != ticket["signature"]
-            ):
-                raise ValueError("Source changed during repair")
-            body = path.read_text(encoding="utf-8")
-            if not old or old == new or body.count(old) != 1:
-                raise ValueError("Ambiguous or empty repair")
-            updated = body.replace(old, new)
-            if path.suffix == ".json":
-                json.loads(updated)
-            backup = q_dir / "backups" / ticket["id"]
-            backup.parent.mkdir(parents=True, exist_ok=True)
-            backup.write_text(body, encoding="utf-8")
-            tmp = path.with_name("." + ticket["id"] + ".tmp")
-            tmp.write_text(updated, encoding="utf-8")
-            tmp.replace(path)
-    return ticket
+    """Open one ticket and only decide it with an explicit host assessment."""
+    ticket = open_gate(
+        ctx, stage, args, graph, progress_fn,
+        shot_rows_fn=shot_rows_fn, route_resolver_fn=route_resolver_fn,
+    )
+    if ticket["status"] != "PENDING" or assessment is None:
+        return ticket
+    payload = dict(assessment)
+    if not payload.get("id"):
+        payload["id"] = ticket["id"]
+    warns = ticket.get("warnings") or []
+    resps = payload.get("responses")
+    if warns and (not isinstance(resps, list) or len(resps) != len(warns) or any(not _valid_evidence(s) for s in resps)):
+        return dict(ticket, hint="Unaddressed warnings surfaced during finish; review warnings and submit via assess")
+    return decide(ctx, stage, payload, graph, progress_fn)

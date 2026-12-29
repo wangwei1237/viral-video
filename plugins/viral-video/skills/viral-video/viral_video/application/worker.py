@@ -47,6 +47,9 @@ def main() -> None:
         raise ValueError("Invalid reservation")
     if adapters.prepare(name, p["kind"])["adapter_revision"] != p["adapter_revision"]:
         raise ValueError("Adapter changed")
+    if p.get("with_review") and p.get("review_adapter_revision"):
+        if adapters.prepare_review(p["review"])["review_adapter_revision"] != p["review_adapter_revision"]:
+            raise ValueError("Review adapter changed")
     if any(sha(f) != digest for f, digest in p["media_sha256"].items()):
         raise ValueError("Reference changed")
     frame = os.getenv("VIRAL_FIRST_FRAME")
@@ -95,18 +98,21 @@ def main() -> None:
         last_frame_path=str(last) if _extract_last_frame(target, last) else None,
         finished_at=datetime.now(timezone.utc).isoformat(),
     )
-    try:
-        review = adapters.review_clip(
-            ep_dir=ep,
-            shot_id=sid,
-            version=version,
-            video_path=target,
-            characters=p["characters"],
-            prompt=p["prompt"],
-            duration=p["duration"],
-        )
-    except Exception as exc:
-        review = dict(verdict="ERROR", score=None, error=type(exc).__name__)
+    review = dict(verdict="PENDING", score=None)
+    if p.get("with_review"):
+        try:
+            review = adapters.review_clip(
+                review_key=p["review"],
+                ep_dir=ep,
+                shot_id=sid,
+                version=version,
+                video_path=target,
+                characters=p["characters"],
+                prompt=p["prompt"],
+                duration=p["duration"],
+            )
+        except Exception as exc:
+            review = dict(verdict="ERROR", score=None, error=type(exc).__name__)
 
     attempt["review"] = review
     ledger.publish(ep, task, sid, attempt)

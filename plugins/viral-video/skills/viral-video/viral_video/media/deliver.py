@@ -87,6 +87,7 @@ def export_editions(
     encode(src, clean_out, f"scale={W}:{H},setsar=1,fps=30")
 
     effective_renderer = renderer
+    fallback_reason: str | None = None
     if burn:
         encode(clean_out, final_out, "ass=speech.ass")
     elif renderer == "html":
@@ -100,10 +101,11 @@ def export_editions(
             try:
                 sp.run(args, check=True, timeout=300)
                 target.rename(final_out)
-            except (OSError, sp.SubprocessError):
+            except (OSError, sp.SubprocessError) as exc:
                 if not plan.get("subtitle_options", {}).get("allow_fallback", True):
                     raise
                 effective_renderer = "pillow-simplified"
+                fallback_reason = f"{type(exc).__name__}: {exc}"
                 sp.run(
                     [sys.executable, "-B", str(SKILL_ROOT / "styles" / cfg["id"] / "scripts/fallback.py"), str(clean_out), str(final_out)],
                     check=True,
@@ -114,6 +116,14 @@ def export_editions(
     if _stream_signature(clean_out) != _stream_signature(final_out):
         raise ValueError("Changed frame count or audio payload")
 
-    report = dict(renderer=effective_renderer, identical_audio=True, matching_frames=True)
+    report: dict[str, Any] = dict(
+        renderer=effective_renderer,
+        requested_renderer=renderer,
+        fallback=effective_renderer != renderer,
+        identical_audio=True,
+        matching_frames=True,
+    )
+    if fallback_reason:
+        report["fallback_reason"] = fallback_reason
     Path("render_report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     return report

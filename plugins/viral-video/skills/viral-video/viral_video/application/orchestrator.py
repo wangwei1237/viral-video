@@ -77,7 +77,6 @@ def _run_production_action(ctx: ProductionContext, action: str, argv: list[str])
         argv,
         check_render_ready=check_render_ready,
         check_stitch_ready=check_stitch_ready,
-        on_batch_complete=lambda receipt: workflow.mark_rendered(ctx, receipt),
     )
     if action in VIEWER_REFRESH_ACTIONS and not (action == "render" and "--dry-run" in argv):
         _refresh_viewer(ctx, quiet=True)
@@ -91,13 +90,6 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
     p_val = sub.add_parser("validate")
     p_val.add_argument("--scene", type=int, default=None)
 
-    p_cmp = sub.add_parser("compile")
-    p_cmp.add_argument("--mode", choices=["drama", "narration"], default="drama")
-    p_cmp.add_argument("--provider", default=None)
-    p_cmp.add_argument("--resolution", default=None)
-    p_cmp.add_argument("--ratio", default=None)
-    p_cmp.add_argument("--narrator-voice", default=None)
-
     p_anim = sub.add_parser("animatic")
     p_anim.add_argument("--shots-per-image", type=int, choices=[1, 2, 3], default=1)
     p_anim.add_argument("--model", default="")
@@ -107,8 +99,6 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
     p_anim.add_argument("--force", action="store_true")
     p_anim.add_argument("--confirm", action="store_true")
     p_anim.add_argument("--unconfirm", action="store_true")
-
-    sub.add_parser("estimate")
 
     p_gr = sub.add_parser("graph")
     p_gr.add_argument("--json", action="store_true")
@@ -120,16 +110,6 @@ def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
 
     if args.cmd == "graph":
         print(sb_engine.format_chain_graph(ctx, as_json=args.json))
-        return 0
-
-    if args.cmd == "estimate":
-        out = _run_production_action(ctx, "render", ["--dry-run"])
-        print(json.dumps(out, ensure_ascii=False, indent=2))
-        return 0
-
-    if args.cmd == "compile":
-        out = _run_production_action(ctx, "compile", ["--narrator-voice", args.narrator_voice] if args.narrator_voice else [])
-        print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
 
     if args.cmd == "animatic":
@@ -377,9 +357,9 @@ def _run_stage_or_service(ctx: ProductionContext, name: str, argv: list[str]) ->
         if name == "delivery":
             if str(master) not in snaps["quality"]["files"]:
                 raise ValueError("Unreviewed master")
-            _export_delivery_bundle(ctx.plan_path, master)
+            report = _export_delivery_bundle(ctx.plan_path, master)
             _refresh_viewer(ctx, quiet=True)
-            return None
+            return report
         timeline.sync_timeline(ctx.plan_path, master, init=(name == "timeline"))
         return None
 
@@ -498,7 +478,8 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
     if command == "deliver":
         if len(argv) != 2:
             raise ValueError("Usage: deliver <creative_plan.json> <master.mp4>")
-        _export_delivery_bundle(Path(argv[0]), Path(argv[1]))
+        report = _export_delivery_bundle(Path(argv[0]), Path(argv[1]))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
 
     if command == "plan":
@@ -652,6 +633,12 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
 
     if command == "resume":
         print(json.dumps(workflow.resume_info(ctx), ensure_ascii=False, indent=2))
+        return 0
+
+    if command == "advise":
+        if len(argv) != 2:
+            raise ValueError("Usage: advise STAGE quality|repair")
+        print(json.dumps(workflow.advise(ctx, *argv), ensure_ascii=False, indent=2))
         return 0
 
     if command in ("finish", "inspect"):

@@ -312,45 +312,39 @@ def score_clip(
     )
     timeout = settings.review_timeout_s()
 
-    last_err = ""
-    for _ in range(2):
-        req_payload = {
-            "shot_id": shot_id,
-            "model": model_override,
-            "system": rubric_text,
-            "message": message,
-            "video_path": str(Path(video_path).resolve()),
-            "images": [str(p.resolve()) for p in portraits],
-            "timeout": timeout,
-        }
-        try:
-            res = provider.invoke_service(profile, "review", req_payload)
-        except subprocess.TimeoutExpired:
-            last_err = f"omni review timed out after {timeout}s"
-            continue
-        except RuntimeError as exc:
-            last_err = str(exc)
-            if model_override and "model" in last_err.lower():
-                model_override = None
-            continue
-        stdout = str(res.get("text") or "")
-        parsed = parse_omni_output(stdout)
-        if parsed:
-            breakdown = parsed["breakdown"]
-            score = round(sum(breakdown.values()) / len(AXES), 2)
-            vetoed_axes = [k for k, v in breakdown.items() if v <= _veto_floor()]
-            verdict = "REJECT" if vetoed_axes or score < thr else "ACCEPT"
-            return _finalize(
-                {
-                    "score": score,
-                    "breakdown": breakdown,
-                    "verdict": verdict,
-                    "model_verdict": parsed.get("verdict") or None,
-                    "critique": parsed.get("critique", ""),
-                    "vetoed_axes": vetoed_axes if vetoed_axes else None,
-                }
-            )
-        last_err = f"could not parse 6-axis JSON from omni output: {stdout[-400:].strip()}"
+    req_payload = {
+        "shot_id": shot_id,
+        "model": model_override,
+        "system": rubric_text,
+        "message": message,
+        "video_path": str(Path(video_path).resolve()),
+        "images": [str(p.resolve()) for p in portraits],
+        "timeout": timeout,
+    }
+    try:
+        res = provider.invoke_service(profile, "review", req_payload)
+    except subprocess.TimeoutExpired:
+        return _finalize(dict(score=None, verdict="ERROR", error=f"omni review timed out after {timeout}s"))
+    except RuntimeError as exc:
+        return _finalize(dict(score=None, verdict="ERROR", error=str(exc)))
+    stdout = str(res.get("text") or "")
+    parsed = parse_omni_output(stdout)
+    if parsed:
+        breakdown = parsed["breakdown"]
+        score = round(sum(breakdown.values()) / len(AXES), 2)
+        vetoed_axes = [k for k, v in breakdown.items() if v <= _veto_floor()]
+        verdict = "REJECT" if vetoed_axes or score < thr else "ACCEPT"
+        return _finalize(
+            {
+                "score": score,
+                "breakdown": breakdown,
+                "verdict": verdict,
+                "model_verdict": parsed.get("verdict") or None,
+                "critique": parsed.get("critique", ""),
+                "vetoed_axes": vetoed_axes if vetoed_axes else None,
+            }
+        )
+    last_err = f"could not parse 6-axis JSON from omni output: {stdout[-400:].strip()}"
 
     return _finalize({"score": None, "verdict": "ERROR", "error": last_err})
 
