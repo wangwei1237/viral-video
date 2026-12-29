@@ -46,3 +46,11 @@ storyboard、compile、animatic、review、editing、quality 的 `criteria` 增�
 motion 在注册前解码全部输出帧，抽取五个位置的有纹理区域，比较相邻帧实测位移与预期轨迹。中位位移误差大于 0.8 像素记作跳变，累计至少 3 次且占可测帧对至少 8% 时拒绝输出。motion_quality 随镜头登记。低纹理、短镜头和重复帧预警需要连播复核，未测出运动不代表合格。
 
 review 阶段逐项回应缺失检测记录、重复运镜和照片停留过长等预警。正常速度连播前后镜头，检查主体漂移、边界跳动、前后景重影、速度突变和节奏。若有问题，调整素材或参数后换路径重制，不能单凭首中尾静帧放行。
+
+## 声音专项验收
+
+执行[同步与口型检查](craft/audio_sync.md)和[角色声音复核](craft/voice_consistency.md)。技术记录只证明测量结果。Agent 逐项提交 audio_sync 证据，独立判断是否返工。
+
+## 模型决策
+
+Agent 依据[模型选择与验证](models/evaluation.md)复核摄影、角色与音画要求。先用 models audit 核对编译后的需求，再检查 estimate.decisions。模型硬条件不足时返回 Agent，禁止静默换模或复投。按阶段记录 model_choice 证据。

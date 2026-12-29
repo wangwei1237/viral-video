@@ -64,6 +64,7 @@
       "props": ["旧怀表-表盘碎裂"],
       "ref_videos": [],
       "ref_audios": [],
+      "audio_sync": null,
       "set_id": null,
       "use_prev_last_frame_as_first": false,
       "shot_group_id": "G01",
@@ -93,3 +94,7 @@
    - `role: "narration"`（仅当分镜 `mode == "narration"` 时合法）必须填写非空 `narration_text`，建议单镜 3–6 秒；后期合成会自动按实测语音贴合，若旁白超出单镜模型时长上限，可渲染同镜号 `b` 续接片（`clips/<shot_id>b.mp4`）由混剪器自动叠化拼接。
 6. **180 度空间轴线与单一主动作**：
    - 双人或多人对话严格保持同一侧摄影机轴线，利用建立镜头、过肩正反打与听者反应镜头衔接；每镜聚焦一个主动作与一种主导运镜，避免在同一短镜内塞入多段跳跃指令。
+
+## 模型决策
+
+Agent 依据[模型选择与验证](../models/audio_visual.md)复核摄影、角色与音画要求。先用 models audit 核对编译后的需求，再检查 estimate.decisions。模型硬条件不足时返回 Agent，禁止静默换模或复投。按阶段记录 model_choice 证据。

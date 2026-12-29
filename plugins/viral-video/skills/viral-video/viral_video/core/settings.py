@@ -101,7 +101,7 @@ def bl_cosyvoice_model() -> str:
 
 
 def bl_asr_model() -> str:
-    return os.getenv("VIRAL_BL_ASR_MODEL", "qwen-audio-3.1-asr") or "qwen-audio-3.1-asr"
+    return os.getenv("VIRAL_BL_ASR_MODEL", "qwen-audio-3.1-asr-flash") or "qwen-audio-3.1-asr-flash"
 
 
 def bl_omni_model() -> str:

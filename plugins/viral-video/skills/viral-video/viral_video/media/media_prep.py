@@ -1,6 +1,8 @@
 """Local preparation, trimming, framing, and registration of real image/video/audio media."""
 from __future__ import annotations
 
+from viral_video.domain import sync as av
+
 import argparse
 import datetime as dt
 import json
@@ -12,7 +14,7 @@ from pathlib import Path
 
 from viral_video.domain.plan import mode, video_spec
 from viral_video.media.primitives import frame_image
-from viral_video.storage.registry import manifest as _append_manifest, register as _register_clip_shot
+from viral_video.storage.registry import manifest as _append_manifest, register as _register_clip_shot, sha
 
 UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -242,6 +244,129 @@ def _cmd_audio(args: argparse.Namespace) -> dict:
     return record
 
 
+def _cmd_slice_audio(args: argparse.Namespace) -> dict:
+    """Slice a continuous master audio/song track into exact per-shot driving audio clips."""
+    sb_path = Path(args.storyboard).expanduser().resolve()
+    if not sb_path.is_file():
+        raise ValueError(f"Storyboard not found: {sb_path}")
+    sb = json.loads(sb_path.read_text(encoding="utf-8"))
+    shots = sb.get("shots") or []
+    if not shots:
+        raise ValueError("Storyboard contains no shots")
+
+    out_dir = Path(args.out_dir).expanduser().resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    only_shots = {s.strip() for s in (args.shots or "").split(",") if s.strip()} if args.shots else None
+    ext = args.ext.lstrip(".").lower()
+    if ext not in ("wav", "mp3", "m4a"):
+        raise ValueError(f"Unsupported slice extension: {ext}")
+    codec_args = (
+        ["-c:a", "libmp3lame", "-b:a", "192k"]
+        if ext == "mp3"
+        else ["-c:a", "aac", "-b:a", "192k"]
+        if ext == "m4a"
+        else ["-c:a", "pcm_s16le"]
+    )
+
+    slices: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="viral-slice-") as td:
+        src_path = _resolve_input(args.source, Path(td), referer=args.referer, timeout=args.timeout)
+        info = _probe(src_path)
+        a_stream = next((s for s in (info.get("streams") or []) if s.get("codec_type") == "audio"), None)
+        if not a_stream:
+            raise ValueError(f"No audio stream found in {args.source}")
+        src_dur = float((info.get("format") or {}).get("duration") or a_stream.get("duration") or 0.0)
+
+        timeline = av.clock(shots, args.crossfade)
+        if args.start < 0 or (args.max_end is not None and args.max_end <= args.start):
+            raise ValueError("Invalid audio range")
+        if only_shots and only_shots - timeline.keys():
+            raise ValueError("Unknown sync shot")
+        source_hash = sha(src_path)
+        if args.max_end is not None and src_dur and args.max_end > src_dur + 1 / av.FPS:
+            raise ValueError("Requested stop beyond audio source")
+        for sh in shots:
+            sid = str(sh["id"])
+            dur = float(sh["duration"])
+            t_start = timeline[sid]["start_frame"] / av.FPS
+            t_end = timeline[sid]["end_frame"] / av.FPS
+            shot_start = args.start + t_start
+            shot_end = args.start + t_end
+            if only_shots is not None and sid not in only_shots:
+                continue
+            if args.max_end is not None and shot_start >= float(args.max_end):
+                continue
+
+            slice_dur = dur
+            if args.max_end is not None and shot_end > float(args.max_end):
+                slice_dur = max(0.0, float(args.max_end) - shot_start)
+
+            out_file = out_dir / f"{sid}_sync.{ext}"
+            if out_file.resolve() == src_path.resolve():
+                raise ValueError("Slice output overlaps master")
+            if src_dur and shot_start >= src_dur:
+                raise ValueError(f"{sid}: slice starts beyond master")
+            af_parts = [
+                f"atrim=start=0:end={slice_dur:.3f}",
+                "asetpts=PTS-STARTPTS",
+                f"aformat=sample_rates={args.sample_rate}:channel_layouts={'stereo' if args.channels == 2 else 'mono'}",
+            ]
+            if slice_dur < dur - 0.01:
+                fade_len = min(0.18, max(0.05, slice_dur * 0.1))
+                fade_st = max(0.0, slice_dur - fade_len)
+                af_parts.append(f"afade=t=out:st={fade_st:.3f}:d={fade_len:.3f}")
+                af_parts.append(f"apad=whole_dur={dur:.3f}")
+            elif src_dur > 0 and shot_end > src_dur:
+                af_parts.append(f"apad=whole_dur={dur:.3f}")
+            af_parts.append(f"atrim=start=0:end={dur:.3f}")
+
+            cmd = [
+                "ffmpeg", "-v", "error", "-y",
+                "-ss", f"{shot_start:.3f}",
+                "-i", str(src_path),
+                "-vn",
+                "-af", ",".join(af_parts),
+                "-t", f"{dur:.3f}",
+                "-ar", str(args.sample_rate),
+                "-ac", str(args.channels),
+                *codec_args,
+                str(out_file),
+            ]
+            sp.run(cmd, check=True)
+            out_info = _probe(out_file)
+            slices.append({
+                "shot": sid,
+                "timeline_start": round(t_start, 3),
+                "timeline_end": round(t_end, 3),
+                "source_start": round(shot_start, 3),
+                "source_end": round(shot_start + slice_dur, 3),
+                "duration": round(float(out_info["format"].get("duration", 0)), 3),
+                "audio_sync": str(out_file),
+                "slice_sha256": sha(out_file),
+            })
+
+    manifest_path = out_dir / "audio_slices.json"
+    result = {
+        "media_type": "audio_slices",
+        "source_sha256": source_hash,
+        "fps": av.FPS,
+        "clock": timeline,
+        "crossfade": args.crossfade,
+        "stop_timeline_s": round(args.max_end - args.start, 6) if args.max_end is not None else None,
+        "source": args.source,
+        "storyboard": str(sb_path),
+        "start_offset_s": float(args.start),
+        "max_end_s": float(args.max_end) if args.max_end is not None else None,
+        "sample_rate": args.sample_rate,
+        "channels": args.channels,
+        "slices": slices,
+        "manifest_path": str(manifest_path),
+    }
+    (out_dir / "sync_plan.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    manifest_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
 def _cmd_frame(args: argparse.Namespace) -> dict:
     from PIL import Image
 
@@ -327,6 +452,21 @@ def run_media_prep(argv: list[str] | tuple[str, ...]) -> dict:
     p_a.add_argument("--manifest", default=None)
     p_a.add_argument("--timeout", type=int, default=45)
     p_a.set_defaults(fn=_cmd_audio)
+
+    p_s = sub.add_parser("slice-audio")
+    p_s.add_argument("source")
+    p_s.add_argument("--storyboard", required=True)
+    p_s.add_argument("--out-dir", required=True)
+    p_s.add_argument("--start", type=float, default=0.0)
+    p_s.add_argument("--crossfade", type=float, default=0.0)
+    p_s.add_argument("--max-end", type=float, default=None)
+    p_s.add_argument("--shots", default=None)
+    p_s.add_argument("--sample-rate", type=int, default=48000)
+    p_s.add_argument("--channels", type=int, default=2)
+    p_s.add_argument("--ext", default="wav")
+    p_s.add_argument("--referer", default="")
+    p_s.add_argument("--timeout", type=int, default=45)
+    p_s.set_defaults(fn=_cmd_slice_audio)
 
     p_f = sub.add_parser("frame")
     p_f.add_argument("source")

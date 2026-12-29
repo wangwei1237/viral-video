@@ -1,6 +1,8 @@
 """Pure storyboard domain schema and continuity linting (zero third-party dependencies)."""
 from __future__ import annotations
 
+from viral_video.domain import sync as av
+
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -116,6 +118,8 @@ class Shot:
     candidates: int = 1
     ref_videos: list[str] = field(default_factory=list)
     ref_audios: list[str] = field(default_factory=list)
+    sync: dict = field(default_factory=dict)
+    audio_sync: str | None = None
     set_id: str | None = None
     role: str = "drama"
     narration_text: str | None = None
@@ -156,6 +160,13 @@ class Shot:
                 raise ValueError(f"shot {sid}: role='narration' requires non-empty narration_text")
         elif narration_text:
             raise ValueError(f"shot {sid}: role='drama' must not set narration_text")
+        audio_sync = _opt_str(data.get("audio_sync"), "shot.audio_sync")
+        if audio_sync is not None:
+            audio_sync = audio_sync.strip() or None
+        sync = data.get("sync", {})
+        av.validate_spec(sync, sid, audio_sync)
+        if audio_sync and kind != "r2v":
+            raise ValueError(f"shot {sid}: audio_sync requires kind='r2v'")
 
         return cls(
             id=sid,
@@ -178,6 +189,7 @@ class Shot:
             candidates=candidates,
             ref_videos=_str_list(data.get("ref_videos"), "shot.ref_videos"),
             ref_audios=_str_list(data.get("ref_audios"), "shot.ref_audios"),
+            sync=sync, audio_sync=audio_sync,
             set_id=_opt_str(data.get("set_id"), "shot.set_id"),
             role=role,
             narration_text=narration_text,
@@ -203,6 +215,8 @@ class Shot:
             "candidates": self.candidates,
             "ref_videos": list(self.ref_videos),
             "ref_audios": list(self.ref_audios),
+            "sync": self.sync,
+            "audio_sync": self.audio_sync,
             "set_id": self.set_id,
             "role": self.role,
             "narration_text": self.narration_text,

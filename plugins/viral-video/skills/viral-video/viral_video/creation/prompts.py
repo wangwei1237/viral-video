@@ -68,6 +68,7 @@ def _structured_video_prompt(
     reference_image_map: str | None = None,
     reference_video_map: str | None = None,
     reference_audio_map: str | None = None,
+    sync_audio: str | Path | None = None,
 ) -> str:
     if prompt.lstrip().lower().startswith("style -"):
         return _insert_reference_maps(
@@ -104,14 +105,22 @@ def _structured_video_prompt(
     else:
         first_frame_note = "No uploaded reference image."
 
-    audio_line = (
-        "NO MUSIC. Sound effects, ambient audio, breath sounds, and spoken lines are welcome when specified."
-    )
-    if voice or reference_audio_map:
-        audio_line += (
-            " Match each provided reference voice to its corresponding "
-            "speaking character."
+    if sync_audio:
+        audio_line = (
+            "AUDIO-DRIVEN SYNC. Synchronize lip-sync, vocal onset/offset, singing or speaking syllable cadence, "
+            "breaths, and instrument/body rhythm strictly to the provided synchronized driving audio track. "
+            "Open the performer's mouth ONLY when vocals occur in the driving audio; keep mouths closed during "
+            "instrumental-only or silent intervals."
         )
+    else:
+        audio_line = (
+            "NO MUSIC. Sound effects, ambient audio, breath sounds, and spoken lines are welcome when specified."
+        )
+        if voice or reference_audio_map:
+            audio_line += (
+                " Match each provided reference voice to its corresponding "
+                "speaking character."
+            )
 
     sections = [
         f"Style - {style_line}",
@@ -153,6 +162,12 @@ REFERENCE_AUDIO_MAP_RULE = (
     "Use reference audio only for character voice timbre and speaking style. "
     "Do not treat any reference audio as background music, soundtrack, or a "
     "line that must be repeated verbatim."
+)
+REFERENCE_SYNC_AUDIO_MAP_RULE = (
+    "The audio numbers match the uploaded reference audio order. For any audio "
+    "labeled as a synchronized driving audio track, follow its timing, vocals, "
+    "lip-sync syllable cadence, silent pauses, and musical beat verbatim; keep "
+    "performers' mouths closed whenever no vocals are present in that track."
 )
 
 
@@ -320,24 +335,41 @@ def _build_reference_audio_map(
     shot_id: str,
     media: list[str | Path],
     voice: str | Path | None,
+    sync_audio: str | Path | None = None,
 ) -> str | None:
-    audio_refs = [ref for ref in media if _looks_like_audio_ref(ref)]
-    if voice:
-        audio_refs.append(voice)
+    audio_refs: list[str | Path] = []
+    seen_keys: set[str] = set()
+    for candidate in ([voice] if voice else []) + [ref for ref in media if _looks_like_audio_ref(ref)]:
+        k = _ref_key(candidate)
+        if k not in seen_keys:
+            seen_keys.add(k)
+            audio_refs.append(candidate)
     if not audio_refs:
         return None
 
+    sync_key = _ref_key(sync_audio) if sync_audio else None
     labels = _reference_audio_labels_for_shot(ep_dir, shot_id)
     lines = [REFERENCE_AUDIO_MAP_HEADER]
+    has_sync = False
     for idx, ref in enumerate(audio_refs, 1):
-        label = labels.get(_ref_key(ref))
-        if not label:
+        rkey = _ref_key(ref)
+        if sync_key and rkey == sync_key:
+            has_sync = True
             label = (
-                "Additional reference voice. Use it only for voice timbre "
-                "consistency relevant to this clip; do not add music."
+                f"Synchronized driving audio track for this shot ({Path(str(ref)).name}). "
+                f"Follow Audio {idx} verbatim for lip-sync, vocal onset/offset, singing or speaking "
+                "syllable rhythm, breaths, and musical/instrument beat; keep mouths closed during "
+                "instrumental-only or silent moments."
             )
+        else:
+            label = labels.get(rkey)
+            if not label:
+                label = (
+                    "Additional reference voice. Use it only for voice timbre "
+                    "consistency relevant to this clip; do not add music."
+                )
         lines.append(f"Audio {idx}: {label}")
-    lines.append(REFERENCE_AUDIO_MAP_RULE)
+    lines.append(REFERENCE_SYNC_AUDIO_MAP_RULE if has_sync else REFERENCE_AUDIO_MAP_RULE)
     return "\n".join(lines)
 
 
@@ -420,7 +452,10 @@ def prepare(ep_dir,p,voice_mode):
     args=SimpleNamespace(**p)
     args.shot=p['id']
     media=[_normalise_media_ref(m) for m in p['media']]
-    refs=list(dict.fromkeys([r for _,r in p['entries']]+p['audios']))
+    sync_raw=p.get('sync_audio')
+    sync_audio=_normalise_media_ref(sync_raw) if sync_raw else None
+    ordered_refs=([sync_raw] if sync_raw else [])+[r for _,r in p['entries']]+list(p.get('audios') or [])
+    refs=list(dict.fromkeys(ordered_refs))
     voice=None
     if voice_mode=='media': media.extend(map(_normalise_media_ref,refs))
     elif refs:
@@ -430,7 +465,8 @@ def prepare(ep_dir,p,voice_mode):
         duration=args.duration,media=media,first_frame=args.predecessor,voice=voice,characters=args.characters,
         reference_image_map=_build_reference_image_map(ep_dir=ep_dir,shot_id=args.shot,media=media),
         reference_video_map=_build_reference_video_map(media=media),
-        reference_audio_map=_build_reference_audio_map(ep_dir=ep_dir,shot_id=args.shot,media=media,voice=voice))
-    if 'no background music' not in prompt.lower() and not (voice_mode=='media' and refs):
+        reference_audio_map=_build_reference_audio_map(ep_dir=ep_dir,shot_id=args.shot,media=media,voice=voice,sync_audio=sync_audio),
+        sync_audio=sync_audio)
+    if not sync_audio and 'no background music' not in prompt.lower() and not (voice_mode=='media' and refs):
         prompt+=' No background music.'
     return prompt

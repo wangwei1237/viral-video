@@ -52,8 +52,9 @@ R="$V/scripts/viral"
 "$R" "$P" models
 ```
 
-- **实时查模**：读取 `check`/`models` 返回的 `global_defaults`、`effective_routes` 与 Top-2 `candidates`；遇新型号或需核实账号实时目录时执行 `"$R" "$P" models --live [--provider ...] [--modality ...]`。
-- **全模态模型路由铁律**（完整优先级、环境变量表与 Top-2 型号详见[模型选型指南](references/providers.md)）：
+- **Agent 选模**：先读[逐镜选模](references/models/selection.md)和[能力定义](references/models/capabilities.md)，按需查[型号与来源](references/models/catalog.md)及[摄影与音画](references/models/audio_visual.md)。区分接口硬约束、艺术偏好与待验证效果。模型变更、能力降级、样片费用和重投均由 Agent 按授权决定。
+- **实时查模**：读取 `check`/`models` 返回的 `global_defaults`、`effective_routes` 与 `candidates`；遇新型号或需核实账号实时目录时执行 `"$R" "$P" models --live [--provider ...] [--modality ...]`。
+- **全模态模型路由铁律**（完整优先级、环境变量表与 型号详见[模型选型指南](references/providers.md)）：
   1. **用户本次明确指定最高**：通过 `--provider`/`--model`、对应环境变量，或经 `initialPrompt.md` 原话交叉校验的 `user_overrides`（禁止伪造 quote）生效。
   2. **严格遵守全局默认配置**：`effective_routes` 中 `source == "global_config"` 的阶段禁止用 `E/production_plan.json` 普通 `services`/`video` 覆写；当 `creative`/`script`/`storyboard` 为 `delegate == "external"` 时，必须执行 `"$R" "$P" run <stage> request.json` 留痕于 `logs/model_calls.jsonl` 后再核验落盘，绕过将被门禁 `REWORK` 拦截。
   3. **均未指定时自主决策**：创意/剧本/分镜默认由当前宿主 Agent 完成；视频/图像/配音按题材、时长、分辨率、首尾帧/多参考与成本自主选型，仅把未全局锁定的差异项写入 `E/production_plan.json`。无须依赖其他外部 Skill。
@@ -79,7 +80,8 @@ R="$V/scripts/viral"
 ## 5. 阶段 2：剧本、三库资产与声音准备（`script` / `cast` / `set` / `props` / `voice` / `sound`）
 
 - **剧本与导演阐述**：按[剧本规范](references/craft/screenwriting.md)与[分镜 Schema](references/craft/cinematography.md)编写 `script.md` 与 `direction.json`（含 `viewer.html` 所需的 `tone_dimensions`、`director_reference`、`audiovisual_decisions`、`imagery_system.motifs`）。叙事结构确保首帧突出主体、前三秒抛出结果/反差/问题、每 3–5 秒提供新变化、高潮兑现悬念、结尾留记忆点，避免套话与硬性求赞。
-- **旁白与声音规划**：仅旁白段需要语音合成（60 秒约 180–240 字，短片按比例缩减）。先用 `"$R" "$P" run speech voice-request.json` 试配中文音色并实测逐句时长与停顿，按实测调镜长（关键词与画面偏差目标 `≤0.3s`）；定稿配音写入 `E/voice_plan.json`，BGM/静音/压低/音效/响度写入 `E/mix_plan.json`（向后兼容 `audio_plan.json`），复用缓存勿重复合成。有风格包时先执行其声音规范。
+- **声音规划**：先读主模式的 `AUDIO.md`、[声音一致性](references/craft/voice_consistency.md)和[音画同步](references/craft/audio_sync.md)。Agent 试配并试听对白或旁白，按实测调整节奏。演唱、配音对口型、乐器与强节拍镜头先定正式母带、角色档案和转场，按完整镜头清单切片，再将 `audio_sync` 与 `sync` 写回场景源稿。
+
 - **素材决策与三库强制归档**：建资产前必读[真实素材与 AI 决策指南](references/media_sourcing.md)，按图片/视频/音频三模态将完整 `sourcing_decisions` 写入 `media_sources.json`（用户附件优先；真实世界可验证对象优先通过 Agent 联网检索、浏览器或 Computer Use 获取多源无水印高清实材；虚构角色、古代复原、3D 原理动画与通用旁白/配乐果断 AI 生成；同一短片可混编）。
   - 凡涉及具体人物、核心场景或英雄道具，无论何种模式均须按[美术三库规范](references/craft/art_direction.md)执行 `"$R" "$P" scaffold cast|set|prop --name ...` 归档参考图，并运行 `"$R" "$P" scaffold manifests` 生成 `cast.json`/`movie_set.json`/`props.json`，禁止跳过三库只画分镜图（仅纯抽象/纯数据、零人物场景道具短片可在 `creative_plan.json` 写 `"allow_empty_assets": true` 与 `"allow_empty_assets_reason"` 豁免）。
   - 本地素材适配/剪辑/提取走 `"$R" "$P" media` 与 `"$R" "$P" motion`（完整参数见[素材指南](references/media_sourcing.md)与[操作手册](references/operations.md)）；AI 设定图与关键帧走 `run image` / `run edit` 或按依赖分波并发的 `run image-batch batch.json --concurrency 3`。
@@ -95,8 +97,9 @@ R="$V/scripts/viral"
 
 ## 7. 阶段 4：镜头生产、审片与恢复（`render` / `review`）
 
-1. **先预估再提交**：运行 `"$R" "$P" estimate`（或 `render --dry-run`）核对镜头清单、路由模型、估算时长/费用与 `plan_id`（需考虑图片、配音与返工，不虚构价格，尊重超限提示）。确认后用**相同筛选参数**执行 `"$R" "$P" render --plan-id ID`；如委托外部审片模型，两次均加 `--with-review`。重投或换模前必须重新预估。
+1. **先预估再提交**：编译后执行 `models audit`，重点镜头执行 `models match --shot ID`，检查缺项与参考素材限制。运行 `"$R" "$P" estimate`（或 `render --dry-run`）核对镜头清单、路由模型、估算时长/费用与 `plan_id`（需考虑图片、配音与返工，不虚构价格，尊重超限提示）。确认后用**相同筛选参数**执行 `"$R" "$P" render --plan-id ID`；如委托外部审片模型，两次均加 `--with-review`。重投或换模前必须重新预估。
 2. **独立验收 `render` 与逐镜 `review`**：渲染完成后用 `status` 核对技术回执并单独执行 `finish render` 验收；随后逐镜查看实际视频（首中尾帧、完整音画与连播），对照[六维审片量表](references/craft/review_rubric.md)和[摄影验收](references/craft/camera/motion_quality.md)执行 `judge`（AI 镜头）或 `review`（本地注册镜头）。待全部镜头均为 `ACCEPT` 后，单独提交并验收 `review` 阶段。
+   - 有驱动切片的候选逐镜执行 `sync-preview ID`，Agent 对照正式音轨检查口型、节拍、身份、口音和跨镜衔接，写入专项评估后再验收 review。混剪必须沿用切片计划的转场和母带偏移。
 3. **异常与恢复**：遇到 `UNRESOLVED` 优先 `recover <shot_id>` 拉回原远程任务，未确认失败前严禁重投；详细状态机与定向返工命令见[操作手册](references/operations.md)。随时可用 `"$R" "$P" cost` 查看分模型耗时与参考费用，用 `viewer` 浏览离线审片页。
 
 ## 8. 阶段 5：混剪、后期字幕与验收交付（`editing` / `timeline` / `subtitle` / `quality` / `delivery`）

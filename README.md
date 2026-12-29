@@ -234,3 +234,7 @@ bash tests/upgrade.sh
 ## 4.0 本地工作流与账本
 
 一个项目共用一个根目录 `production.db` SQLite 账本，分集、任务、审核和预算按 `episode` 隔离，移动项目文件夹后可用 `relocate` 一键重绑定路径。用户配置独立于插件目录，升级不触碰用户项目和模型工具。查看 [生产与调度协议](plugins/viral-video/skills/viral-video/references/operations.md) 和 [质量验收与返工协议](plugins/viral-video/skills/viral-video/references/quality.md)。`finish` 发起验收（支持 `--assess` 单轮过审），`audit` 的 `accepted` 表示整片全链路门禁是否通过。
+
+## 模型选择与验证
+
+查看[逐镜选模操作](plugins/viral-video/skills/viral-video/references/models/selection.md)、[型号与官方依据](plugins/viral-video/skills/viral-video/references/models/catalog.md)及[系统架构](docs/ARCHITECTURE.md)。通过 `models describe` 和 `models compare` 核对接口与证据，编译后使用 `models audit` 或 `models match --shot ID` 检查限制。Agent 根据实际样片、授权和预算决定是否提交，能力查询不会触发生成。

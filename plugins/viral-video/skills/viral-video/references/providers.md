@@ -8,20 +8,20 @@
    面向顶层应用编排暴露单一门面，按输入输出模态（`video` / `multimodal` / `review`）统一完成参数校验、调用前文件快照与调用后物理媒体核验、多角色声线裁剪、六维审片量表与一票否决解析。
 2. **Provider Transport 层（厂商通信底座：`viral_video/adapters/providers/`）**
    收敛各厂商平台的鉴权、文件上传、传输通道（标准库 HTTP / 四大厂商原生 CLI / 外部进程）、**实时 CLI 模型目录探测（`discover_models`）**与统一脱敏调用日志 `episode-NNN/logs/model_calls.jsonl`：
-   - `bailian`（阿里云百炼 / DashScope）：统一管理 `bl` CLI 调用（视频 `happywan` / `wan3.0-video`、图像生成与参考编辑 `qwen-image-3.0` 且默认关闭水印 `--watermark false`、语音合成 `cosyvoice-v3.5-flash` / `qwen-audio-3.1-tts-flash`、语音识别 `qwen-audio-3.1-asr`、多模态审片 `qwen3.8-omni-flash`、文本 `qwen4-max`）、OSS 参考素材上传、DashScope 异步 HTTP API 轮询及 `bl model list --capability` 实时模型发现；
+   - `bailian`（阿里云百炼 / DashScope）：统一管理 `bl` CLI 调用（视频 `happywan` / `wan3.0-video`、图像生成与参考编辑 `qwen-image-3.0` 且默认关闭水印 `--watermark false`、语音合成 `cosyvoice-v3.5-flash` / `qwen-audio-3.1-tts-flash`、语音识别 `qwen-audio-3.1-asr-flash`、多模态审片 `qwen3.8-omni-flash`、文本 `qwen4-max`）、OSS 参考素材上传、DashScope 异步 HTTP API 轮询及 `bl model list --capability` 实时模型发现；
    - `volc_ark`（火山方舟 Ark）：同时支持 **`arkcli` CLI 通道（`ark_cli`）**与 **`ARK_API_KEY` 直连异步 HTTP 通道（`ark_http`）**；`arkcli` 通道覆盖旗舰/极速视频（`+gen --modality video` + `gen get` 轮询，本地视频自动走 TOS 上传）、图片生成与参考编辑（`+gen --modality image`）、语音合成（`+gen --modality audio`）、多模态六维审片与文本/联网检索（`+chat`），并支持 `arkcli models search --modality` 实时发现；
    - `minimax`（MiniMax）：统一管理 **`mmx` CLI 通道（`mmx_cli`）**，覆盖 `MiniMax-H3` V2 多参考视频与 `MiniMax-Hailuo-2.3` V1 视频、图像生成与 1–16 张参考图编辑（`MiniMax-H3-Image`）、语音合成（`speech-2.8-hd`）、语音转写（`asr-1.0`）、文本对话（`MiniMax-M4`）与联网搜索；
    - `openai`（OpenAI CLI）：统一管理 `openai images generate`/`edit`、`openai responses create`（创意策划/剧情/剧本/分镜/连续性文本生成，支持 `gpt-6.3-astra` / `gpt-6.2-sol`）以及 `openai images models --all` / `openai models list` 实时模型发现；
    - `command`（外部自定义插件）：统一管理用户 `providers.json` 注册的 `stdin/stdout` JSON 进程与异步 `collect` 协议；
    - `agent`（宿主委托）：不强绑外部 API，按结构化契约交由宿主 Agent 完成并回写证据。
-3. **Model Profile 层（纯声明式模型规格层：`viral_video/adapters/models/catalog.py`）**
-   纯数据目录（零 I/O、零子进程），声明每个模型画像的 `provider`、`transport`、支持模态、时长区间、画幅、分辨率、特性集合，以及**经各厂商 CLI 实测验证的最新 2 个模型版本（`default_model` + `candidates`）**。同时支持 **`provider:model` 显式限定名**与简写别名。
+3. **Model Profile 层（纯声明式模型规格与证据校验层：`viral_video/adapters/models/{catalog,evidence}.py`，零磁盘 I/O）**
+   `catalog.py` 作为单一事实源声明接口、候选版本、参考容量限额（`ModelLimits`）与参考单价；`config/models/evidence.json` 仅补充实证效果证据及官方出处，由 `router.py` 在边界按 `config/models/capability_schema.json` 强校验加载。见[选模流程](models/selection.md)和[逐项核查表](models/catalog.md)。
 
-## 四大厂商实测 Top-2 模型配置表
+## 厂商默认模型与候选表
 
-每种模型画像默认采用最新一代主力版本（`default_model`），并在 `candidates` 中保留同模态最新两代已验证版本供 Agent 按场景、速度、权限或单次 `request.json` 的 `"model"` 字段自主切换：
+候选名称用于发现与比较，不承诺实时可用或已完成样片验证。CLI 默认型号以实际请求与返回为准，动态覆盖后重新查询。
 
-| 厂商 (`provider`) | 模态 / 能力 | 画像限定名（简写别名） | 默认主力版本 (`default_model`) | Top-2 实测候选版本 (`candidates`) | 通道与关键特性 |
+| 厂商 (`provider`) | 模态 / 能力 | 画像限定名（简写别名） | 默认主力版本 (`default_model`) | 目录候选版本 (`candidates`) | 通道与关键特性 |
 |---|---|---|---|---|---|
 | **阿里云百炼 (`bailian`)** | 视频生成（长镜多参考） | `bailian:happywan` (`happywan` / `bl`) | `happywan` | `happywan`, `happywan-prime` | `bl_cli`；`2–45s`，`480P`–`1080P`，支持首尾帧、多图/本地视频/远程素材/多音色、视频编辑与延长（`seed` 与 `negative_prompt` 置 `null`） |
 | **阿里云百炼 (`bailian`)** | 视频生成（4K 优速版） | `bailian:happywan_prime` (`happywan-prime`) | `happywan-prime` | `happywan-prime`, `happywan` | `bl_cli`；`2–45s`，支持原生 `4K`（SDR/HDR）与更高速推理 |
@@ -31,7 +31,7 @@
 | **阿里云百炼 (`bailian`)** | 语音合成（CosyVoice） | `bailian:cosyvoice` (`cosyvoice`) | `cosyvoice-v3.5-flash` | `cosyvoice-v3.5-flash`, `cosyvoice-v3-flash` | `bl_cli`；默认旁白音色 `longanyang` |
 | **阿里云百炼 (`bailian`)** | 语音合成（Qwen Audio） | `bailian:tts` (`bailian_tts`) | `qwen-audio-3.1-tts-flash` | `qwen-audio-3.1-tts-flash`, `qwen-audio-3.0-tts-flash` | `bl_cli`；百炼 CLI 原生默认 TTS，默认音色 `longanlingxin_v3.1` |
 | **阿里云百炼 (`bailian`)** | 语音合成（HTTP） | `bailian:qwen_tts` (`qwen_tts`) | `qwen3-tts-flash` | `qwen3-tts-flash`, `qwen-tts-flash` | `dashscope_http`；`VIRAL_NARRATOR_TTS_MODEL=qwen3*` 时启用 |
-| **阿里云百炼 (`bailian`)** | 语音转写（ASR） | `bailian:asr` (`bailian_asr`) | `qwen-audio-3.1-asr` | `qwen-audio-3.1-asr`, `fun-asr` | `bl_cli`（`bl speech recognize`） |
+| **阿里云百炼 (`bailian`)** | 语音转写（ASR） | `bailian:asr` (`bailian_asr`) | `qwen-audio-3.1-asr-flash` | `qwen-audio-3.1-asr-flash`, `fun-asr` | `bl_cli`（`bl speech recognize`） |
 | **阿里云百炼 (`bailian`)** | 六维多模态审片 | `bailian:omni` (`omni`) | `qwen3.8-omni-flash` | `qwen3.8-omni-flash`, `qwen3.5-omni-flash` | `bl_cli`（`bl omni --text-only`） |
 | **阿里云百炼 (`bailian`)** | 创意 / 剧本 / 文本 / 连续性 | `bailian:qwen` (`qwen` / `bailian:text` / `bailian:script`) | `qwen4-max` | `qwen4-max`, `qwen3.8-max` | `bl_cli`（`bl text chat`，支持 `--system` / `--max-tokens` / `--temperature`） |
 | **火山方舟 (`volc_ark`)** | 视频生成（Seedance 2.6 旗舰） | `arkcli:video` (`seedance26` / `seedance2.6` / `arkcli`) | `doubao-seedance-2-6-261215` | `doubao-seedance-2-6-261215`, `doubao-seedance-2-5-260628` | `ark_cli`；`4–30s`，支持 `480P`–`4K`、首尾帧（自动适配 `ratio=adaptive`）、单独音频驱动（`audio_only_ref`）、本地视频 TOS 自动上传、视频编辑/延长与 `draft` 480p 样片 |
@@ -49,14 +49,14 @@
 | **MiniMax (`minimax`)** | 创意 / 剧本 / 文本 / 连续性 | `mmx:text` (`minimax:m4` / `mmx:script`) | `MiniMax-M4` | `MiniMax-M4`, `MiniMax-M3.1-Flash` | `mmx_cli`；`M4` 旗舰推理（1M 上下文），`M3.1-Flash` 高速低成本，支持 `--system` |
 | **MiniMax (`minimax`)** | 语音转写 / 联网搜索 | `mmx:asr` / `mmx:search` | `asr-1.0` / CLI 内置 | `asr-1.0` | `mmx_cli`（`speech transcribe` / `search query`） |
 | **OpenAI (`openai`)** | 创意 / 剧本 / 文本 / 连续性 | `openai:text` (`openai_text` / `openai:script` / `gpt-6.3-astra`) | `gpt-6.3-astra` | `gpt-6.3-astra`, `gpt-6.2-sol` | `openai_cli`（`openai responses create --instructions ... --format json`）；自动记录真实返回 `model` 与 token `usage`（含 `reasoning_tokens`） |
-| **OpenAI (`openai`)** | 图像生成与编辑 | `openai:image` (`openai`) | `gpt-image-2.6-sunburst`（按账号默认） | `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` | `openai_cli`；自动记录真实图像型号、分辨率与参考图数，可通过 `VIRAL_OPENAI_IMAGE_MODEL` 或 `request.json` 的 `"model"` 指定（另有快速版 `gpt-image-2.6-flare`） |
+| **OpenAI (`openai`)** | 图像生成与编辑 | `openai:image` (`openai`) | CLI 默认值，未指定时未知 | `gpt-image-2.6-sunburst`, `gpt-image-2.5-sunburst` | `openai_cli`；记录指定型号或 cli-default、分辨率与参考图数，可通过 `VIRAL_OPENAI_IMAGE_MODEL` 或 `request.json` 的 `"model"` 指定（另有快速版 `gpt-image-2.6-flare`） |
 
 ## Agent 运行时模型发现与自主判断协议
 
 Agent 在项目启动或需要选模/换模时，通过以下两级命令自主感知本机可用模型：
 
 ```bash
-# 1. 零网络快速查看所有已就绪画像、默认版本与 Top-2 候选 (candidates)
+# 1. 零网络快速查看所有已就绪画像、默认版本与 候选 (candidates)
 "$R" "$P" models
 
 # 2. 按需实时调用本机厂商 CLI 查询远端/最新发布的模型目录

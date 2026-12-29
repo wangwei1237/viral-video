@@ -74,7 +74,20 @@ else: print(json.dumps(dict(text='OK')))
     ready('animatic')
     call('storyboard','animatic','--generate','--shots-per-image','1')
     call('storyboard','animatic','--confirm')
-    assert json.loads(call('estimate'))['models']==dict(zip(ids,['red','blue']))
+    audit=json.loads(call('models','audit'))
+    assert not audit['submitted'] and audit['decision_required']
+    match=json.loads(call('models','match','--shot',ids[0]))
+    assert match['shots'][ids[0]]==audit['shots'][ids[0]]
+    assert 'candidates' in match['shots'][ids[0]]
+    assert json.loads(call('models','describe','mmx_video'))['limits']['audios']==3
+    assert len(json.loads(call('models','compare','happywan','wan30')))==2
+    assert not (ep/'shots_state.json').exists()
+    estimate=json.loads(call('estimate'))
+    assert estimate['models']==dict(zip(ids,['red','blue']))
+    for sid,key in estimate['models'].items():
+        assert key in audit['shots'][sid]['compatible']
+        assert estimate['decisions'][sid]['profile']==key
+        assert 'model_id' in estimate['decisions'][sid]
     panel=ep/'storyboard-panels/S01-001.png'
     buf=panel.read_bytes()
     panel.write_bytes(buf+b'x')

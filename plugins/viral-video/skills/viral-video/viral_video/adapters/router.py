@@ -10,11 +10,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from viral_video.adapters import multimodal, review as review_adapter, video as video_adapter
+from viral_video.adapters.models import evidence
 from viral_video.adapters.models.catalog import (
+    BUILTIN_MODELS,
     CREATIVE_STAGES,
     PROVIDER_ALIASES,
     ROUTED_STAGES,
@@ -61,6 +64,14 @@ def _load_config() -> dict[str, Any]:
             "retry outside the sandbox, set VIRAL_PROVIDERS_JSON / VIRAL_CONFIG_DIR, "
             "or mirror config once via `viral <PROJECT> config sync-sandbox <dir>`."
         ) from exc
+
+
+@lru_cache(maxsize=1)
+def evidence_registry() -> dict[str, Any]:
+    """Load and validate offline model evidence once at the Sub-tier 3.1 router boundary."""
+    raw_data = json.loads((settings.SKILL_ROOT / "config/models/evidence.json").read_text(encoding="utf-8"))
+    raw_schema = json.loads((settings.SKILL_ROOT / "config/models/capability_schema.json").read_text(encoding="utf-8"))
+    return evidence.validate_registry(raw_data, profiles=BUILTIN_MODELS, schema=raw_schema)
 
 
 def summarize_costs(records: list[Mapping[str, Any]]) -> dict[str, Any]:
@@ -220,6 +231,8 @@ def resolve_with_model(
     resolution: str | None = None,
     kind: str | None = None,
     check: bool = True,
+    counts=None,
+    explain=None,
 ) -> tuple[str, str | None]:
     profiles, cfg = _profiles_and_config()
     ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
@@ -234,13 +247,32 @@ def resolve_with_model(
     else:
         candidates = [target]
 
+    if explain is not None:
+        candidates = [k for k, p in profiles.items() if profile_supports_stage(p, stage)]
+    ev_data = evidence_registry() if (stage == "video" or explain is not None) else {}
     reasons: dict[str, list[str]] = {}
     for raw_key in candidates:
         key, cand_model = split_model_target(str(raw_key), ext_keys, stage=stage)
         prof = profiles.get(key)
         if prof is None or not profile_supports_stage(prof, stage):
             continue
+        override = (explicit_model if key == target else None) or cand_model
         bad = set(features) - set(prof.features)
+        if stage == "video" and (kind or set(features).intersection(evidence.TASKS)):
+            bad.difference_update(evidence.TASKS)
+            bad.update(
+                evidence.issues(
+                    prof,
+                    ev_data,
+                    kind,
+                    override,
+                    counts or {},
+                    features,
+                    duration=duration,
+                    ratio=ratio,
+                    resolution=resolution,
+                )
+            )
         if duration is not None and prof.seconds is not None:
             lo, hi = prof.seconds
             if not lo <= duration <= hi:
@@ -253,9 +285,20 @@ def resolve_with_model(
             bad.add("kinds")
         if check:
             bad.update(probe_missing(prof))
+        if explain is not None:
+            info = evidence.review(prof, ev_data, kind or "", override)
+            info.update(
+                missing=sorted(bad),
+                runtime_missing=probe_missing(prof),
+                reference_cost=evidence.reference_cost(info, duration, resolution),
+            )
+            explain.append(info)
+            continue
         if not bad:
-            return key, explicit_model or cand_model
+            return key, override
         reasons[key] = sorted(bad)
+    if explain is not None:
+        return "", None
     raise ValueError(f"No compatible {stage} adapter for {target}: {reasons}")
 
 
@@ -281,6 +324,51 @@ def resolve(
         check=check,
     )
     return key
+
+
+def describe_models(names):
+    profiles, _ = _profiles_and_config()
+    ev_data = evidence_registry()
+    external = frozenset(k for k, p in profiles.items() if p.provider == "command")
+    result = []
+    for name in names:
+        key, model = split_model_target(name, external, stage="video")
+        if key not in profiles:
+            key, model = split_model_target(name, external)
+        if key not in profiles:
+            raise ValueError(f"Unknown model: {name}")
+        prof = profiles[key]
+        kind = next((k for k, m in prof.kind_models if m == model), "r2v" if prof.kind_models else "")
+        info = evidence.review(prof, ev_data, kind, model)
+        info.update(
+            interface=public_descriptor(prof, missing=probe_missing(prof)),
+            kind_models=dict(prof.kind_models),
+            candidate_sources={c: ev_data["references"].get(c) for c in prof.candidates},
+        )
+        result.append(info)
+    return result
+
+
+def video_decision(requested, *, counts, audit=False, **options):
+    rows = [] if audit else None
+    key, override = resolve_with_model("video", requested, counts=counts, explain=rows, check=not audit, **options)
+    if audit:
+        return dict(
+            requested=requested,
+            requirements=sorted(options["features"]),
+            counts=counts,
+            compatible=[r["profile"] for r in rows if not r["missing"] and not r["runtime_missing"]],
+            candidates=rows,
+            decision_required=True,
+        )
+    prof = _profiles_and_config()[0][key]
+    info = evidence.review(prof, evidence_registry(), options["kind"], override)
+    return dict(
+        **info,
+        requested=requested,
+        counts=counts,
+        reference_cost=evidence.reference_cost(info, options["duration"], options["resolution"]),
+    )
 
 
 def service_spec(stage: str, *, check: bool = True) -> tuple[str, str | None]:
@@ -460,11 +548,13 @@ def prepare_voices(
     entries: list[tuple[str, str]],
     audios: list[str],
     media: list[str],
+    *,
+    sync_audio: str | None = None,
 ) -> str | None:
     profiles, _ = _profiles_and_config()
     ext_keys = frozenset(k for k, p in profiles.items() if p.provider == "command")
     prof = profiles[normalize_identifier(name, ext_keys)]
-    return video_adapter.prepare_voices(prof, ep, sid, entries, audios, media)
+    return video_adapter.prepare_voices(prof, ep, sid, entries, audios, media, sync_audio=sync_audio)
 
 
 def render_video(name: str, **kwargs: Any) -> dict[str, Any]:

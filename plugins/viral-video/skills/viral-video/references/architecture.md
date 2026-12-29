@@ -43,3 +43,7 @@ flowchart TD
 ## 新增工具的审查标准
 
 逐项检查调用者、输入范围、潜在费用、写入文件和终止条件。用模拟服务验证默认调用次数、失败后请求次数和相邻阶段状态。任何会额外调用模型或扩大执行范围的选项，都要在[操作手册](operations.md)中写明，并由 Agent 显式选择。
+
+## 模型决策
+
+Agent 依据[模型选择与验证](models/selection.md)复核摄影、角色与音画要求。先用 models audit 核对编译后的需求，再检查 estimate.decisions。模型硬条件不足时返回 Agent，禁止静默换模或复投。按阶段记录 model_choice 证据。

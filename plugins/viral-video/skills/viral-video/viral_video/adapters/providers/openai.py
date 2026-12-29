@@ -171,7 +171,7 @@ class OpenAIProvider:
 
         logged_img_model = str(
             resolved.get("model")
-            or (profile.candidates[0] if profile.candidates else "gpt-image-2.6-sunburst")
+            or "cli-default"
         )
         img_usage = {
             "images": 1,

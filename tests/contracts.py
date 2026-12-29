@@ -250,7 +250,7 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
             (out_d / f"{pref}.png").write_bytes(b"bl-edit-png")
             return sp.CompletedProcess(cmd, 0, "ok", "")
         if "speech" in cmd and "recognize" in cmd:
-            assert cmd[cmd.index("--model") + 1] == "qwen-audio-3.1-asr"
+            assert cmd[cmd.index("--model") + 1] == "qwen-audio-3.1-asr-flash"
             return sp.CompletedProcess(cmd, 0, json.dumps({"text": "百炼转写文本"}), "")
         if "model" in cmd and "list" in cmd:
             return sp.CompletedProcess(
@@ -479,16 +479,16 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
     assert ("volc_ark", "ark_cli") in transports_seen
     assert ("minimax", "mmx_cli") in transports_seen
     assert ("openai", "openai_cli") in transports_seen
-    # Real image model + structured usage telemetry
+    # An unspecified CLI model must not be reported as the first catalog candidate.
     oai_img_rows = [r for r in logged if r["provider"] == "openai" and r["kind"] == "openai_image_generate"]
-    assert oai_img_rows and oai_img_rows[0]["model"] == "gpt-image-2.6-sunburst"
+    assert oai_img_rows and oai_img_rows[0]["model"] == "cli-default"
     assert oai_img_rows[0]["usage"]["images"] == 1 and oai_img_rows[0]["usage"]["size"] == "1024x1536"
     oai_txt_rows = [r for r in logged if r["provider"] == "openai" and r["kind"] == "openai_responses_create"]
     assert oai_txt_rows and oai_txt_rows[0]["usage"]["total_tokens"] == 1550
     cost_summary = adapters.summarize_costs(logged)
     assert cost_summary["totals"]["priced_calls"] >= 3
     assert cost_summary["totals"]["cny"] > 0 and cost_summary["totals"]["usd"] > 0
-    assert cost_summary["by_model"]["openai:gpt-image-2.6-sunburst"]["images"] == 1
+    assert cost_summary["by_model"]["openai:cli-default"]["images"] == 1
     assert cost_summary["by_model"]["openai:gpt-6.3-astra"]["input_tokens"] == 1200
     for secret in ("secret-test-key", "secret-ark-key", "secret-arkcli-flag-key", "secret-mmx-flag-key"):
         assert secret not in raw_log, f"Secret leaked in telemetry: {secret}"

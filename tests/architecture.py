@@ -171,13 +171,52 @@ def check_static_architecture() -> None:
             if i.startswith("viral_video.adapters.") and not i.startswith("viral_video.adapters.models")
         ]
         assert not bad_imps, f"Declarative models leaf upward import violation: {model_mod} -> {bad_imps}"
-    models_ast = ast.parse((PKG / "adapters/models/catalog.py").read_text(encoding="utf-8"))
-    for node in ast.walk(models_ast):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            names = [a.name for a in node.names] + ([node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
-            assert not any(n and n.split(".")[0] in ("subprocess", "urllib") for n in names), (
-                "models/catalog.py must remain pure declarative with zero subprocess/HTTP imports"
-            )
+
+    forbidden_io_calls = {"open", "read_text", "read_bytes", "write_text", "write_bytes"}
+    for model_file in sorted((PKG / "adapters/models").rglob("*.py")):
+        models_ast = ast.parse(model_file.read_text(encoding="utf-8"))
+        for node in ast.walk(models_ast):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] + (
+                    [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+                )
+                assert not any(
+                    n and n.split(".")[0] in ("subprocess", "urllib", "http", "socket", "pathlib") for n in names
+                ), f"{model_file.relative_to(V)} must remain pure declarative with zero I/O/subprocess/HTTP imports"
+            elif isinstance(node, ast.Call):
+                fn_name = (
+                    node.func.id
+                    if isinstance(node.func, ast.Name)
+                    else node.func.attr
+                    if isinstance(node.func, ast.Attribute)
+                    else None
+                )
+                assert fn_name not in forbidden_io_calls, (
+                    f"File I/O call {fn_name!r} forbidden in Sub-tier 3.3 leaf {model_file.relative_to(V)}"
+                )
+
+    for pure_domain_name in ("sync.py", "storyboard.py", "render_graph.py"):
+        dom_file = PKG / "domain" / pure_domain_name
+        dom_ast = ast.parse(dom_file.read_text(encoding="utf-8"))
+        for node in ast.walk(dom_ast):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] + (
+                    [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+                )
+                assert not any(n and n.split(".")[0] in ("subprocess", "urllib", "pathlib") for n in names), (
+                    f"Pure domain leaf {dom_file.relative_to(V)} must not import filesystem/subprocess/HTTP modules"
+                )
+            elif isinstance(node, ast.Call):
+                fn_name = (
+                    node.func.id
+                    if isinstance(node.func, ast.Name)
+                    else node.func.attr
+                    if isinstance(node.func, ast.Attribute)
+                    else None
+                )
+                assert fn_name not in forbidden_io_calls, (
+                    f"File I/O call {fn_name!r} forbidden in pure domain leaf {dom_file.relative_to(V)}"
+                )
 
     # Cycle detection (DFS 3-color)
     color: dict[str, int] = {}
@@ -215,10 +254,11 @@ def check_static_architecture() -> None:
     expected_camera_stages = {"storyboard", "compile", "animatic", "review", "editing", "quality"}
     assert set((quality_cfg.get("camera") or {}).keys()) == expected_camera_stages, "Unexpected camera criteria stages"
     for mode_name in expected_modes:
-        for fname in ("MODE.md", "CAMERA.md", "workflow.json", "quality.json"):
+        for fname in ("MODE.md", "CAMERA.md", "AUDIO.md", "workflow.json", "quality.json"):
             assert (V / "modes" / mode_name / fname).is_file(), f"Missing modes/{mode_name}/{fname}"
         mq = json.loads((V / "modes" / mode_name / "quality.json").read_text(encoding="utf-8"))
         assert mq.get("default") and mq.get("camera"), f"Missing default/camera rule in modes/{mode_name}/quality.json"
+    assert (V / "config/models/evidence.json").is_file() and (V / "config/models/capability_schema.json").is_file()
     for fname in ("STYLE.md", "style.json", "quality.json", "audio.md", "typography.md"):
         assert (V / "styles/y2k-tv-commercial" / fname).is_file(), f"Missing y2k style file {fname}"
     for craft in ("screenwriting.md", "art_direction.md", "cinematography.md", "review_rubric.md"):

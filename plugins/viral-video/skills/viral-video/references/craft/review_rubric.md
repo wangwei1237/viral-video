@@ -58,10 +58,11 @@ You MUST output a single JSON object with **exactly** these fields. No prose bef
 - **0–3**: Wrong person/identity swap, or undeclared prominent character appears.
 
 ### 6. `dialog_attribution` (speaker / lip-sync ownership)
-- **10**: No-dialog shot (always 10 if clean of stray speech), or every spoken line matches the assigned speaker's lip movement and voice.
-- **7–9**: Minor timing softness at phrase edges in a multi-line exchange.
-- **4–6**: Noticeable lip-sync slip or ambiguous speaker transition.
-- **0–3**: Character A's line is spoken/mouthed by Character B, or unscripted gibberish speech plays.
+- Review at normal speed with final audio, then inspect speech at 10–15 FPS and close-ups or singing at native frame rate. Record unknown timing when sampling is inadequate. For all speaking/singing shots: verify mouth opens strictly when vocals begin and stays closed during instrumental-only or silent intervals (flag "silent mouth-flapping" or "singing with closed mouth").
+- **10**: No-dialog shot (always 10 if clean of stray speech/mouth-flapping), or every spoken/sung phrase matches the assigned performer's lip onset, syllable cadence, and silence closures tightly.
+- **7–9**: Minor timing softness (≤0.2s) at phrase edges in a multi-line exchange.
+- **4–6**: Noticeable lip-sync slip (>0.2s), singing/speaking during silent or instrumental-only intervals, or ambiguous speaker transition.
+- **0–3**: Character A's line is spoken/mouthed by Character B, severe lip-sync mismatch with the driving audio track, or unscripted gibberish speech plays.
 
 ## Score–Critique Consistency (Hard Rule)
 

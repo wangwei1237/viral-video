@@ -292,14 +292,25 @@ class MinimaxProvider:
                         if k_img not in seen_ref_img:
                             seen_ref_img.add(k_img)
                             all_ref_imgs.append(img)
-                    for img in all_ref_imgs[:9]:
+                    lim = profile.limits
+                    if (
+                        (lim.images is not None and len(all_ref_imgs) > lim.images)
+                        or (lim.videos is not None and len(ref_videos) > lim.videos)
+                        or (lim.audios is not None and len(ref_audios) > lim.audios)
+                    ):
+                        raise ValueError(
+                            f"H3 reference limit exceeded ({lim.images} images, {lim.videos} videos, {lim.audios} audio clips)"
+                        )
+                    if lim.exclusive_last_frame and extra.get("last_frame_url"):
+                        raise ValueError("H3 last-frame and multimodal references are mutually exclusive")
+                    for img in all_ref_imgs:
                         args += ["--reference-image", str(img)]
-                    for vid in ref_videos[:3]:
+                    for vid in ref_videos:
                         args += ["--reference-video", str(vid)]
                     has_visual_ref = bool(all_ref_imgs or ref_videos)
-                    if ref_audios and not has_visual_ref:
+                    if lim.requires_visual and ref_audios and not has_visual_ref:
                         raise ValueError("MiniMax-H3 --reference-audio requires at least one reference image or video")
-                    for aud in ref_audios[:3]:
+                    for aud in ref_audios:
                         args += ["--reference-audio", str(aud)]
             else:
                 raise ValueError(f"unknown kind: {kind}")
@@ -315,10 +326,7 @@ class MinimaxProvider:
                 if extra.get("last_frame_url"):
                     args += ["--last-frame", str(extra["last_frame_url"])]
             elif kind == "r2v":
-                first = extra.get("first_frame_url") or (images[0] if images else None)
-                if not first:
-                    raise ValueError(f"{model} r2v fallback requires at least one reference image")
-                args += ["--subject-image" if model.upper().startswith("S2V") else "--image", str(first)]
+                raise ValueError(f"{model} does not support r2v")
             elif kind != "t2v":
                 raise ValueError(f"unknown kind: {kind}")
 
@@ -377,8 +385,11 @@ class MinimaxProvider:
     ) -> dict[str, Any]:
         if stage in ("image", "edit"):
             model = str(payload.get("model") or effective_model_id(profile))
+            max_imgs = profile.limits.images
+            if max_imgs is not None and len(payload.get("images") or []) > max_imgs and model.lower().startswith("minimax-h3-image"):
+                raise ValueError(f"H3-Image accepts up to {max_imgs} reference images")
             if stage == "edit" and model.lower().startswith("image-01"):
-                model = "MiniMax-H3-Image"
+                raise ValueError("image-01 cannot edit. Select an editing model explicitly")
             args = [
                 "image",
                 "generate",

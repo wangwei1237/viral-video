@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "checked_on": "2026-12-29",
+  "profiles": {
+    "happywan": {
+      "ids": [
+        "happywan"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/happywan-guide",
+        "https://help.aliyun.com/zh/model-studio/cli/video",
+        "https://help.aliyun.com/zh/model-studio/happywan-video-generation-prompt-guide"
+      ],
+      "notes": "配对槽位传递音频，可参考节奏与音色，精度待审片",
+      "tasks": {
+        "beat_sync": "conditional",
+        "voice_identity_reference": "conditional",
+        "lip_sync": "conditional",
+        "speaker_binding": "conditional"
+      }
+    },
+    "happywan_prime": {
+      "ids": [
+        "happywan-prime"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/happywan-prime",
+        "https://help.aliyun.com/zh/model-studio/cli/video",
+        "https://help.aliyun.com/zh/model-studio/happywan-video-generation-prompt-guide"
+      ],
+      "notes": "配对槽位传递音频，可参考节奏与音色，精度待审片",
+      "tasks": {
+        "beat_sync": "conditional",
+        "voice_identity_reference": "conditional",
+        "lip_sync": "conditional",
+        "speaker_binding": "conditional"
+      }
+    },
+    "wan30": {
+      "ids": [
+        "wan3.0-video"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/wan3-0-video",
+        "https://help.aliyun.com/zh/model-studio/cli/video"
+      ],
+      "notes": "CLI 按视觉槽位配音，首尾帧与全模态参考分开",
+      "tasks": {}
+    },
+    "wan27": {
+      "ids": [
+        "wan2.7-r2v",
+        "wan2.7-i2v-2026-04-25",
+        "wan2.7-t2v-2026-04-25"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/wan2-7-r2v",
+        "https://help.aliyun.com/en/model-studio/wan2-7-i2v",
+        "https://help.aliyun.com/en/model-studio/wan2-7-t2v",
+        "https://help.aliyun.com/zh/model-studio/wan-video-to-video-api-reference"
+      ],
+      "notes": "按生成类型选 ID，仅首张参考图绑定 reference_voice",
+      "tasks": {
+        "voice_identity_reference": "conditional",
+        "lip_sync": "unsupported",
+        "singing_sync": "unsupported",
+        "beat_sync": "unsupported",
+        "instrument_sync": "unsupported"
+      }
+    },
+    "arkcli_video": {
+      "ids": [
+        "doubao-seedance-2-6-261215"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/model-list",
+        "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "全模态参考，可独立参考音频，CLI 会上传本地文件",
+      "tasks": {
+        "lip_sync": "conditional",
+        "singing_sync": "conditional",
+        "beat_sync": "conditional"
+      }
+    },
+    "arkcli_video_fast": {
+      "ids": [
+        "doubao-seedance-2-6-flash-261215"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/model-list",
+        "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "全模态参考，可独立参考音频，CLI 会上传本地文件",
+      "tasks": {
+        "lip_sync": "conditional",
+        "singing_sync": "conditional",
+        "beat_sync": "conditional"
+      }
+    },
+    "seedance25": {
+      "ids": [
+        "doubao-seedance-2-5-260628"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "全模态参考，可独立参考音频，CLI 会上传本地文件",
+      "tasks": {
+        "lip_sync": "conditional",
+        "singing_sync": "conditional",
+        "beat_sync": "conditional"
+      }
+    },
+    "seedance25_fast": {
+      "ids": [
+        "doubao-seedance-2-5-flash-261115"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "全模态参考，可独立参考音频，CLI 会上传本地文件",
+      "tasks": {
+        "lip_sync": "conditional",
+        "singing_sync": "conditional",
+        "beat_sync": "conditional"
+      }
+    },
+    "seedance2": {
+      "ids": [
+        "doubao-seedance-2-6-261215"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/model-list",
+        "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh"
+      ],
+      "notes": "HTTP 可内嵌本地图片与音频，视频需远程 URL；检查编码后的请求体大小",
+      "tasks": {
+        "lip_sync": "conditional",
+        "singing_sync": "conditional",
+        "beat_sync": "conditional"
+      }
+    },
+    "mmx_video": {
+      "ids": [
+        "MiniMax-H3"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://platform.minimax.io/docs/api-reference/video-generation-v2-create",
+        "https://github.com/MiniMax-AI/cli"
+      ],
+      "notes": "H3 参考素材与首尾帧互斥，音频需视觉参考",
+      "tasks": {}
+    },
+    "mmx_hailuo": {
+      "ids": [
+        "MiniMax-Hailuo-2.3",
+        "MiniMax-Hailuo-2.3-Fast"
+      ],
+      "evidence": "cli_contract",
+      "sources": [
+        "https://github.com/MiniMax-AI/cli",
+        "https://github.com/MiniMax-AI/cli/blob/main/src/commands/video/generate.ts"
+      ],
+      "notes": "传统文生、图生，Fast 仅图生，禁止隐式切换模型",
+      "tasks": {}
+    },
+    "openai": {
+      "ids": [
+        ""
+      ],
+      "evidence": "cli_default",
+      "sources": [
+        "https://github.com/openai/openai-cli"
+      ],
+      "notes": "images generate/edit 未指定 ID 时由 CLI 决定，需核对实际返回"
+    },
+    "bailian_image": {
+      "ids": [
+        "qwen-image-3.0"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/qwen-image-3-0"
+      ],
+      "notes": "图像生成与编辑，检查中文字形和产品几何"
+    },
+    "arkcli_image": {
+      "ids": [
+        "doubao-seedream-5-5-261028"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/seedream-5-5",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "图像生成与编辑，核对比例、人物与参考图一致性"
+    },
+    "mmx_image": {
+      "ids": [
+        "MiniMax-H3-Image"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://platform.minimax.io/docs/api-reference/api-overview",
+        "https://github.com/MiniMax-AI/cli"
+      ],
+      "notes": "H3-Image 多图编辑注意输入顺序"
+    },
+    "cosyvoice": {
+      "ids": [
+        "cosyvoice-v3.5-flash"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/cosyvoice-v3-5-flash"
+      ],
+      "notes": "核对 voice 与模型代际匹配，试听音色与停顿"
+    },
+    "bailian_tts": {
+      "ids": [
+        "qwen-audio-3.1-tts-flash"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/qwen-audio-3-1-tts-flash"
+      ],
+      "notes": "先试听方言、重音，CLI 未开放的控制不可假设"
+    },
+    "qwen_tts": {
+      "ids": [
+        "qwen3-tts-flash"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/qwen3-tts-flash"
+      ],
+      "notes": "HTTP 语音合成，确认音色与语言，按实际时长规划"
+    },
+    "arkcli_speech": {
+      "ids": [
+        "doubao-seed-tts-2.0"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/agent-plan-enterprise-feature-release",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "需对应 Agent Plan 权限，确认 speaker"
+    },
+    "mmx_speech": {
+      "ids": [
+        "speech-2.8-hd"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://platform.minimax.io/docs/api-reference/api-overview",
+        "https://github.com/MiniMax-AI/cli"
+      ],
+      "notes": "按角色核对 speaker 与表达，试听跨句衔接"
+    },
+    "omni": {
+      "ids": [
+        "qwen3.8-omni-flash"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/qwen-omni"
+      ],
+      "notes": "音视频审查建议，无法代替正式音轨逐帧验收"
+    },
+    "arkcli_review": {
+      "ids": [
+        "doubao-seed-2-2-turbo-261215"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/coze-seed-2-2-turbo",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "多模态审片，确认实际发送的视频与声音"
+    },
+    "openai_text": {
+      "ids": [
+        "gpt-6.3-astra"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+        "https://github.com/openai/openai-cli"
+      ],
+      "notes": "Responses 文本任务，脚本与连续性由 Agent 复核"
+    },
+    "qwen": {
+      "ids": [
+        "qwen4-max"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/qwen4-max"
+      ],
+      "notes": "文本创作与连续性，核查依据"
+    },
+    "bailian_asr": {
+      "ids": [
+        "qwen-audio-3.1-asr-flash"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://help.aliyun.com/en/model-studio/qwen-audio-3-1-asr-flash"
+      ],
+      "notes": "短音频识别，长录音另核异步模型，不据此判断说话人身份"
+    },
+    "arkcli_chat": {
+      "ids": [
+        "doubao-seed-2-2-turbo-261215"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://docs.volcengine.com/docs/ark/coze-seed-2-2-turbo",
+        "https://docs.volcengine.com/docs/ark/chat-and-generation?lang=en"
+      ],
+      "notes": "文本、连续性与检索，检查来源与时效"
+    },
+    "mmx_text": {
+      "ids": [
+        "MiniMax-M4"
+      ],
+      "evidence": "official_docs",
+      "sources": [
+        "https://platform.minimax.io/docs/guides/text-generation",
+        "https://github.com/MiniMax-AI/cli"
+      ],
+      "notes": "文本创作与连续性，复核指令遵循"
+    },
+    "mmx_asr": {
+      "ids": [
+        "asr-1.0"
+      ],
+      "evidence": "cli_contract",
+      "sources": [
+        "https://github.com/MiniMax-AI/cli"
+      ],
+      "notes": "CLI 转写，核对专名与时间戳"
+    },
+    "mmx_search": {
+      "ids": [
+        "mmx_search"
+      ],
+      "evidence": "cli_contract",
+      "sources": [
+        "https://github.com/MiniMax-AI/cli"
+      ],
+      "notes": "CLI 检索服务，无固定生成模型 ID"
+    }
+  },
+  "references": {
+    "happywan": "https://help.aliyun.com/en/model-studio/happywan-guide",
+    "wan2.7-r2v": "https://help.aliyun.com/en/model-studio/wan2-7-r2v",
+    "wan3.0-video-prime": "https://help.aliyun.com/en/model-studio/wan3-0-video-prime",
+    "happywan-prime": "https://help.aliyun.com/en/model-studio/happywan-prime",
+    "wan3.0-video": "https://help.aliyun.com/en/model-studio/wan3-0-video",
+    "wan2.7-i2v-2026-04-25": "https://help.aliyun.com/en/model-studio/wan2-7-i2v",
+    "doubao-seedance-2-5-flash-261115": "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh",
+    "doubao-seedance-2-6-flash-261215": "https://docs.volcengine.com/docs/ark/model-list",
+    "wan2.7-t2v-2026-04-25": "https://help.aliyun.com/en/model-studio/wan2-7-t2v",
+    "doubao-seedance-2-6-261215": "https://docs.volcengine.com/docs/ark/model-list",
+    "doubao-seedance-2-5-260628": "https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh",
+    "doubao-seedance-2-0-fast-260128": "https://docs.volcengine.com/docs/ark/seedance-2-0",
+    "MiniMax-H3": "https://platform.minimax.io/docs/api-reference/video-generation-v2-create",
+    "MiniMax-Hailuo-2.3": "https://github.com/MiniMax-AI/cli/blob/main/src/commands/video/generate.ts",
+    "gpt-image-2.5-sunburst": "https://developers.openai.com/api/docs/guides/image-prompting",
+    "qwen-image-2.1-pro": "https://help.aliyun.com/en/model-studio/newly-released-models",
+    "qwen-image-3.0": "https://help.aliyun.com/en/model-studio/qwen-image-3-0",
+    "gpt-image-2.6-sunburst": "https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst",
+    "doubao-seedream-5-5-261028": "https://docs.volcengine.com/docs/ark/seedream-5-5",
+    "MiniMax-Hailuo-2.3-Fast": "https://github.com/MiniMax-AI/cli/blob/main/src/commands/video/generate.ts",
+    "qwen-audio-3.0-tts-flash": "https://help.aliyun.com/en/model-studio/qwen-audio-3-0-tts-flash",
+    "doubao-seedream-5-0-pro-260628": "https://docs.volcengine.com/docs/ark/model-list",
+    "qwen-audio-3.1-tts-flash": "https://help.aliyun.com/en/model-studio/qwen-audio-3-1-tts-flash",
+    "MiniMax-H3-Image": "https://platform.minimax.io/docs/api-reference/api-overview",
+    "image-01": "https://platform.minimax.io/docs/api-reference/api-overview",
+    "cosyvoice-v3.5-flash": "https://help.aliyun.com/en/model-studio/cosyvoice-v3-5-flash",
+    "cosyvoice-v3-flash": "https://help.aliyun.com/en/model-studio/cosyvoice-v3-flash",
+    "speech-2.8-hd": "https://platform.minimax.io/docs/api-reference/api-overview",
+    "doubao-seed-tts-2.0": "https://docs.volcengine.com/docs/ark/agent-plan-enterprise-feature-release",
+    "qwen-tts-flash": "https://help.aliyun.com/en/model-studio/model-pricing",
+    "qwen3.8-omni-flash": "https://help.aliyun.com/en/model-studio/qwen-omni",
+    "qwen3-tts-flash": "https://help.aliyun.com/en/model-studio/qwen3-tts-flash",
+    "doubao-seed-audio-1-5-261128": "https://docs.volcengine.com/docs/ark/seed-audio-1-5",
+    "speech-2.6-hd": "https://platform.minimax.io/docs/api-reference/api-overview",
+    "qwen3.5-omni-flash": "https://help.aliyun.com/en/model-studio/qwen3-5-omni-flash",
+    "doubao-seed-2-1-pro-260915": "https://docs.volcengine.com/docs/ark/model-list?lang=zh",
+    "gpt-6.2-sol": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+    "doubao-seed-2-2-turbo-261215": "https://docs.volcengine.com/docs/ark/coze-seed-2-2-turbo",
+    "qwen3.8-max": "https://help.aliyun.com/en/model-studio/qwen3-8-max",
+    "qwen4-max": "https://help.aliyun.com/en/model-studio/qwen4-max",
+    "gpt-6.3-astra": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+    "MiniMax-M4": "https://platform.minimax.io/docs/guides/text-generation",
+    "MiniMax-M3.1-Flash": "https://platform.minimax.io/docs/guides/text-generation",
+    "asr-1.0": "https://github.com/MiniMax-AI/cli",
+    "fun-asr": "https://help.aliyun.com/en/model-studio/fun-asr",
+    "qwen-audio-3.1-asr-flash": "https://help.aliyun.com/en/model-studio/qwen-audio-3-1-asr-flash"
+  }
+}

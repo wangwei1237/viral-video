@@ -24,10 +24,16 @@ with tempfile.TemporaryDirectory() as folder:
         put(plan,dict(data,primary=mode,secondary=[]))
         policy=get('criteria')
         assert all('mode.'+mode in row and 'style.y2k-tv-commercial' in row for row in policy.values())
+        assert {k for k,v in policy.items() if 'audio_sync' in v} == set(policy) & {'voice','sound','storyboard','compile','review','editing','quality'}
+        assert 'AUDIO.md' in (V/'modes'/mode/'MODE.md').read_text()
         camera_stages={'storyboard','compile','animatic','review','editing','quality'}
         assert {k for k,v in policy.items() if 'camera' in v} == camera_stages
         pack=V/'modes'/mode
-        focus=json.loads((pack/'quality.json').read_text())['camera']
+        mode_rule=json.loads((pack/'quality.json').read_text())
+        selection={'storyboard','compile','render','review','quality'}
+        assert {k for k,v in policy.items() if 'model_choice' in v} == selection
+        assert all(mode_rule['model_choice'] in policy[k]['mode.'+mode] for k in selection)
+        focus=mode_rule['camera']
         assert (pack/'CAMERA.md').is_file() and 'CAMERA.md' in (pack/'MODE.md').read_text()
         assert all(focus in policy[k]['mode.'+mode] for k in camera_stages)
         criteria.update(policy)

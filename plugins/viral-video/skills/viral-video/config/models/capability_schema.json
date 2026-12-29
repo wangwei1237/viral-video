@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["version", "checked_on", "profiles", "references"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": 1},
+    "checked_on": {"type": "string", "format": "date"},
+    "references": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "pattern": "^https://"}
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["ids", "evidence", "sources", "notes"],
+        "additionalProperties": false,
+        "properties": {
+          "ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "evidence": {"enum": ["official_docs", "cli_contract", "cli_default"]},
+          "sources": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^https://"}},
+          "notes": {"type": "string"},
+          "tasks": {
+            "type": "object",
+            "additionalProperties": {"enum": ["supported", "conditional", "unsupported", "unknown"]}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1206,6 +1206,8 @@ details[open] > summary {{ color: var(--fg); margin-bottom: 8px; }}
 </nav>
 <main>
   <section id="final"><h2>Final &amp; Delivery</h2><div id="x-final" class="final"></div></section>
+  <section id="models" hidden><h2>最近一批预估与选模依据</h2><div id="model-list"></div></section>
+  <section id="sync" hidden><h2>音画同步与角色声音复核</h2><div id="sync-data"></div></section>
   <section id="overview"><h2>Creative Plan &amp; Production Pipeline</h2><div id="x-overview"></div></section>
   <section id="premise"><h2>Premise (initial prompt)</h2><div id="x-premise"></div></section>
   <section id="lore"><h2>Lore (story bible)</h2><div id="x-lore"></div></section>
@@ -1228,6 +1230,36 @@ details[open] > summary {{ color: var(--fg); margin-bottom: 8px; }}
 <script type="application/json" id="data">{data_json}</script>
 <script>
 const D = JSON.parse(document.getElementById('data').textContent);
+for (const shot of (D.execution?.shots || [])) {{
+  if (!shot.decision) continue;
+  document.getElementById('models').hidden = false;
+  const details = document.createElement('details');
+  const title = document.createElement('summary');
+  title.textContent = [shot.id, shot.model_id, shot.decision.transport, shot.decision.evidence_scope].join(' · ');
+  const text = document.createElement('pre');
+  text.textContent = JSON.stringify(shot.decision, null, 2);
+  details.append(title, text);
+  document.getElementById('model-list').append(details);
+}}
+for (const [name, report] of Object.entries(D.sync_reports || {{}})) {{
+  document.getElementById('sync').hidden = false;
+  const details = document.createElement('details');
+  const title = document.createElement('summary');
+  title.textContent = name + ' · ' + (report?.verdict || '技术记录，另见 Agent 评估');
+  const text = document.createElement('pre');
+  text.textContent = JSON.stringify(report, null, 2);
+  details.append(title);
+  if (/^[a-zA-Z0-9_-]+[.]json$/.test(name)) {{
+    const player = document.createElement('video');
+    player.controls = true;
+    player.preload = 'none';
+    player.style.maxWidth = '360px';
+    player.src = 'sync_reports/' + name.slice(0, -5) + '.mp4';
+    details.append(player);
+  }}
+  details.append(text);
+  document.getElementById('sync-data').append(details);
+}}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => (s == null ? '' : String(s).replace(/[&<>"']/g, c => (
   {{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c])));
@@ -1899,6 +1931,8 @@ def render_viewer(
             calls.get("sent_by_shot_ver"),
             (animatic or {}).get("by_shot"),
         ),
+        "execution": _load_json(ep_dir / "execution_plan.json"),
+        "sync_reports": {p.name: _load_json(p) for p in sorted((ep_dir / "sync_reports").glob("*.json"))},
         "calls": calls,
         "events": events,
         "final": final_primary,

@@ -363,6 +363,15 @@ class BailianProvider:
                     if k_img not in seen_img:
                         seen_img.add(k_img)
                         all_images.append(img_item)
+                lim = profile.limits
+                if (
+                    (lim.images is not None and len(all_images) > lim.images)
+                    or (lim.videos is not None and len(ref_videos) > lim.videos)
+                    or (lim.audios is not None and len(ref_audios) > lim.audios)
+                ):
+                    raise ValueError(
+                        f"{profile.key} reference limit exceeded ({lim.images} images, {lim.videos} videos, {lim.audios} audio clips)"
+                    )
                 args += ["video", "ref", "--prompt", prompt, "--duration", str(clamped_dur)]
                 for m in all_images:
                     args += ["--image", str(m)]
@@ -377,7 +386,7 @@ class BailianProvider:
                     elif vid_cap > 0:
                         args += ["--video-voice", str(a)]
                         vid_cap -= 1
-                    else:
+                    elif lim.pair_voice:
                         raise ValueError("Too many reference voices for the supplied images and videos")
         else:
             raise ValueError(f"unknown kind: {kind}")
@@ -472,8 +481,8 @@ class BailianProvider:
         lo, hi = profile.seconds or (2, 15)
         clamped_dur = max(lo, min(hi, int(duration)))
 
-        media_urls = [_upload_oss(Path(m), model) for m in media]
-        voice_url = _upload_oss(Path(voice), model) if voice else None
+        media_urls = [_upload_oss(m, model) for m in media]
+        voice_url = _upload_oss(voice, model) if voice else None
         local_extra = dict(extra)
         if local_extra.get("first_frame_url") and Path(local_extra["first_frame_url"]).exists():
             local_extra["first_frame_url"] = _upload_oss(Path(local_extra["first_frame_url"]), model)
@@ -528,7 +537,9 @@ class BailianProvider:
     ) -> dict[str, Any]:
         if stage == "speech" and profile.transport == "dashscope_http":
             raw_model = str(payload.get("model") or "")
-            model = raw_model if raw_model.startswith("qwen") else effective_model_id(profile)
+            if raw_model and not raw_model.startswith("qwen"):
+                raise ValueError("Incompatible Qwen speech model")
+            model = raw_model or effective_model_id(profile)
             endpoint = f"{_dashscope_base_url()}/api/v1/services/aigc/multimodal-generation/generation"
             headers = {"Authorization": f"Bearer {_dashscope_api_key()}", "Content-Type": "application/json"}
             body: dict[str, Any] = {"model": model, "input": {"text": str(payload["text"]), "voice": str(payload["voice"])}}

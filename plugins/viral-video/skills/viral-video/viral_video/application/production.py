@@ -1,6 +1,8 @@
 """Shot compilation, render state machine, candidate evaluation, recovery, and audio prep."""
 from __future__ import annotations
 
+from viral_video.storage import ledger, sync_store
+
 import argparse
 import hashlib
 import json
@@ -27,7 +29,6 @@ from viral_video.media.ffmpeg_helpers import probe_duration
 from viral_video.media.stitch import stitch_episode
 from viral_video.quality import approval
 from viral_video.quality.asset_check import check_project
-from viral_video.storage import ledger
 from viral_video.storage.registry import lock, project_inputs, read, review, sha, valid, write
 
 VALID_LOCAL_ROUTES = frozenset({"local", "real_video", "real_photo_motion", "user_clip", "motion_graphics", "composite"})
@@ -141,8 +142,9 @@ def _evaluate_shots(
             if chain and previous is not None:
                 row["predecessor"] = previous["id"]
             refs: dict[str, str] = {}
-            for key in ("ref_videos", "ref_audios"):
-                for name in shot.get(key, []):
+            extra_audio_sync = [shot["audio_sync"]] if isinstance(shot.get("audio_sync"), str) and shot["audio_sync"].strip() else []
+            for key, values in (("ref_videos", shot.get("ref_videos", [])), ("ref_audios", shot.get("ref_audios", [])), ("audio_sync", extra_audio_sync)):
+                for name in values or []:
                     for base in (ep, ctx.project, Path.cwd()):
                         f = base / name
                         if f.is_file():
@@ -168,7 +170,7 @@ def _evaluate_shots(
             row["kind"] = plan.get("kinds", {}).get(sid, "r2v")
             if row["kind"] not in ("t2v", "i2v", "r2v"):
                 raise ValueError("Unsupported kind")
-            if row["kind"] != "r2v" and (shot.get("ref_videos") or shot.get("ref_audios")):
+            if row["kind"] != "r2v" and (shot.get("ref_videos") or shot.get("ref_audios") or shot.get("audio_sync")):
                 raise ValueError("Reference media requires r2v")
             if job.get("task"):
                 _, phase, remote, _ = ledger.task(ep, job["task"])
@@ -418,6 +420,24 @@ def execute_action(
             return job
 
         sb, native, rows, by_id = _evaluate_shots(ctx, p, spec, plan, st)
+        if action == "model-audit":
+            if set(argv) - set(by_id):
+                raise ValueError("Unknown shot")
+            output = {}
+            for sid in argv or list(by_id):
+                if by_id[sid]["method"] != "video":
+                    output[sid] = dict(local=True)
+                    continue
+                try:
+                    output.update(compiler.compile_batch(ep, sb, plan, by_id, [sid], spec, audit=True))
+                except (ValueError, OSError) as error:
+                    output[sid] = dict(input_error=str(error))
+            try:
+                sync_store.verify_sync_plan(ep, sb["shots"], load_audio_plan(ep))
+                sync_error = None
+            except (OSError, ValueError) as exc:
+                sync_error = str(exc)
+            return dict(shots=output, sync_error=sync_error, submitted=False, decision_required=True)
 
         if action == "recover":
             (sid,) = argv
@@ -513,6 +533,18 @@ def execute_action(
         if action == "status":
             return report
 
+        if action == "sync-preview":
+            from viral_video.media.engine import sync_preview
+            sid, = argv
+            row = by_id[valid(sid)]
+            if row["status"] != "ACCEPT":
+                raise ValueError("Select an accepted candidate before sync review")
+            sync_store.verify_sync_plan(ep, sb["shots"], load_audio_plan(ep))
+            shot = next(s for s in sb["shots"] if s["id"] == sid)
+            if not shot.get("audio_sync"):
+                raise ValueError("No driving slice")
+            return sync_preview(ep, shot, Path(row["path"]))
+
         if action == "stitch":
             bad = [r["id"] for r in rows if r["status"] != "ACCEPT"]
             if bad:
@@ -520,7 +552,7 @@ def execute_action(
             audio = load_audio_plan(ep)
             if not set(audio.get("voices", {})) <= set(by_id):
                 raise ValueError("Unknown voice target")
-            needs_auto_speech = any(r["role"] == "narration" and r["id"] not in audio.get("voices", {}) for r in rows)
+            needs_auto_speech = not audio.get("replace_clip_audio") and any(r["role"] == "narration" and r["id"] not in audio.get("voices", {}) for r in rows)
             if check_stitch_ready is not None:
                 check_stitch_ready(needs_auto_speech)
             s_opt = argparse.ArgumentParser(allow_abbrev=False)
@@ -528,6 +560,7 @@ def execute_action(
             s_opt.add_argument("--out", type=Path, default=None)
             s_opt.add_argument("--synthesize-missing", action="store_true")
             s_args = s_opt.parse_args(argv)
+            sync_store.verify_sync_plan(ep, sb["shots"], audio, s_args.crossfade)
             sb_obj = Storyboard.model_validate(sb)
             precomputed = {}
             if needs_auto_speech:
@@ -593,6 +626,8 @@ def execute_action(
         if missing_panels and not args.dry_run:
             raise ValueError("Unconfirmed animatic; review storyboard-panels before reserving budget")
 
+        if targets:
+            sync_store.verify_sync_plan(ep, sb["shots"], load_audio_plan(ep))
         plans = compiler.compile_batch(ep, sb, plan, by_id, targets, spec, with_review=args.with_review)
         route = {sid: item["provider"] for sid, item in plans.items()}
         for i, (sid, _) in enumerate(selected):
@@ -641,6 +676,7 @@ def execute_action(
                 "seconds": seconds,
                 "reserved_seconds": report["reserved_seconds"],
                 "models": route,
+                "decisions": {sid: item["decision"] for sid, item in plans.items()},
                 "review": {sid: item["review"] for sid, item in plans.items()},
                 "submitted": False,
                 "needs_animatic": missing_panels,

@@ -22,7 +22,7 @@
 2. 用 `status` 读取 `production_report.json`（含 `cost_summary` / `fees`）、模型日志与 `production_state.json` 恢复进度。用 `judge` 审核待定的 AI 镜头。已有成片显示 `UNTRACKED` 或 `STALE` 时，确认内容、引用、审核及版本均符合后执行 `adopt 镜头ID "核查依据"`，否则定向重制。
 3. `media` 或 `motion` 的 `--register-shot` 只产生待审本地候选，每次使用新输出路径。检查首中尾帧、转场、音频、来源、裁切、水印和画质后执行 `review S01-001 1 8.5 "具体依据"`（镜头 ID、当前版本、实际分数、备注；7分以下退回，未验不得填分）。
 4. `render --dry-run`（或 `estimate`）核对执行清单。实际提交须用相同筛选参数和 `render --plan-id ID`，重试须重新预估。默认由 Agent 审片，委托服务时预估和执行均加 `--with-review`。`render` 默认只提交 `NEW`；`--failed-only` 只重试已核查失败的镜头；`--shot ID --retry` 显式返工；`--rejected-only` 针对 `REJECT`。每镜每种输入最多两轮提交预算。`UNRESOLVED` 有远程编号时先执行 `recover 镜头ID` 取回原任务并用 `judge` 审核；未取得编号时，确认无在途任务再执行 `resolve-task ID "任务号与结果"`。超时不得直接重投。
-5. 所有来源共用 `stitch` 和 `.shots.json`。旁白优先复用指定音轨，无缓存时停止，只有显式执行 `stitch --synthesize-missing` 才依照 `speech` 服务、音色、模型、语速和台词合成并缓存于 `speech-cache/`。可加 `--crossfade 0.2` 做音画叠化。推荐将配音映射与音乐混音拆分为 **`E/voice_plan.json`**（`voice` 阶段产出，`{"voices":{"S01-001":"/绝对路径/voice.wav"}}`）与 **`E/mix_plan.json`**（`sound` 阶段产出，修改 BGM/音效不会失效上游 `voice` 凭据），同时完全向后兼容传统 `E/audio_plan.json`（合并优先级 `audio_plan.json < voice_plan.json < mix_plan.json`）。`mix_plan.json` 原生支持动态 BGM 控制与响度归一化：`{"bgm":"/绝对路径/music.wav","bgm_gain":0.14,"mute_shots":["S01-003"],"mute_windows":[[10.0,14.5]],"mute_fade_s":0.6,"duck_on_speech":true,"duck_gain":0.45,"fade_in_s":0.5,"fade_out_s":1.2,"loudnorm":true,"effects":[{"file":"/绝对路径/hit.wav","time":1.2,"gain":0.6}]}`。`voices` 替换原声，未指定的对白保留。
+5. 所有来源共用 `stitch` 和 `.shots.json`。旁白优先复用指定音轨，无缓存时停止，只有显式执行 `stitch --synthesize-missing` 才依照 `speech` 服务、音色、模型、语速和台词合成并缓存于 `speech-cache/`。可加 `--crossfade 0.2` 做音画叠化。推荐将配音映射与音乐混音拆分为 **`E/voice_plan.json`**（`voice` 阶段产出，`{"voices":{"S01-001":"/绝对路径/voice.wav"}}`）与 **`E/mix_plan.json`**（`sound` 阶段产出，修改 BGM/音效不会失效上游 `voice` 凭据），同时完全向后兼容传统 `E/audio_plan.json`（合并优先级 `audio_plan.json < voice_plan.json < mix_plan.json`）。`mix_plan.json` 原生支持动态 BGM 控制、连续总音轨替换、跨镜音量均衡与响度归一化：`{"bgm":"/绝对路径/music.wav","bgm_gain":1.0,"bgm_loop":false,"bgm_start_s":0.0,"bgm_end_s":33.9,"bgm_stop_fade_s":0.18,"replace_clip_audio":true,"clip_audio_keep_windows":[[33.7,36.3]],"level_clips":false,"mute_shots":[],"mute_windows":[],"mute_fade_s":0.6,"duck_on_speech":false,"duck_gain":0.45,"fade_in_s":0.06,"fade_out_s":0.0,"loudnorm":true,"effects":[]}`。采用连续母带时执行[音画同步协议](craft/audio_sync.md)，切片、预演和 stitch 共享同一时间轴。每镜执行 `sync-preview ID` 并提交 Agent 判断。替换原声时逐镜配音也受静音控制。
 6. `stitch` 前再次运行 `status` 确认全部镜头为 `ACCEPT`。混剪默认输出 `final/viral-master.mp4`（纯 AI 无外挂音轨时为 `<P>-<EP>.mp4`）及同名 `.shots.json`，可用 `--out` 指定新路径。字幕修改只重做后期预览与导出，换音轨只重跑合成与后续。
 
 ## AI 审核与后期交付
@@ -42,3 +42,7 @@
 `motion "$PLAN" photo.png out.mp4 --duration 3 --motion zoom-in --fit contain --anchor 0.5 0.36 --register-shot S01-002 --episode-dir "$E"`。锚点是适配画幅后从左上角起算的横、纵比例，范围 0–1，默认居中。推拉保持锚点固定，横移仅使用纵向锚点。横移、推拉均采用缓入缓出。生成后检查首尾裁切，尤其是 contain 的边缘主体。
 
 分层视差使用 `motion "$PLAN" clean.png out.mp4 --duration 3 --motion zoom-in --fit cover --foreground subject.png`。两张图应同尺寸同构图，前景 PNG 带透明通道，背景不能再含该主体。前景运动幅度略大。没有合格图层时使用普通单图，无自动抠图。静止镜头使用 `--motion static`。
+
+## 模型决策
+
+Agent 依据[模型选择与验证](models/selection.md)复核摄影、角色与音画要求。先用 models audit 核对编译后的需求，再检查 estimate.decisions。模型硬条件不足时返回 Agent，禁止静默换模或复投。按阶段记录 model_choice 证据。

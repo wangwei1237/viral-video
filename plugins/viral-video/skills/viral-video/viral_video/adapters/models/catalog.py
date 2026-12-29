@@ -1,4 +1,4 @@
-"""Pure declarative model profiles, top-2 version candidates, and provider-qualified alias resolution.
+"""Pure declarative model profiles, limits, version candidates, and provider-qualified alias resolution.
 
 Sub-tier 3.3 leaf rules:
 - Zero file I/O, zero subprocesses, zero network calls.
@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
-from pathlib import Path
+from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from viral_video.core import settings
@@ -233,6 +232,100 @@ DEFAULTS: dict[str, str] = {
 
 
 @dataclass(frozen=True)
+class ModelLimits:
+    images: int | None = None
+    videos: int | None = None
+    audios: int | None = None
+    audio_seconds: float | None = None
+    video_seconds: float | None = None
+    image_mb: float | None = None
+    video_mb: float | None = None
+    audio_mb: float | None = None
+    pair_voice: bool = False
+    requires_visual: bool = False
+    exclusive_last_frame: bool = False
+
+    def to_dict(self) -> dict[str, int | float | bool]:
+        out: dict[str, int | float | bool] = {}
+        for name in (
+            "images",
+            "videos",
+            "audios",
+            "audio_seconds",
+            "video_seconds",
+            "image_mb",
+            "video_mb",
+            "audio_mb",
+        ):
+            val = getattr(self, name)
+            if val is not None:
+                out[name] = val
+        for flag in ("pair_voice", "requires_visual", "exclusive_last_frame"):
+            if getattr(self, flag):
+                out[flag] = True
+        return out
+
+
+BL_VIDEO_LIMITS = ModelLimits(
+    images=50,
+    videos=10,
+    audios=10,
+    video_seconds=45,
+    audio_seconds=45,
+    pair_voice=True,
+)
+WAN30_LIMITS = ModelLimits(
+    images=10,
+    videos=5,
+    audios=5,
+    video_seconds=15,
+    audio_seconds=15,
+    image_mb=20,
+    video_mb=100,
+    audio_mb=15,
+    pair_voice=True,
+)
+WAN27_LIMITS = ModelLimits(
+    videos=0,
+    audios=1,
+    requires_visual=True,
+)
+ARK_VIDEO_LIMITS = ModelLimits(
+    images=30,
+    videos=10,
+    audios=10,
+    audio_mb=15,
+    video_seconds=30,
+    audio_seconds=30,
+)
+ARK_FAST_LIMITS = ModelLimits(
+    images=10,
+    videos=5,
+    audios=5,
+    audio_mb=15,
+    video_seconds=30,
+    audio_seconds=30,
+)
+MMX_H3_LIMITS = ModelLimits(
+    images=9,
+    videos=3,
+    audios=3,
+    image_mb=30,
+    video_mb=50,
+    audio_mb=15,
+    requires_visual=True,
+    exclusive_last_frame=True,
+)
+MMX_HAILUO_LIMITS = ModelLimits(
+    videos=0,
+    audios=0,
+)
+MMX_IMAGE_LIMITS = ModelLimits(
+    images=16,
+)
+
+
+@dataclass(frozen=True)
 class ModelProfile:
     key: str
     provider: str
@@ -254,6 +347,7 @@ class ModelProfile:
     async_collect: bool = False
     timeout: int | None = None
     unverified: tuple[str, ...] = ()
+    limits: ModelLimits = field(default_factory=ModelLimits)
 
 
 BUILTIN_MODELS: dict[str, ModelProfile] = {
@@ -283,6 +377,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="happywan",
         candidates=("happywan", "happywan-prime"),
+        limits=BL_VIDEO_LIMITS,
     ),
     "happywan_prime": ModelProfile(
         key="happywan_prime",
@@ -309,6 +404,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="happywan-prime",
         candidates=("happywan-prime", "happywan"),
+        limits=BL_VIDEO_LIMITS,
     ),
     "wan30": ModelProfile(
         key="wan30",
@@ -335,6 +431,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="wan3.0-video",
         candidates=("wan3.0-video", "wan3.0-video-prime"),
+        limits=WAN30_LIMITS,
     ),
     "wan27": ModelProfile(
         key="wan27",
@@ -355,6 +452,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
             ("i2v", "wan2.7-i2v-2026-04-25"),
             ("r2v", "wan2.7-r2v"),
         ),
+        limits=WAN27_LIMITS,
     ),
     # --- Video Generation: Volcengine Ark (Seedance 2.6 & Seedance 2.5) ---
     "arkcli_video": ModelProfile(
@@ -385,6 +483,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="doubao-seedance-2-6-261215",
         candidates=("doubao-seedance-2-6-261215", "doubao-seedance-2-5-260628"),
+        limits=ARK_VIDEO_LIMITS,
     ),
     "arkcli_video_fast": ModelProfile(
         key="arkcli_video_fast",
@@ -413,6 +512,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="doubao-seedance-2-6-flash-261215",
         candidates=("doubao-seedance-2-6-flash-261215", "doubao-seedance-2-5-flash-261115"),
+        limits=ARK_FAST_LIMITS,
     ),
     "seedance25": ModelProfile(
         key="seedance25",
@@ -442,6 +542,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="doubao-seedance-2-5-260628",
         candidates=("doubao-seedance-2-5-260628", "doubao-seedance-2-6-261215"),
+        limits=ARK_VIDEO_LIMITS,
     ),
     "seedance25_fast": ModelProfile(
         key="seedance25_fast",
@@ -470,6 +571,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="doubao-seedance-2-5-flash-261115",
         candidates=("doubao-seedance-2-5-flash-261115", "doubao-seedance-2-0-fast-260128"),
+        limits=ARK_FAST_LIMITS,
     ),
     "seedance2": ModelProfile(
         key="seedance2",
@@ -498,6 +600,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="doubao-seedance-2-6-261215",
         candidates=("doubao-seedance-2-6-261215", "doubao-seedance-2-5-260628"),
+        limits=ARK_VIDEO_LIMITS,
     ),
     # --- Video Generation: MiniMax ---
     "mmx_video": ModelProfile(
@@ -523,6 +626,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="MiniMax-H3",
         candidates=("MiniMax-H3", "MiniMax-Hailuo-2.3"),
+        limits=MMX_H3_LIMITS,
     ),
     "mmx_hailuo": ModelProfile(
         key="mmx_hailuo",
@@ -538,6 +642,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         policy=DEFAULT_COMPAT_POLICY,
         default_model="MiniMax-Hailuo-2.3",
         candidates=("MiniMax-Hailuo-2.3", "MiniMax-Hailuo-2.3-Fast"),
+        limits=MMX_HAILUO_LIMITS,
     ),
     # --- Image Generation & Editing ---
     "openai": ModelProfile(
@@ -574,6 +679,7 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         tools=("mmx",),
         default_model="MiniMax-H3-Image",
         candidates=("MiniMax-H3-Image", "image-01"),
+        limits=MMX_IMAGE_LIMITS,
     ),
     # --- Speech / TTS ---
     "cosyvoice": ModelProfile(
@@ -666,8 +772,8 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         transport="bl_cli",
         capabilities=("asr",),
         tools=("bl",),
-        default_model="qwen-audio-3.1-asr",
-        candidates=("qwen-audio-3.1-asr", "fun-asr"),
+        default_model="qwen-audio-3.1-asr-flash",
+        candidates=("qwen-audio-3.1-asr-flash", "fun-asr"),
     ),
     "arkcli_chat": ModelProfile(
         key="arkcli_chat",
@@ -771,6 +877,17 @@ def split_model_target(
         if prov_direct in TEXT_PROVIDER_PROFILES and token not in external_keys:
             return TEXT_PROVIDER_PROFILES[prov_direct], None
 
+    if stage == "video" and token in BUILTIN_MODELS:
+        return token, None
+    if stage == "video":
+        # A native model identity takes precedence over another profile's candidate list.
+        vendor, _, model = token.replace("/", ":", 1).rpartition(":")
+        for name, prof in BUILTIN_MODELS.items():
+            if "video" not in prof.capabilities or (vendor and PROVIDER_ALIASES.get(vendor, vendor) != prof.provider):
+                continue
+            for mid in (prof.default_model, *dict(prof.kind_models).values()):
+                if mid and mid.lower() == model.lower() and token != name:
+                    return name, mid
     if token in ALIASES:
         key = ALIASES[token]
         prof = BUILTIN_MODELS.get(key)
@@ -844,7 +961,7 @@ def parse_external_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelPro
         if item.get("async") and "collect" not in caps:
             raise ValueError("Async provider requires collect")
         cmd = item["command"]
-        if not isinstance(cmd, list) or not cmd or not Path(cmd[0]).is_absolute():
+        if not isinstance(cmd, list) or not cmd or not os.path.isabs(str(cmd[0])):
             raise ValueError("Use absolute executable argv for " + str(name))
         seconds_raw = item.get("seconds")
         seconds = (int(seconds_raw[0]), int(seconds_raw[1])) if isinstance(seconds_raw, (list, tuple)) and len(seconds_raw) == 2 else None
@@ -852,6 +969,20 @@ def parse_external_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelPro
         if "video" in caps:
             unverified = tuple(k for k in ("ratios", "resolutions", "kinds", "seconds") if k not in item)
         raw_cands = item.get("candidates") or ()
+        raw_limits = item.get("limits") if isinstance(item.get("limits"), Mapping) else {}
+        ext_limits = ModelLimits(
+            images=int(raw_limits["images"]) if raw_limits.get("images") is not None else None,
+            videos=int(raw_limits["videos"]) if raw_limits.get("videos") is not None else None,
+            audios=int(raw_limits["audios"]) if raw_limits.get("audios") is not None else None,
+            audio_seconds=float(raw_limits["audio_seconds"]) if raw_limits.get("audio_seconds") is not None else None,
+            video_seconds=float(raw_limits["video_seconds"]) if raw_limits.get("video_seconds") is not None else None,
+            image_mb=float(raw_limits["image_mb"]) if raw_limits.get("image_mb") is not None else None,
+            video_mb=float(raw_limits["video_mb"]) if raw_limits.get("video_mb") is not None else None,
+            audio_mb=float(raw_limits["audio_mb"]) if raw_limits.get("audio_mb") is not None else None,
+            pair_voice=bool(raw_limits.get("pair_voice", False)),
+            requires_visual=bool(raw_limits.get("requires_visual", False)),
+            exclusive_last_frame=bool(raw_limits.get("exclusive_last_frame", False)),
+        )
         out[name] = ModelProfile(
             key=name,
             provider="command",
@@ -872,6 +1003,7 @@ def parse_external_profiles(raw_config: Mapping[str, Any]) -> dict[str, ModelPro
             async_collect=bool(item.get("async", False)),
             timeout=int(item["timeout"]) if item.get("timeout") is not None else None,
             unverified=unverified,
+            limits=ext_limits,
         )
     return out
 
@@ -1001,6 +1133,7 @@ def fingerprint_dict(profile: ModelProfile) -> dict[str, Any]:
         "command": list(profile.command),
         "async": profile.async_collect,
         "timeout": profile.timeout,
+        "limits": profile.limits.to_dict(),
     }
 
 
@@ -1035,6 +1168,9 @@ def public_descriptor(profile: ModelProfile, *, missing: list[str]) -> dict[str,
         row["async"] = True
     if profile.timeout is not None:
         row["timeout"] = profile.timeout
+    lim_dict = profile.limits.to_dict()
+    if lim_dict:
+        row["limits"] = lim_dict
     if "video" in profile.capabilities:
         row["unverified"] = list(profile.unverified)
     return row

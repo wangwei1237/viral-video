@@ -1,6 +1,9 @@
 """Local timeline assembly for approved generated and local clips (zero adapter calls)."""
 from __future__ import annotations
 
+from viral_video.storage import sync_store
+from viral_video.storage.registry import read
+
 import shutil
 import sys
 import tempfile
@@ -13,7 +16,6 @@ from viral_video.domain.storyboard import Storyboard
 from viral_video.media.bgm import resolve_track
 from viral_video.media.engine import assemble, load_audio_plan
 from viral_video.media.ffmpeg_helpers import audio_atempo, mix_bgm, mux_audio, probe_duration, xfade_continuation
-from viral_video.storage.registry import read
 
 _CONTINUATION_XFADE_S = 1.0
 
@@ -59,6 +61,9 @@ def stitch_episode(
         raise ValueError("Review every current clip before stitching")
 
     audio: dict[str, Any] = load_audio_plan(ep)
+    if any(s.audio_sync for s in sb.shots):
+        audio["_sync_clock"] = sync_store.verify_sync_plan(ep, [s.model_dump() for s in sb.shots], audio, crossfade)
+        audio.setdefault("bgm_loop", False)
     spec = video_spec(read(ctx.plan_path))
     name = "viral-master" if audio or any(r["method"] != "video" for r in rows) else f"{proj.name}-{ep_code}"
     out = (out_path or ep / "final" / f"{name}.mp4").resolve()
@@ -90,7 +95,7 @@ def stitch_episode(
                 xfade_continuation(clip, cont, joined, xfade_s=_CONTINUATION_XFADE_S)
                 row["path"] = str(joined)
                 clip = joined
-            if shot.role == "narration":
+            if shot.role == "narration" and not audio.get("replace_clip_audio"):
                 voices = audio.setdefault("voices", {})
                 if shot.id in voices:
                     src = Path(voices[shot.id])

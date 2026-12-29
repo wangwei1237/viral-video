@@ -28,7 +28,7 @@ VISUAL_MILESTONE_STAGES = frozenset(
     {"character", "scene", "prop", "assets", "compile", "animatic", "render", "review", "editing", "delivery"}
 )
 PRODUCTION_ACTIONS = frozenset(
-    {"compile", "select", "render", "stitch", "status", "review", "judge", "adopt", "recover", "resolve-task", "capabilities"}
+    {"sync-preview", "compile", "select", "render", "stitch", "status", "review", "judge", "adopt", "recover", "resolve-task", "capabilities"}
 )
 VIEWER_REFRESH_ACTIONS = frozenset({"compile", "render", "judge", "review", "recover", "resolve-task", "adopt", "stitch"})
 CREATIVE_MODEL_STAGES = frozenset({"creative", "script", "storyboard"})
@@ -537,6 +537,20 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
         return 0
 
     if command == "models":
+        if argv and argv[0] in ("describe", "compare", "match", "audit"):
+            verb = argv[0]
+            ap = argparse.ArgumentParser(prog=f"viral PROJECT models {verb}", allow_abbrev=False)
+            if verb in ("describe", "compare"):
+                ap.add_argument("names", nargs=1 if verb == "describe" else "+")
+                rows = adapters.describe_models(ap.parse_args(argv[1:]).names)
+                result = rows[0] if verb == "describe" else rows
+            else:
+                if verb == "match":
+                    ap.add_argument("--shot", required=True)
+                args = ap.parse_args(argv[1:])
+                result = _run_production_action(ctx, "model-audit", [args.shot] if verb == "match" else [])
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         ap = argparse.ArgumentParser(prog="viral PROJECT models")
         ap.add_argument("--provider", default=None, help="Filter by vendor: bailian, volc_ark (arkcli), minimax (mmx), openai")
         ap.add_argument("--modality", default=None, help="Filter by capability: video, image, edit, speech, review, text, creative, script, storyboard, asr, search")

@@ -24,20 +24,34 @@ def probe_duration(path: Path | str) -> float:
 
 
 def probe_video(path: Path | str) -> dict:
-    """Probe primary video stream dimensions, duration, and audio presence."""
+    """Probe primary video stream dimensions, duration, audio presence, and A/V duration drift."""
     raw = sp.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)], text=True)
     streams = json.loads(raw)["streams"]
     v = next((s for s in streams if s.get("codec_type") == "video"), None)
     if not v:
         raise ValueError(f"No video stream: {path}")
-    dur = float(v.get("duration") or 0) or probe_duration(path)
+    dur = float(v["duration"]) if v.get("duration") not in (None, "", "N/A") else probe_duration(path)
     if dur <= 0:
         raise ValueError("Empty video")
+    a = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    has_audio = a is not None
+    def number(stream, key):
+        value = (stream or {}).get(key)
+        return float(value) if value not in (None, "", "N/A") else None
+
+    a_dur = number(a, "duration")
+    v_dur = number(v, "duration")
+    a_start, v_start = number(a, "start_time"), number(v, "start_time")
+    pts_delta = abs(a_start - v_start) if None not in (a_start, v_start) else None
+    av_drift_s = round(abs(v_dur - a_dur), 6) if a_dur and v_dur else None
     return dict(
         width=int(v["width"]),
         height=int(v["height"]),
         duration=dur,
-        audio=any(s.get("codec_type") == "audio" for s in streams),
+        audio=has_audio,
+        audio_duration=a_dur,
+        av_start_delta_s=pts_delta,
+        av_drift_s=av_drift_s,
     )
 
 

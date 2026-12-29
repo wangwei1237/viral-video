@@ -5,6 +5,9 @@ reaching directly into `adapters.providers.*` or `adapters.models.*`.
 """
 from viral_video.adapters.router import (
     catalog,
+    describe_models,
+    evidence_registry,
+    video_decision,
     collect_remote,
     describe_stage_route,
     discover_models,
@@ -30,6 +33,9 @@ from viral_video.adapters.router import (
 
 __all__ = [
     "catalog",
+    "describe_models",
+    "evidence_registry",
+    "video_decision",
     "collect_remote",
     "describe_stage_route",
     "discover_models",

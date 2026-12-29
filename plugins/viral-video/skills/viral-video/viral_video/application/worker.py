@@ -57,7 +57,7 @@ def main() -> None:
         raise ValueError("Chain input mismatch")
 
     media = list(p["media"])
-    voice = adapters.prepare_voices(name, ep, sid, p["entries"], p["audios"], media)
+    voice = adapters.prepare_voices(name, ep, sid, p["entries"], p["audios"], media, sync_audio=p.get("sync_audio"))
     extra = {k: p[k] for k in ("ratio", "resolution", "seed", "negative_prompt") if p.get(k) is not None}
     extra["model"] = p["model_id"]
     if frame:

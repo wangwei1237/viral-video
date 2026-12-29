@@ -1,6 +1,8 @@
 """Evidence-bound quality gates (pure Tier-2 quality engine; zero upward CLI or adapter imports)."""
 from __future__ import annotations
 
+from viral_video.domain import sync as av
+
 import hashlib
 import json
 import os
@@ -13,11 +15,11 @@ from viral_video.core.context import ProductionContext
 from viral_video.core.settings import SKILL_ROOT
 from viral_video.domain.plan import plan_hash
 from viral_video.domain.style import resolve
-from viral_video.probing.media import probe_video
+from viral_video.probing.media import probe_duration, probe_video
 from viral_video.quality import approval
 from viral_video.quality.asset_check import check_project
 from viral_video.quality.verify import verify_delivery_mp4
-from viral_video.storage import ledger
+from viral_video.storage import ledger, sync_store
 from viral_video.storage.registry import lock, project_inputs, read, sha, write
 
 LIMIT = 2
@@ -94,10 +96,21 @@ def criteria(ctx: ProductionContext, stage: str) -> dict[str, str]:
     rules_cfg = _rules()
     camera_cfg = rules_cfg.get("camera") or {}
     rules = {"stage": rules_cfg["stages"][stage]}
+    sound = stage in ("voice", "sound", "storyboard", "compile", "review", "editing", "quality")
+    if sound:
+        rules["audio_sync"] = "按阶段说明正式声源、时间点、口型与节拍、角色音色口音及跨镜连续性，不适用项说明原因"
+    selection = stage in ("storyboard", "compile", "render", "review", "quality")
+    if selection:
+        rules["model_choice"] = "说明镜号、硬约束与偏好、模型 ID 和通道、未验证项及实物证据。纯本地镜头说明素材与处理方式"
     for m in [p["primary"], *p["secondary"]]:
         mode_rule = _mode_rule(m)
         base_rule = str(mode_rule["default"]).rstrip("。")
         rules["mode." + m] = base_rule
+        if selection:
+            rules["mode." + m] += "。选模：" + mode_rule["model_choice"]
+        if sound:
+            scope = "主模式" if m == p["primary"] else "仅辅助段落"
+            rules["mode." + m] += f"。{scope}声音：" + mode_rule["audio_sync"]
         if stage in camera_cfg:
             scope = "主模式" if m == p["primary"] else "仅辅助段落"
             rules["mode." + m] += f"。{scope}按当前阶段核对适用项：{str(mode_rule['camera']).rstrip('。')}"
@@ -227,6 +240,23 @@ def implicit(ctx: ProductionContext, stage: str) -> list[Path]:
             for group in ("cast", "movie-set", "props"):
                 if (folder / group).is_dir():
                     files.extend(sorted(x.resolve() for x in (folder / group).rglob("*") if x.is_file() and not x.name.startswith(".")))
+    if stage in ("compile", "review", "editing"):
+        for shot in read(ep / "storyboard.json", {}).get("shots", []):
+            if not shot.get("audio_sync"):
+                continue
+            if stage == "compile":
+                try:
+                    path = sync_store.resolve_slice(ep, shot["audio_sync"])
+                except ValueError:
+                    continue
+                files.extend(p for p in (path, path.parent / "sync_plan.json") if p.is_file())
+                mix = {**read(ep / "audio_plan.json", {}), **read(ep / "mix_plan.json", {})}
+                master = Path(mix.get("bgm") or "")
+                if master.is_file():
+                    files.append(master.resolve())
+            if stage == "review":
+                files.extend(p for ext in ("mp4", "json", "assessment.json")
+                             if (p := ep / "sync_reports" / (shot["id"] + "." + ext)).is_file())
     if stage == "review":
         for name in ("shot_registry.json", "shots_state.json"):
             if (ep / name).is_file():
@@ -313,6 +343,27 @@ def photo_sequence_warnings(rows, registry):
         seconds += duration
         previous = method
     return notes
+
+
+def _sync_review_issues(ep: Path, shot: dict[str, Any], video: str | Path) -> list[str]:
+    sid = str(shot["id"])
+    folder = ep / "sync_reports"
+    preview = folder / f"{sid}.mp4"
+    report = folder / f"{sid}.json"
+    assessment = folder / f"{sid}.assessment.json"
+    if not report.is_file() or not preview.is_file():
+        return [f"{sid}: run sync-preview {sid}"]
+    report_data = read(report, {})
+    assessment_data = read(assessment) if assessment.is_file() else None
+    return av.validate_sync_assessment(
+        sid,
+        shot.get("sync"),
+        report_data,
+        assessment_data,
+        video_sha256=sha(video),
+        preview_sha256=sha(preview),
+        slice_sha256=sha(sync_store.resolve_slice(ep, str(shot["audio_sync"]))),
+    )
 
 
 def checks(
@@ -408,6 +459,20 @@ def checks(
             issues.extend(data["issues"] or ["Continuity rejected"])
         if data["status"] not in ("PASS", "PENDING", "REWORK"):
             raise ValueError("Invalid continuity report")
+        # Audio-sync & continuous-soundtrack consistency checks
+        sb_data = read(ep / "storyboard.json", {})
+        mix_data = {**read(ep / "audio_plan.json", {}), **read(ep / "mix_plan.json", {})}
+        sync_store.verify_sync_plan(ep, sb_data["shots"], mix_data)
+        for sh in sb_data["shots"]:
+            sync_store.load_voice_profile(proj, sh)
+            if sh.get("audio_sync"):
+                path = sync_store.resolve_slice(ep, sh["audio_sync"])
+                if abs(probe_duration(path) - float(sh["duration"])) > 1 / av.FPS:
+                    issues.append(f"{sh['id']}: driving audio duration differs by over one frame")
+                if not sh.get("sync") or sh["sync"].get("precision") == "reference":
+                    warnings.append(f"{sh['id']}: reference only, verify actual synchronization manually")
+            elif mix_data.get("replace_clip_audio") and not sh.get("sync"):
+                warnings.append(f"{sh['id']}: specify sync type or explain why no driving slice is needed")
         if route_resolver_fn is not None:
             for cap in ("video", "image", "edit", "speech", "continuity"):
                 r_info = route_resolver_fn(cap)
@@ -423,6 +488,11 @@ def checks(
             raise ValueError("Missing shot status provider for inspection")
         shot_rows = shot_rows_fn(ctx)
         if stage == "review":
+            winners = {r["id"]: r for r in shot_rows}
+            for shot in read(ep / "storyboard.json", {}).get("shots", []):
+                row = winners.get(shot["id"], {})
+                if shot.get("audio_sync") and row.get("status") == "ACCEPT":
+                    issues.extend(_sync_review_issues(ep, shot, row["path"]))
             warnings.extend(photo_sequence_warnings(shot_rows, ledger.artifacts(ep / "shot_registry.json")))
         targets = [r["id"] for r in shot_rows if r["method"] == "video" and r["status"] != "ACCEPT"]
         if stage == "animatic" and targets and not approval.ready(ep, targets):
@@ -458,14 +528,32 @@ def checks(
                     issues.append("Check speech cue " + str(seg.get("id")))
 
     if stage in ("editing", "quality"):
+        shots = read(ep / "storyboard.json", {}).get("shots", [])
+        mix = {**read(ep / "audio_plan.json", {}), **read(ep / "mix_plan.json", {})}
+        expected = sync_store.verify_sync_plan(ep, shots, mix)
+        if expected and stage == "editing":
+            for master in [x for x in files if x.suffix.lower() in SHARED_EXTS]:
+                sidecar = master.with_suffix(".shots.json")
+                av.check_clock(expected, read(sidecar))
+                files.append(sidecar)
         if not any(f.suffix.lower() in SHARED_EXTS for f in files):
             issues.append("Supply the current video master")
         else:
             for f in files:
                 if f.suffix.lower() in SHARED_EXTS:
                     meta = probe_video(f)
+                    if expected and abs(meta["duration"] * av.FPS - max(x["end_frame"] for x in expected.values())) > 1.0001:
+                        issues.append(f"Duration differs from sync clock: {f.name}")
                     if not meta["audio"]:
                         issues.append("Missing master audio stream")
+                    elif meta["av_drift_s"] is None or meta["av_start_delta_s"] is None:
+                        issues.append(f"UNKNOWN stream timing: {f.name}")
+                    elif meta["av_start_delta_s"] > 1 / av.FPS:
+                        issues.append(f"Start PTS mismatch: {f.name}")
+                    elif meta["av_drift_s"] > 0.08:
+                        issues.append(
+                            f"Master A/V duration drift ({meta['av_drift_s']:.3f}s > 0.08s) in {f.name}; re-stitch with aligned A/V streams"
+                        )
 
     if stage == "subtitle" and resolve(read(plan))["subtitle"]["renderer"] != "none":
         cues = next((f for f in files if f.name == "speech.srt"), Path("speech.srt")).resolve()

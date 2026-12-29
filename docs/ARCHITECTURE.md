@@ -1,6 +1,6 @@
 # `viral-video` 4.0 系统架构全景图
 
-> **适用版本**：`viral-video 4.0.7`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
+> **适用版本**：`viral-video 4.0.8`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
 > **架构定位**：零第三方 Python 依赖（仅标准库 + Pillow）、严格五层单向树状分层、支持多 Agent 原生插件分发与离线全链路审片的端到端短视频生产引擎。
 
 ---
@@ -110,12 +110,12 @@ flowchart TD
 
     subgraph T3["Tier 3 · 基础设施与外部适配层 (同层零互调)"]
         AD["adapters/ - 唯一门面 router.py (Adapter -> Provider -> Model)"]
-        ST["storage/ - database.py · ledger.py · registry.py"]
+        ST["storage/ - database.py · ledger.py · registry.py · sync_store.py"]
         PB["probing/ - media.py (FFprobe/Pillow 无状态媒体核验)"]
     end
 
     subgraph T4["Tier 4 · 纯净内核与契约叶层 (零向上依赖)"]
-        DM["domain/ - plan.py · style.py · storyboard.py · render_graph.py"]
+        DM["domain/ - plan.py · style.py · storyboard.py · render_graph.py · sync.py"]
         PT["ports/ - contracts.py (ServiceRequest / VideoProvider / RemoteTask)"]
         CO["core/ - context.py · settings.py · env.py · version.py"]
     end
@@ -196,7 +196,7 @@ flowchart TD
     end
 
     subgraph S33["Sub-tier 3.3 · Declarative Model Profile (纯数据叶层, 零 I/O 零网络)"]
-        CAT["models/catalog.py - ModelProfile 规格目录、provider:model 限定名与别名解析"]
+        CAT["models/catalog.py + evidence.py - ModelProfile/ModelLimits 单一规格真源、别名解析与纯内存证据校验"]
     end
 
     UPPER --> FACADE
@@ -237,9 +237,25 @@ flowchart TD
 
 ### 内置模型路由映射与实时 CLI 发现
 
-每个内置画像在 `models/catalog.py` 中预置经各厂商 CLI 实测验证的**最新 2 个模型版本（`default_model` + `candidates`）**，同时支持在运行时通过 `scripts/viral <P> models [--live]` 调用各 Provider 的 `discover_models()` 实时查询厂商最新模型目录供 Agent 自主选型：
+[逐镜选模](../plugins/viral-video/skills/viral-video/references/models/selection.md)由 Agent 主导。[核查表](../plugins/viral-video/skills/viral-video/references/models/catalog.md)区分接口、资料依据和待验证效果。候选列表不是实时排名。
 
-| 能力阶段 | 默认路由 / 候选画像 | Top-2 代表版本示例 | 底层 Provider & 通道 | 关键能力约束 |
+```mermaid
+flowchart LR
+    A[Agent 定义硬约束与偏好] --> B[编译器解析镜头和实际参考]
+    B --> C[models audit / match]
+    D[catalog.py 接口、限额与路由] --> C
+    E[evidence.json 实证状态与出处] --> C
+    C --> F{Agent 复核条件和风险}
+    F -->|需调整| A
+    F -->|选定| G[estimate 冻结请求]
+    G --> H[Agent 授权 render]
+    H --> I[审片与实际调用核对]
+    I -->|返工由 Agent 决定| A
+```
+
+describe 和 compare 离线检查型号。audit 和 match 复用编译器与路由的硬条件检查，不生成、不执行外部模型。preferences 只用于比较。estimate 记录最近一批选型，历史调用以分集日志和账本为准。
+
+| 能力阶段 | 默认路由 / 候选画像 | 候选版本示例 | 底层 Provider & 通道 | 关键能力约束 |
 |---|---|---|---|---|
 | **视频生成 (`video`)** | `bailian:happywan` (`2–45s`) / `bailian:happywan_prime` (`4K`) / `bailian:wan30` (`2–30s`) / `bailian:wan27` (`2–15s`) / `arkcli:video` (`seedance26`, `4–30s`, `4K`) / `arkcli:video_fast` (`seedance26_fast`, `1080P`) / `seedance25` (`4–30s`, `4K`) / `seedance25_fast` (`720P`) / `volc_ark:seedance2` / `mmx:h3` (`4–15s`, `2K`) / `mmx:hailuo` / 自定义 `command` | `happywan` & `happywan-prime` · `wan3.0-video` & `wan3.0-video-prime` · `doubao-seedance-2-6-261215` & `2-5-260628` · `MiniMax-H3` & `MiniMax-Hailuo-2.3` | `bl_cli` / `dashscope_http` / `ark_cli` / `ark_http` / `mmx_cli` / `subprocess` | 按 `features`（`first_frame`/`last_frame`/`audio_ref`/`audio_only_ref`/`video_ref`/`local_video`/`remote`/`video_edit`/`video_extend`/`draft`）、画幅、分辨率与时长区间自动过滤 |
 | **图像生成与修图 (`image`/`edit`)** | 默认 `openai:image`（可选 `bailian:image` / `arkcli:image` / `mmx:image`） | `gpt-image-2.6-sunburst` & `2.5-sunburst` · `qwen-image-3.0` & `2.1-pro` · `doubao-seedream-5-5-261028` & `5-0-pro` · `MiniMax-H3-Image` & `image-01` | `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 调用前后文件快照比对 + Pillow 物理图像校验（`bl` 默认强制 `--watermark false`） |
