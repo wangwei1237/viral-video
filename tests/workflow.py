@@ -137,6 +137,12 @@ sys.exit(1)
     assert sha(state) == original
     assert "Local shot" in cli("render", "--shot", one, fail=True)
 
+    ready("storyboard")
+    ticket = json.loads(cli("finish", "storyboard", src))
+    assert ticket["status"] == "PENDING" and "camera" in ticket["criteria"]
+    evidence = {k: "Checked fixture " + k for k in ticket["criteria"] if k != "camera"}
+    write(ep / "missing-camera.json", dict(id=ticket["id"], verdict="PASS", evidence=evidence))
+    assert "evidence" in cli("assess", "storyboard", ep / "missing-camera.json", fail=True)
     ready()
     assert json.loads(cli("render", "--failed-only"))["targets"] == []
     cli("render", fail=True)

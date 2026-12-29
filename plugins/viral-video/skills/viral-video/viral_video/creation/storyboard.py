@@ -21,6 +21,16 @@ from viral_video.domain.storyboard import Shot, Storyboard
 _DAY_KEYWORDS = ("白天", "阳光", "日光", "晴天", "日照", "午后", "上午", "下午", "daylight")
 _NIGHT_KEYWORDS = ("夜晚", "夜色", "深夜", "黑夜", "月光", "凌晨", "夜市", "霓虹")
 _PANEL_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+_FORCED_GLOBAL_MOTION_RE = re.compile(
+    r"(?:全程|全片|每镜|所有镜头|always|every\s+shot)[^\n。；;，,]{0,6}"
+    r"(?:推进|缓推|慢推|推镜|拉远|拉镜|摇镜|甩镜|环绕|跟拍|横移|升降|变焦|dolly|orbit|pan|tilt|whip|zoom)",
+    re.IGNORECASE,
+)
+_ANIMATIC_MOTION_RE = re.compile(
+    r"(?:缓推|慢推|快推|推镜|拉镜|摇镜|甩镜|环绕镜头|环绕拍摄|镜头推进|镜头拉远|镜头横移|镜头抬升|跟拍镜头|滑动变焦|镜头转焦"
+    r"|\bdolly\s+(?:in|out|zoom)\b|\bwhip\s+pan\b|\brack\s+focus\b|\bcamera\s+(?:pans?|tilts?|orbits?|tracks?|dollies|zooms?)\b|\bzoom\s+(?:in|out)\b)",
+    re.IGNORECASE,
+)
 
 
 def _safe_load_json(p: Path) -> dict | None:
@@ -135,6 +145,23 @@ def lint_against_manifests(sb: Storyboard, ep_dir: Path) -> list[str]:
             examples = ", ".join(f"{sid}={t}" for sid, t in shot_tods[:4])
             warns.append(f"scene {sc.id}: mixed time-of-day across shots ({examples})")
 
+    camera_lang = str(_read_lore_front(ep_dir).get("camera_language") or "").strip()
+    if camera_lang and _FORCED_GLOBAL_MOTION_RE.search(camera_lang):
+        warns.append(
+            "lore.md camera_language prescribes a uniform camera motion across all shots; "
+            "keep camera_language to framing/lens principles and put specific moves in each shot prompt"
+        )
+
+    for shot in sb.shots:
+        ap = (shot.animatic_prompt or "").strip()
+        if ap:
+            hit = _ANIMATIC_MOTION_RE.search(ap)
+            if hit:
+                warns.append(
+                    f"{shot.id}: animatic_prompt describes camera motion ({hit.group(0)!r}); "
+                    "describe a single static moment for storyboard frame generation"
+                )
+
     return warns
 
 
@@ -200,7 +227,9 @@ def build_continuity_prompt(sb: Storyboard, ep_dir: Path) -> str:
         "2. 同一场景内地点矛盾（如一个镜头在办公室，下一个突然在户外但没有转场说明）\n"
         "3. 角色行为逻辑矛盾（如角色已离开但下一个镜头又出现）\n"
         "4. 动作连贯性问题（如前一个镜头角色站着，下一个镜头突然坐着，且是链式续接）\n"
-        "5. 台词内容与场景设定冲突\n\n"
+        "5. 台词内容与场景设定冲突\n"
+        "6. 180度空间轴线与视线/屏幕方向矛盾（如双人对话反打错侧、无过渡越轴、递物或运动方向反转）\n"
+        "7. 机位运镜或尾帧续接不当（如换机位反打或旁白镜开启 use_prev_last_frame_as_first、起落幅与下镜冲突，或全片 camera_language 与单镜运动指令打架）\n\n"
     )
     prompt += "完整场景和角色引用 " + json.dumps([s.model_dump() for s in sb.scenes], ensure_ascii=False) + "\n"
     if lore_text:

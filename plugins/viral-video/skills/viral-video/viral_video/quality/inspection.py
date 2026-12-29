@@ -96,12 +96,12 @@ def _rules() -> dict[str, Any]:
     return read(SKILL_ROOT / "config/quality.json")
 
 
-def _mode_rule(mode_name: str) -> str:
+def _mode_rule(mode_name: str) -> dict[str, Any]:
     pack = SKILL_ROOT / "modes" / mode_name / "quality.json"
     if pack.is_file():
         data = read(pack, {})
-        if isinstance(data, dict) and data.get("default"):
-            return str(data["default"])
+        if isinstance(data, dict) and data.get("default") and data.get("camera"):
+            return data
     raise ValueError(f"Missing mode quality rule: modes/{mode_name}/quality.json")
 
 
@@ -109,9 +109,17 @@ def criteria(ctx: ProductionContext, stage: str) -> dict[str, str]:
     p = read(ctx.plan_path)
     style = resolve(p)
     rules_cfg = _rules()
+    camera_cfg = rules_cfg.get("camera") or {}
     rules = {"stage": rules_cfg["stages"][stage]}
     for m in [p["primary"], *p["secondary"]]:
-        rules["mode." + m] = _mode_rule(m)
+        mode_rule = _mode_rule(m)
+        base_rule = str(mode_rule["default"]).rstrip("。")
+        rules["mode." + m] = base_rule
+        if stage in camera_cfg:
+            scope = "主模式" if m == p["primary"] else "仅辅助段落"
+            rules["mode." + m] += f"。{scope}按当前阶段核对适用项：{str(mode_rule['camera']).rstrip('。')}"
+    if stage in camera_cfg:
+        rules["camera"] = camera_cfg[stage]
     pack = read(SKILL_ROOT / "styles" / style["id"] / "quality.json", {})
     rules["style." + style["id"]] = pack.get(
         stage, pack.get("default") or p.get("style_brief") or "按选题检查视听风格和主体一致性"

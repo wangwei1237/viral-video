@@ -573,6 +573,21 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
 
     # 7. Six-axis review modality adapter delegated cleanly through BOTH BailianProvider (omni) and VolcArkProvider (arkcli_review)
     assert review._RUBRIC.is_file()
+    (root / "storyboard.json").write_text(
+        json.dumps(
+            {
+                "shots": [
+                    {
+                        "id": "S01-001",
+                        "narrative_purpose": "Hold on desk to reveal hesitation before answering",
+                        "shot_group_role": "反应",
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     for prof_key, mod, finder, wrap in [
         ("omni", bailian, "find_bl_binary", lambda payload: payload),
         ("arkcli_review", volc_ark, "find_arkcli_binary", lambda payload: json.dumps({"content": payload})),
@@ -584,7 +599,7 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
             response = wrap(json.dumps(dict(breakdown=axes, critique="test")))
             with (
                 patch.object(mod, finder, return_value="/usr/bin/mock"),
-                patch.object(mod.subprocess, "run", return_value=sp.CompletedProcess(["cli"], 0, response, "")),
+                patch.object(mod.subprocess, "run", return_value=sp.CompletedProcess(["cli"], 0, response, "")) as sub_run,
             ):
                 result = review.score_clip(
                     prof,
@@ -597,5 +612,7 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
                     duration=4,
                 )
                 assert result["verdict"] == expected, (prof_key, result)
+                joined_cmd = " ".join(map(str, sub_run.call_args.args[0]))
+                assert "Hold on desk to reveal hesitation before answering" in joined_cmd and "反应" in joined_cmd, joined_cmd
 
     print("PASS Adapter -> Provider -> Model 3-tier contracts (Bailian, VolcArk HTTP/arkcli, MiniMax mmx, OpenAI), telemetry, aliases, and 6-axis review")

@@ -1,6 +1,6 @@
 # `viral-video` 4.0 系统架构全景图
 
-> **适用版本**：`viral-video 4.0.5`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
+> **适用版本**：`viral-video 4.0.6`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
 > **架构定位**：零第三方 Python 依赖（仅标准库 + Pillow）、严格五层单向树状分层、支持多 Agent 原生插件分发与离线全链路审片的端到端短视频生产引擎。
 
 ---
@@ -27,7 +27,7 @@ flowchart LR
     end
 
     subgraph Core["viral-video 4.0 运行时 (唯一入口 scripts/viral)"]
-        SKILL["SKILL.md + 6 个模式包 (modes/) + 风格包 (styles/) + 工艺规范 (references/)"]
+        SKILL["SKILL.md + 6 个模式包 (modes/*/MODE.md, CAMERA.md, workflow.json, quality.json) + 风格包 (styles/) + 工艺与摄影规范 (references/craft/camera/)"]
         KERNEL["viral_video 五层单向树内核"]
     end
 

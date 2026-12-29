@@ -210,13 +210,30 @@ def check_static_architecture() -> None:
     expected_modes = {"drama", "cinematic", "commercial", "documentary", "educational", "atmospheric"}
     actual_modes = {p.name for p in (V / "modes").iterdir() if p.is_dir()}
     assert actual_modes == expected_modes, f"Missing mode packs: {expected_modes - actual_modes}"
+    expected_camera_stages = {"storyboard", "compile", "animatic", "review", "editing", "quality"}
+    assert set((quality_cfg.get("camera") or {}).keys()) == expected_camera_stages, "Unexpected camera criteria stages"
     for mode_name in expected_modes:
-        for fname in ("MODE.md", "workflow.json", "quality.json"):
+        for fname in ("MODE.md", "CAMERA.md", "workflow.json", "quality.json"):
             assert (V / "modes" / mode_name / fname).is_file(), f"Missing modes/{mode_name}/{fname}"
+        mq = json.loads((V / "modes" / mode_name / "quality.json").read_text(encoding="utf-8"))
+        assert mq.get("default") and mq.get("camera"), f"Missing default/camera rule in modes/{mode_name}/quality.json"
     for fname in ("STYLE.md", "style.json", "quality.json", "audio.md", "typography.md"):
         assert (V / "styles/y2k-tv-commercial" / fname).is_file(), f"Missing y2k style file {fname}"
     for craft in ("screenwriting.md", "art_direction.md", "cinematography.md", "review_rubric.md"):
         assert (V / "references/craft" / craft).is_file(), f"Missing references/craft/{craft}"
+    for cam_doc in (
+        "README.md",
+        "shot_language.md",
+        "camera_movement.md",
+        "composition.md",
+        "optics_focus.md",
+        "blocking.md",
+        "shot_sequence.md",
+        "prompt_patterns.md",
+        "motion_quality.md",
+        "examples.md",
+    ):
+        assert (V / "references/craft/camera" / cam_doc).is_file(), f"Missing references/craft/camera/{cam_doc}"
 
     # 9. Full-skill zero legacy/dead string hygiene across ALL .py, .md, .json, .sh files (including NOTICE.md)
     legacy_re = re.compile(

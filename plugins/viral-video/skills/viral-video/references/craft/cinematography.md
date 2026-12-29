@@ -2,6 +2,8 @@
 
 本文仅定义导演阐述 `direction.json`、分场分镜 `scenes/scene-NN.json` 的严格数据结构与视听调度规则，不含命令行调用。
 
+分镜前使用[摄影决策入口](camera/README.md)和本模式 CAMERA.md，先排[镜头组](camera/shot_sequence.md)，再写[提示词](camera/prompt_patterns.md)。可对照[完整镜头表](camera/examples.md)。逐镜以 narrative_purpose 说明信息变化，animatic_prompt 只写静态构图，prompt 明示主体动作、机位是否移动与落点。全片规则不得与单镜指令冲突。
+
 ## 一、导演视听阐述（`episode-NNN/direction.json`）
 
 每集在分镜前建立一份 `direction.json`，离线审片页 `viewer.html` 直接读取以下四个顶层字段：

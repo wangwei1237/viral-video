@@ -24,9 +24,17 @@ with tempfile.TemporaryDirectory() as folder:
         put(plan,dict(data,primary=mode,secondary=[]))
         policy=get('criteria')
         assert all('mode.'+mode in row and 'style.y2k-tv-commercial' in row for row in policy.values())
+        camera_stages={'storyboard','compile','animatic','review','editing','quality'}
+        assert {k for k,v in policy.items() if 'camera' in v} == camera_stages
+        pack=V/'modes'/mode
+        focus=json.loads((pack/'quality.json').read_text())['camera']
+        assert (pack/'CAMERA.md').is_file() and 'CAMERA.md' in (pack/'MODE.md').read_text()
+        assert all(focus in policy[k]['mode.'+mode] for k in camera_stages)
         criteria.update(policy)
     assert len(criteria)==22
     put(plan,data)
+    mixed=get('criteria')['storyboard']
+    assert '仅辅助段落' in mixed['mode.cinematic'] and '主模式' in mixed['mode.drama']
     ticket=get('finish','creative',plan)
     assert ticket['status']=='PENDING' and 'mode.cinematic' in ticket['criteria']
     assert get('resume')['stages']['script']['status']=='BLOCKED'
@@ -74,11 +82,17 @@ else:
     assert get('resume')['stages']['scene']['status']=='BLOCKED'
     scene=ep/'scenes/scene-01.json'
     scene.parent.mkdir()
-    put(scene,dict(scene=dict(id='S01',name='Sky',description='fixture'),shots=[dict(id='S01-001',scene='S01',kind='t2v',duration=3,prompt='Blue sky '*50+'END_OF_LONG_PROMPT',use_prev_last_frame_as_first=False)]))
+    (project/'lore.md').write_text('---\ncamera_language: 全程推进环绕拍摄\n---\n',encoding='utf-8')
+    put(scene,dict(scene=dict(id='S01',name='Sky',description='fixture'),shots=[dict(id='S01-001',scene='S01',kind='t2v',duration=3,animatic_prompt='中景缓推蓝天',prompt='Blue sky '*50+'END_OF_LONG_PROMPT',use_prev_last_frame_as_first=False)]))
     scene.with_suffix('.md').write_text('sky')
     put(ep/'production_plan.json',dict(services=dict(continuity='local')))
     call('compile')
-    assert json.loads((ep/'continuity.json').read_text())['status']=='REWORK'
+    cont_prompt=(ep/'continuity_prompt.txt').read_text(encoding='utf-8')
+    assert '180度空间轴线' in cont_prompt and 'use_prev_last_frame_as_first' in cont_prompt
+    cont_data=json.loads((ep/'continuity.json').read_text())
+    assert cont_data['status']=='REWORK'
+    assert any('camera_language' in w for w in cont_data['warnings'])
+    assert any('animatic_prompt' in w for w in cont_data['warnings'])
     (base/'offline').touch()
     call('compile')
     assert json.loads((ep/'continuity.json').read_text())['status']=='ERROR'

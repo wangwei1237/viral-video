@@ -26,6 +26,7 @@ You MUST output a single JSON object with **exactly** these fields. No prose bef
 ## Six Scoring Axes (0–10 each)
 
 ### 1. `logic` (action / cut / camera vs shot intent)
+- Compare opening and closing composition, focus target, screen direction and movement trigger with the stated intent. A deliberate hold can succeed through blocking, light, sound or a reaction. Flag unrequested reframing that hides the decisive action. Judge only evidence present in this clip.
 - **10**: Action, framing, and camera movement match the shot prompt and `narrative_purpose`; held props and spatial layout stay consistent.
 - **7–9**: Mostly matches; one minor beat is slightly rushed or understated.
 - **4–6**: Noticeable disconnect between prompt action/camera and rendered motion, or unwanted burned-in text/watermarks appear.
@@ -38,6 +39,7 @@ You MUST output a single JSON object with **exactly** these fields. No prose bef
 - **0–3**: Severe anatomical breakdown, merged bodies, or faceless/twisted figures.
 
 ### 3. `physics` (gravity / collision / cloth / fluid / motion)
+- Inspect continuous playback for periodic snap-back, drifting geometry, focus hunting and unintended speed jumps. Distinguish motivated handheld movement from repeated jitter. Timestamp visible failures in critique; do not infer smoothness from isolated stills.
 - **10**: Natural momentum, contact, hair/cloth movement, and object interactions.
 - **7–9**: Minor isolated artifact (brief strand clip or slight hover).
 - **4–6**: Repeated physics glitches (sliding feet, clipping props, frozen unnatural motion).

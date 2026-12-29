@@ -8,7 +8,7 @@
 
 - `title`：项目标题。
 - `mood_anchor`：一句话视觉基调锚点（控制在 60 字以内，编译镜头提示词时自动注入每镜 `Style` 行，确保全片影调一致）。
-- `visual_style` / `camera_language` / `palette`：整体美术风格、摄影机语言与主色调。
+- `visual_style` / `camera_language` / `palette`：整体美术风格、摄影机语言与主色调。摄影语言只写全片原则，如“平视观察，重要操作保留双手”。在场景稿标明触发动作、下一条可见信息和反应时机，供[镜组设计](camera/shot_sequence.md)使用。
 - `forbidden`：全片严禁出现的视觉元素或违禁意象。
 
 ## 二、分场剧本文件（`episode-NNN/scenes/scene-NN.md`）

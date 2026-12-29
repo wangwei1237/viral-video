@@ -26,6 +26,10 @@
 5. `PASS` 必须有真实证据且没有未解决的 `fixes`。`REWORK` 时依据 `issues` 或 `decision.fixes` 回到问题源头，只改问题镜头和受影响的衔接处，保留已验收镜头；再次执行 `finish` 和 `assess`。若修改的是上游源文件，先 `resume`，从最早失效阶段恢复。`ERROR` 表示审查未完成，排除工具或配置故障后重试（不重置返工计数）。每个阶段最多自动返工两轮，触发 `ESCALATED` 时停止自动重试，保留候选并报告具体未解决项，不得放宽门槛或绕过预算。
 6. 用 `history STAGE` 查看历史，`audit` 查看全片结果。仅当 `audit` 的 `accepted` 为 `true` 且已复核全部交付物，才报告整片验收通过。
 
+## 摄影证据
+
+storyboard、compile、animatic、review、editing、quality 的 `criteria` 增加独立的 `camera` 键。逐项按[摄影验收](craft/camera/motion_quality.md)取证，在 `evidence.camera` 记录该阶段的具体观察，在 `mode.<模式>` 证据中说明模式要求；辅助模式只评价指定段落。不适用时写明原因和替代依据。原六维评分与否决规则不变，单镜评分不代替镜组复核。技术检测通过不能替代审美判断。
+
 ## 关键阶段要求
 
 - `storyboard` 提交场景源文件，`compile` 提交编译后的 `storyboard.json`（同时内置运行三库与实材来源校验）。发生连续性冲突时修改场景源并重新编译。

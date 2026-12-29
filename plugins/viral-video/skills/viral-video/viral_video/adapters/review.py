@@ -206,13 +206,44 @@ def parse_omni_output(stdout: str) -> dict[str, Any] | None:
     return None
 
 
-def _build_message(*, shot_id: str, characters: list[str], prompt: str, duration: int, thr: float) -> str:
+def _resolve_shot_intent(ep_dir: Path, shot_id: str) -> tuple[str | None, str | None]:
+    sb_path = ep_dir / "storyboard.json"
+    if not sb_path.is_file():
+        return None, None
+    try:
+        sb = json.loads(sb_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None, None
+    for shot in sb.get("shots", []) or []:
+        if isinstance(shot, dict) and shot.get("id") == shot_id:
+            purpose = str(shot.get("narrative_purpose") or "").strip() or None
+            role = str(shot.get("shot_group_role") or "").strip() or None
+            return purpose, role
+    return None, None
+
+
+def _build_message(
+    *,
+    shot_id: str,
+    characters: list[str],
+    prompt: str,
+    duration: int,
+    thr: float,
+    narrative_purpose: str | None = None,
+    shot_group_role: str | None = None,
+) -> str:
     chars = ", ".join(characters) if characters else "no specified characters (cast_match: undeclared characters should not appear)"
+    intent_bits = []
+    if narrative_purpose:
+        intent_bits.append(f"Narrative purpose: {narrative_purpose}.")
+    if shot_group_role:
+        intent_bits.append(f"Shot group role: {shot_group_role}.")
+    intent_prefix = (" " + " ".join(intent_bits)) if intent_bits else ""
     return (
         f"Score this video on 6 axes (0-10). Output strict JSON: "
         f"{{logic, proportion, physics, style, cast_match, dialog_attribution, critique, verdict}}. "
         f"Threshold {thr:g} (six-axis average >= threshold -> ACCEPT, else REJECT). "
-        f"Video duration ~{duration}s. Shot {shot_id}. Expected characters: {chars}. "
+        f"Video duration ~{duration}s. Shot {shot_id}. Expected characters: {chars}.{intent_prefix} "
         f"Shot content and dialog (from storyboard prompt): {prompt}"
     )
 
@@ -227,6 +258,8 @@ def score_clip(
     characters: list[str] | None,
     prompt: str,
     duration: int,
+    narrative_purpose: str | None = None,
+    shot_group_role: str | None = None,
 ) -> dict[str, Any] | None:
     if not review_enabled():
         return None
@@ -267,7 +300,16 @@ def score_clip(
     provider = get_provider(profile.provider)
     model_override = _omni_model_override()
     rubric_text = _RUBRIC.read_text(encoding="utf-8")
-    message = _build_message(shot_id=shot_id, characters=char_list, prompt=prompt, duration=duration, thr=thr)
+    sb_purpose, sb_role = _resolve_shot_intent(ep_dir, shot_id)
+    message = _build_message(
+        shot_id=shot_id,
+        characters=char_list,
+        prompt=prompt,
+        duration=duration,
+        thr=thr,
+        narrative_purpose=narrative_purpose or sb_purpose,
+        shot_group_role=shot_group_role or sb_role,
+    )
     timeout = settings.review_timeout_s()
 
     last_err = ""
