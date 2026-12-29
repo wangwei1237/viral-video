@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # 从选题到成片
 
-**启动或恢复项目时，先读并遵守[架构与控制权](references/architecture.md)，再调用任何脚本。由 Agent 规划、委托、核查实物并验收每一步。**
+**由 Agent 自主规划、显式委托脚本执行、核查实物并验收每一步；脚本只负责单步校验与执行，不接管流程。**
 
 ## 1. 入口分流与全局红线
 
@@ -30,7 +30,7 @@ disable-model-invocation: true
 
 | 阶段 / 场景 | 必读参考文档 |
 |---|---|
-| 启动、恢复与控制权边界 | [架构与控制权](references/architecture.md)、[生产与调度协议](references/operations.md)、[质量门禁协议](references/quality.md) |
+| 核对控制权边界、异常恢复或门禁细则 | [架构与控制权](references/architecture.md)、[生产与调度协议](references/operations.md)、[质量门禁协议](references/quality.md) |
 | 模型选型、换模或外部写作模型 | [模型架构与自主选型](references/providers.md) |
 | 选定主/辅模式与风格包 | `modes/<primary>/MODE.md`、`modes/<primary>/CAMERA.md`、`config/style_registry.json`、`styles/<style_id>/STYLE.md` |
 | 实材 vs AI 决策与本地媒体处理 | [真实素材与 AI 决策指南](references/media_sourcing.md) |
