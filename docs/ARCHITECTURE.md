@@ -1,9 +1,45 @@
-# `viral-video` 4.0 系统架构全景图
+# viral-video 4.0.8 系统架构
 
-> **适用版本**：`viral-video 4.0.8`（`COMPILER_VERSION = "storyboard-4.0"`，`SCHEMA_VERSION = 400`）\
-> **架构定位**：零第三方 Python 依赖（仅标准库 + Pillow）、严格五层单向树状分层、支持多 Agent 原生插件分发与离线全链路审片的端到端短视频生产引擎。
+**用户给出选题与限制，宿主 Agent 负责导演和验收。** Agent 按主模式的依赖图选择工作，把一次检查或一个限定批次交给 `scripts/viral`。命令返回后，Agent 看画面、听声音、核对证据，决定继续、返工或停止。Python 不遍历就绪阶段，也不自行换模重投。
 
----
+[打开离线工作流全景与子图](workflow.html) · [Skill 入口](../plugins/viral-video/skills/viral-video/SKILL.md) · [控制权约定](../plugins/viral-video/skills/viral-video/references/architecture.md) · [操作手册](../plugins/viral-video/skills/viral-video/references/operations.md)
+
+## 从选题到双版成片
+
+实线表示工作与产物依赖，虚线表示 Agent 根据结果选择的恢复路径。图中按制作目的分组，六种模式的实际门禁顺序见第 4 节。
+
+```mermaid
+flowchart TD
+    U["选题、素材、预算、指定模型"] --> A{"Agent 判断入口"}
+    A -->|新建| B["check / models → 初始化项目，保存原始要求"]
+    A -->|续作| R["resume / status → 查失效项与原任务"]
+    A -->|仅试跑| T["preview 指定服务 → 返回样片，可能计费"]
+    B --> C["调研与三套创意比较 → 主模式、风格、规格"]
+    C --> D["剧本或视听设计 → 资产、声音与分镜"]
+    D --> E["编译场景 → 校验素材、帧接续与同步 → 静帧预演"]
+    E --> F{"Agent 逐镜选制作路径"}
+    F -->|生成| G["models audit / match → estimate → 核对型号和预算"]
+    G --> H["按 plan_id 提交，独立链并发、尾帧依赖串行"]
+    F -->|实拍| I["截取视频、校验并登记"]
+    F -->|照片| J["构图与运动处理、检查抖动并登记"]
+    H --> K["验收 render → 逐镜审片与正式音轨复核"]
+    I --> K
+    J --> K
+    K --> L{"全部镜头 ACCEPT 且 review 通过？"}
+    L -.->|内容或同步缺陷| D
+    G -.->|能力或预算不符| F
+    H -.->|远程状态未知| R
+    R -.->|先恢复原任务，再定位就绪阶段| A2["Agent 回到受影响节点"]
+    L -->|通过| M["完成模式余项 → stitch 母版 → 时间轴与字幕"]
+    M --> N{"quality 审核母版"}
+    N -.->|混音或字幕问题| M
+    N -->|通过| O["run delivery → 验证双版 → 验收 delivery"]
+    O --> P{"audit.accepted 且实物齐全？"}
+    P -->|是| Q["交付发行版、干净版、封面、文案与报告"]
+    P -.->|否| R
+```
+
+**三张图解决三个问题。** 主模式的 `workflow.json` 决定阶段依赖，镜头的 `render_graph.py` 决定一个批次内部如何并发，第 2 节的模块图约束 Python 导入方向。返工由 Agent 发起，生产依赖图本身保持无环。
 
 ## 1. 系统上下文与多端分发架构（System Context & Distribution）
 
@@ -27,7 +63,7 @@ flowchart LR
     end
 
     subgraph Core["viral-video 4.0 运行时 (唯一入口 scripts/viral)"]
-        SKILL["SKILL.md + 6 个模式包 (modes/*/MODE.md, CAMERA.md, workflow.json, quality.json) + 风格包 (styles/) + 工艺与摄影规范 (references/craft/camera/)"]
+        SKILL["SKILL.md + 6 个模式包 (modes/*/MODE.md, CAMERA.md, AUDIO.md, workflow.json, quality.json) + 风格包 (styles/) + 工艺与摄影规范 (references/craft/camera/)"]
         KERNEL["viral_video 五层单向树内核"]
     end
 
@@ -74,9 +110,9 @@ flowchart LR
 
 ---
 
-## 2. 严格五层单向树状架构（Strict 5-Tier Unidirectional Tree）
+## 2. 五层模块依赖与调用边界
 
-`viral_video` 内核采用严格的五层单向依赖树，所有边界均由 [`tests/architecture.py`](../tests/architecture.py) 通过 **AST 静态分析 + DFS 环检测**自动守护。
+`viral_video` 内核采用五层有向无环依赖图，所有边界均由 [`tests/architecture.py`](../tests/architecture.py) 通过 **AST 静态分析 + DFS 环检测**自动守护。
 
 ```mermaid
 flowchart TD
@@ -108,19 +144,20 @@ flowchart TD
         end
     end
 
-    subgraph T3["Tier 3 · 基础设施与外部适配层 (同层零互调)"]
+    subgraph T3["Tier 3 · 适配器与存储可依赖 probing"]
         AD["adapters/ - 唯一门面 router.py (Adapter -> Provider -> Model)"]
         ST["storage/ - database.py · ledger.py · registry.py · sync_store.py"]
         PB["probing/ - media.py (FFprobe/Pillow 无状态媒体核验)"]
     end
 
-    subgraph T4["Tier 4 · 纯净内核与契约叶层 (零向上依赖)"]
+    subgraph T4["Tier 4 · 领域、契约与基础配置"]
         DM["domain/ - plan.py · style.py · storyboard.py · render_graph.py · sync.py"]
         PT["ports/ - contracts.py (ServiceRequest / VideoProvider / RemoteTask)"]
         CO["core/ - context.py · settings.py · env.py · version.py"]
     end
 
     CLI --> ORCH
+    CLI --> CO
     ORCH --> PROD
     ORCH --> WF
     PROD --> COMP
@@ -162,16 +199,16 @@ flowchart TD
 
 | 规则类别 | 约束内容 | 验证手段 |
 |---|---|---|
-| **单向树边界** | 严格遵循 `ALLOWED_PACKAGE_DEPS` 邻接矩阵，严禁跨层逆向引用与循环导入 | AST 导入图 + DFS 三色环检测 |
+| **模块依赖边界** | 严格遵循 `ALLOWED_PACKAGE_DEPS` 邻接矩阵，严禁跨层逆向引用与循环导入 | AST 导入图 + DFS 三色环检测 |
 | **同层零耦合** | `application.production` ⊥ `application.workflow`；`media/` 下 6 个后期算子（`media_prep`/`kenburns`/`stitch`/`timeline`/`subtitle_designer`/`deliver`）两两零互调；`quality/` 叶子模块互不引用 | 模块级边集合校验 |
 | **门面封装** | `adapters` 之外的上层模块只能通过 `viral_video.adapters` 根门面调用，禁止穿透引用子模块 | 静态导入前缀扫描 |
-| **进程与依赖收敛** | 仅允许 `cli.py` 与 `worker.py` 两个 `__main__` 入口；禁止 `os.exec*` 与递归回跳调用 `scripts/viral`；零第三方 pip 依赖（仅标准库 + `PIL`） | 全包 AST 扫描 + 洁净环境导入测试 |
+| **进程与依赖收敛** | 仅允许 `cli.py` 与 `worker.py` 两个 `__main__` 入口；禁止 `os.exec*` 与递归回跳调用 `scripts/viral`；Python 仅使用标准库和 Pillow（`PIL`） | 全包 AST 扫描 + 洁净环境导入测试 |
 
 ---
 
-## 3. 分形三层模型适配子系统（Adapter → Provider → Model）
+## 3. 模型适配与逐镜选择（Adapter → Provider → Model）
 
-`viral_video/adapters/` 内部采用与外层同构的**分形三层解耦**，使新增模型只需在声明式目录加配置，新增厂商只需实现 `ProviderTransport` 协议，均不影响上层业务编排。
+`viral_video/adapters/` 按模态、厂商传输、型号声明分层。新增同协议型号需核对接口、限额、证据与测试。新增传输方式还需实现并注册厂商适配器。
 
 ```mermaid
 flowchart TD
@@ -179,7 +216,7 @@ flowchart TD
     FACADE["adapters/__init__.py + router.py (能力路由、解析、冻结指纹、超时策略)"]
 
     subgraph S31["Sub-tier 3.1 · Modality Adapter (模态契约层, 同层零互调)"]
-        V_AD["video.py - 多音色裁剪、视频解码核验、任务采集"]
+        V_AD["video.py - 多音频参考校验、视频解码核验、任务采集"]
         M_AD["multimodal.py - 请求契约校验、输出文件快照与物理核验"]
         R_AD["review.py - 六维审片量表拼装、一票否决解析"]
     end
@@ -235,7 +272,7 @@ flowchart TD
     P_AGT --> CAT
 ```
 
-### 内置模型路由映射与实时 CLI 发现
+### 型号声明、候选审计与提交
 
 [逐镜选模](../plugins/viral-video/skills/viral-video/references/models/selection.md)由 Agent 主导。[核查表](../plugins/viral-video/skills/viral-video/references/models/catalog.md)区分接口、资料依据和待验证效果。候选列表不是实时排名。
 
@@ -253,15 +290,18 @@ flowchart LR
     I -->|返工由 Agent 决定| A
 ```
 
-describe 和 compare 离线检查型号。audit 和 match 复用编译器与路由的硬条件检查，不生成、不执行外部模型。preferences 只用于比较。estimate 记录最近一批选型，历史调用以分集日志和账本为准。
+| 环节 | 输入与实现 | Agent 检查什么 |
+|---|---|---|
+| 解析配置 | `check`、`models` 返回 `effective_routes`。明确指定优先，全局锁定优先于普通项目配置 | 核对原始要求与授权。创意、剧本、分镜如委托外部模型，保留 `run` 的调用记录 |
+| 查询型号 | `models describe NAME`、`models compare A B`。接口和 `ModelLimits` 由 [catalog.py](../plugins/viral-video/skills/viral-video/viral_video/adapters/models/catalog.py) 定义 | 核对时长、画幅、首尾帧和素材组合。仅显式 `models --live` 查询远程目录 |
+| 加载证据 | [router.py](../plugins/viral-video/skills/viral-video/viral_video/adapters/router.py) 读取并校验 [evidence.json](../plugins/viral-video/skills/viral-video/config/models/evidence.json)，模型层在内存中匹配配置、厂商、通道与 ID | 候选可复用同通道保守限额，不能继承主型号的效果结论。`benchmark: null` 表示没有项目基准 |
+| 审计分镜 | `production_plan.json` 的 `requirements` 是硬条件，`preferences` 仅供比较。编译后用 `models audit` 检查全片，`models match --shot ID` 查看单镜 | 先查 `input_error`、`sync_error`，再看 `missing`、`runtime_missing`。候选不会改写已指定的模型，远程素材大小与时长可能未测 |
+| 核对提交 | `estimate.decisions` 列出逐镜实际型号、通道、参考与费用。最近计划写入 `execution_plan.json` | 费用未知不能当作免费。显式 `auto` 按优先级筛选兼容实现。换模、改参数或重投要重新预估 |
+| 检查实物 | `render --plan-id ID` 沿用预估筛选条件。若委托审片，两次均加 `--with-review` | 计划摘要防止参数漂移，授权来自用户。结合账本、`logs/model_calls.jsonl`、样片和实际用量核查 |
 
-| 能力阶段 | 默认路由 / 候选画像 | 候选版本示例 | 底层 Provider & 通道 | 关键能力约束 |
-|---|---|---|---|---|
-| **视频生成 (`video`)** | `bailian:happywan` (`2–45s`) / `bailian:happywan_prime` (`4K`) / `bailian:wan30` (`2–30s`) / `bailian:wan27` (`2–15s`) / `arkcli:video` (`seedance26`, `4–30s`, `4K`) / `arkcli:video_fast` (`seedance26_fast`, `1080P`) / `seedance25` (`4–30s`, `4K`) / `seedance25_fast` (`720P`) / `volc_ark:seedance2` / `mmx:h3` (`4–15s`, `2K`) / `mmx:hailuo` / 自定义 `command` | `happywan` & `happywan-prime` · `wan3.0-video` & `wan3.0-video-prime` · `doubao-seedance-2-6-261215` & `2-5-260628` · `MiniMax-H3` & `MiniMax-Hailuo-2.3` | `bl_cli` / `dashscope_http` / `ark_cli` / `ark_http` / `mmx_cli` / `subprocess` | 按 `features`（`first_frame`/`last_frame`/`audio_ref`/`audio_only_ref`/`video_ref`/`local_video`/`remote`/`video_edit`/`video_extend`/`draft`）、画幅、分辨率与时长区间自动过滤 |
-| **图像生成与修图 (`image`/`edit`)** | 默认 `openai:image`（可选 `bailian:image` / `arkcli:image` / `mmx:image`） | `gpt-image-2.6-sunburst` & `2.5-sunburst` · `qwen-image-3.0` & `2.1-pro` · `doubao-seedream-5-5-261028` & `5-0-pro` · `MiniMax-H3-Image` & `image-01` | `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 调用前后文件快照比对 + Pillow 物理图像校验（`bl` 默认强制 `--watermark false`） |
-| **语音合成与转写 (`speech`/`asr`)** | 默认 `bailian:cosyvoice`（可选 `bailian:tts` / `bailian:qwen_tts` / `arkcli:speech` / `mmx:speech`；转写 `bailian:asr` / `mmx:asr`） | `cosyvoice-v3.5-flash` & `v3-flash` · `qwen-audio-3.1-tts-flash` & `3.0` · `doubao-seed-tts-2.0` & `seed-audio-1-5` · `speech-2.8-hd` & `2.6-hd` | `bl_cli` / `dashscope_http` / `ark_cli` / `mmx_cli` | `FFprobe` 物理音轨校验 + `speech-cache/` 复用 |
-| **创意 / 剧本 / 分镜 / 文本 (`creative`/`script`/`storyboard`/`text`)** | 严格遵循：用户提示词（`user_overrides` 经 `initialPrompt.md` 校验）/ CLI / 环境变量 > 全局 `providers.json` > 项目兜底 > 默认 `agent` | `gpt-6.3-astra` & `gpt-6.2-sol` · `qwen4-max` & `qwen3.8-max` · `doubao-seed-2-2-turbo-261215` & `2-1-pro` · `MiniMax-M4` & `M3.1-Flash` | 宿主 Agent / `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | `check`/`models`/`resume` 透出 `effective_routes`；外部模型阶段由 `finish` 门禁强校验 `logs/model_calls.jsonl` 留痕 |
-| **审片与连续性 (`review`/`continuity`)** | 默认 `agent`（可选 `bailian:omni` / `arkcli:review` / `openai:text` / `bailian:qwen` / `arkcli:chat` / `mmx:text`） | `qwen3.8-omni-flash` & `3.5-omni` · `gpt-6.3-astra` & `gpt-6.2-sol` · `qwen4-max` & `qwen3.8-max` · `doubao-seed-2-2-turbo-261215` & `2-1-pro` · `MiniMax-M4` & `M3.1-Flash` | 宿主 Agent / `openai_cli` / `bl_cli` / `ark_cli` / `mmx_cli` | 六维量表评分 + 单维 `<= 5` 分一票否决 |
+仅 `supported` 可满足相应任务硬条件。`conditional` 需验证，`unknown` 缺少依据，`unsupported` 表示当前路径无法满足。接口可接收多条声音不保证说话人绑定或精确口型。查询、审计和预估均不提交生成任务。
+
+按需查阅[能力字段](../plugins/viral-video/skills/viral-video/references/models/capabilities.md)、[厂商与通道](../plugins/viral-video/skills/viral-video/references/providers.md)和[样片评估](../plugins/viral-video/skills/viral-video/references/models/evaluation.md)。型号与限额以当前安装版本的声明为准。
 
 ---
 
@@ -269,7 +309,7 @@ describe 和 compare 离线检查型号。audit 和 match 复用编译器与路�
 
 ### 4.1 Agent 主导的生产流程
 
-[架构与控制权](../plugins/viral-video/skills/viral-video/references/architecture.md) 是六种模式共用的执行规范。下图的箭头表示产物依赖。每次工具返回后，Agent 检查结果并决定下一步。
+[架构与控制权](../plugins/viral-video/skills/viral-video/references/architecture.md) 是六种模式共用的执行规范。每次工具返回后，Agent 检查结果并决定下一步。
 
 | Python 审计范围 | 控制边界 |
 |---|---|
@@ -279,29 +319,54 @@ describe 和 compare 离线检查型号。audit 和 match 复用编译器与路�
 | 批次执行、媒体处理、存储与 viewer | 允许批内并发、帧接续、编码检查、原任务恢复、快照与审片页刷新，不触发下一阶段 |
 
 
-6 个模式包（`drama` / `cinematic` / `commercial` / `documentary` / `educational` / `atmospheric`）通过各自的 `modes/<mode>/workflow.json` 声明分层 DAG，同层节点可并行推进，核心主干如下：
+[六个模式包](../plugins/viral-video/skills/viral-video/modes)各自声明 `workflow.json`。下表用 **+** 表示同层可并行，用 **→** 表示前一层全部通过后才能继续。辅助模式只为指定段落补充创作与验收要求。
+
+| 主模式 | 到分镜前 | storyboard 后、compile 前 | review 后、editing 前 |
+|---|---|---|---|
+| 短剧 drama | creative → script → 五项筹备 | 直接编译 | 直接剪辑 |
+| 电影 cinematic、广告 commercial | creative + research → script → 五项筹备 | 直接编译 | 直接剪辑 |
+| 纪录片 documentary | research → facts + creative → script → voice | assets | sound + factcheck |
+| 科普 educational | research → facts + creative → script → voice | graphics + assets | sound + factcheck |
+| 氛围 atmospheric | creative → sound + scene | 直接编译 | 直接剪辑 |
+
+五项筹备为 `character + scene + prop + voice + sound`。六种模式共享 **compile → animatic → render → review** 和 **editing → timeline → subtitle → quality → delivery**。无字幕也要记录决定。先验收母版，再对同一母版执行 `run delivery`。阶段名称与制作命令分开，`run delivery` 完成后仍须验收 `delivery`。
+
+### 4.2 正式音轨、角色声音与帧同步
 
 ```mermaid
-flowchart LR
-    P0["1. 自主导演与调研: creative / research / facts"] --> P1["2. 剧本与三库资产: script / cast / movie-set / props / media_sources.json"]
-    P1 --> P2["3. 分镜与编译: storyboard -> compile (三库校验)"]
-    P2 --> P3["4. 静态预演锁定: animatic (--generate / --confirm)"]
-    P3 --> P4["5. 混合镜头生产: estimate 确认计划后 AI 并发渲染 (executor -> worker) + 本地实材剪辑 (media / motion)"]
-    P4 --> P5["6. 逐镜审片与恢复: judge / review / recover (全部 ACCEPT 放行)"]
-    P5 --> P6["7. 混剪、时间轴与字幕: stitch -> timeline -> subtitle (ASS / Y2K HTML)"]
-    P6 --> P7["8. 双版交付与总审: deliver -> verify -> audit (final.mp4 + final_clean.mp4)"]
-
-    P2 -. "静默刷新" .-> VW["离线 viewer.html"]
-    P3 -. "静默刷新" .-> VW
-    P4 -. "静默刷新" .-> VW
-    P5 -. "静默刷新" .-> VW
-    P6 -. "静默刷新" .-> VW
-    P7 -. "静默刷新" .-> VW
+flowchart TD
+    A["Agent 确认正式母带、起点、镜长与转场"] --> B["全片有序分镜 → 30 fps 帧时钟"]
+    B --> C["media slice-audio → 切片、sync_plan.json、audio_slices.json"]
+    C --> D["写回场景 audio_sync 和 sync → 重新 compile"]
+    V["项目 cast 下的角色声音档案 → speaker_id、口音与发音"] --> D
+    D --> E{"模型满足主次同步要求？"}
+    E -.->|不足| X["Agent 调整方案或停止，保留严格要求"]
+    E -->|满足| F["预演、预估、制作、选择候选"]
+    F --> G["sync-preview ID → 正式音轨审片副本"]
+    G --> H{"Agent 检查时间、口型、身份、口音与表演"}
+    H -.->|时钟或母带变化| A
+    H -.->|候选表演问题| D
+    H -->|写入绑定副本哈希的 PASS 评估| I["验收 review → 完成模式余项"]
+    I --> J["stitch 复用母带偏移与转场 → 检查 .shots.json 入点"]
+    J --> K["复听终混及两个导出版本"]
 ```
 
-### 4.2 阶段验收门禁状态机（`finish` / `assess` / `checkpoint`）
+- 上图适用于绑定驱动切片的 `r2v` 镜头。首次本地编译可先获得全片镜长。即使仅切部分镜头，也要按完整顺序计算时间。普通现场原声无需强制重配。
+- `strict` 按主次事件检查 `audio_ref` 和口型、演唱、演奏或节拍能力。`reference` 需要复核警告。声音样本用于身份参考，驱动切片用于时间对齐，上传前分别核对授权与槽位。
+- `sync-preview` 只创建本地副本。Agent 在 `sync_reports/<ID>.assessment.json` 中记录实检结果。测不到写明原因，不能填零误差。混音计划使用同一母带与起点，设置 `replace_clip_audio=true`、`bgm_loop=false`。注意保留需要的对白，避免被替换。逐镜入点允许一帧偏差，容器时长合格也要独立核对口型。仅调音量时先重混复听。
+- [音画同步操作](../plugins/viral-video/skills/viral-video/references/craft/audio_sync.md) · [角色声音档案](../plugins/viral-video/skills/viral-video/references/craft/voice_consistency.md) · [帧时钟实现](../plugins/viral-video/skills/viral-video/viral_video/domain/sync.py) · [母带与切片核验](../plugins/viral-video/skills/viral-video/viral_video/storage/sync_store.py)
 
-每个阶段均受证据绑定门禁约束（拒绝 1 字节占位文件、跨阶段复用文件、敷衍占位证据及重复套话），并在前置动态文件集合增删时自动使旧凭据失效。为避免级联返工并压缩流程耗时，4.0 架构引入以下增强：
+### 4.3 阶段验收门禁状态机（`finish` / `assess` / `checkpoint`）
+
+区分三类结果。技术回执说明命令执行情况，单镜 `ACCEPT` 表示候选获选，阶段 `PASS` 需要独立证据。即使批次带 `--with-review`，Agent 仍要分别验收 render 和 review。若远程任务为 `UNRESOLVED`，先用 `recover ID` 查原任务。
+
+| 专项证据 | 涉及的阶段 |
+|---|---|
+| 摄影 camera | storyboard、compile、animatic、review、editing、quality |
+| 音画 audio_sync | voice、sound、storyboard、compile、review、editing、quality |
+| 选模 model_choice | storyboard、compile、render、review、quality |
+
+以 [inspection.py](../plugins/viral-video/skills/viral-video/viral_video/quality/inspection.py) 合并的 `criteria` 为准。每个阶段均受证据绑定门禁约束（拒绝 1 字节占位文件、跨阶段复用文件、敷衍占位证据及重复套话），并在前置动态文件集合增删时自动使旧凭据失效。为避免级联返工并压缩流程耗时，4.0 架构引入以下增强：
 - **精准签名作用域与派生文件解耦**：`research`/`facts` 对 `creative_plan.json` 忽略延展叙事字段（`title`/`hook`/`emotional_arc` 等），对 `media_sources.json` 仅校验 `topic`/`verified_facts`/`real_media_not_applicable_reason`（追加 `sourcing_decisions`/`assets` 不触发失效）；`compile` 合并场景稿写入 `compiled_script.md` 而不覆写已定稿 `script.md`；修改 `subtitle_options` 不失效上游镜头；`delivery` 签名完全脱离 `cwd`。
 - **批量提交与并发出图**：`checkpoint <batch.json>` 仅接收批次开始时已就绪的不同阶段，逐项检查证据。`storyboard animatic --generate --concurrency N` 与 `run/preview image-batch` 支持按 `depends_on` 分波并发出图与 `@<id>` 引用解析，底层 `telemetry.py` 通过线程锁 + `fcntl.flock` 保障 `model_calls.jsonl` 并发写入完整性。
 - **配音/混音解耦与原生动态混音**：支持将 `audio_plan.json` 拆分为 `voice_plan.json`（`voice` 阶段）与 `mix_plan.json`（`sound` 阶段），修改 BGM/音效不失效 `voice` 凭据；`media/engine.py` 原生支持 `mute_shots`/`mute_windows`/`mute_fade_s`、`duck_on_speech`/`duck_shots`/`duck_gain`、`fade_in_s`/`fade_out_s` 与 EBU R128 `loudnorm`，无需手工拼接复杂 FFmpeg 命令。
@@ -309,13 +374,14 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-    [*] --> BLOCKED: 上游前置阶段未 DONE
+    [*] --> BLOCKED: 前置阶段未通过
     BLOCKED --> READY: 全部前置阶段 PASS 且指纹有效
     READY --> PENDING: 执行 finish STAGE FILE...
     READY --> PASS: finish STAGE --assess result.json 无新预警且证据合规
+    READY --> REWORK: 实物检查发现缺陷
     READY --> ERROR: 开单校验异常 (不重置返工计数)
     PENDING --> PASS: assess 核验 PASS
-    PENDING --> REWORK: assess 判定 REWORK 或占位/复用校验失败
+    PENDING --> REWORK: assess 判定 REWORK
     PENDING --> PENDING: 外部建议失败或尚未提交评估
     ERROR --> READY: 排障后重新提交
     REWORK --> READY: 仅返工受影响产物 (返工次数 <= 预算)
@@ -331,14 +397,14 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     subgraph ProjectRoot["项目根目录 projects/{project}/"]
-        PLAN["creative_plan.json · media_sources.json · lore.md"]
+        PLAN["initialPrompt.md · creative_plan.json · media_sources.json · cast/ · lore.md"]
         DB["production.db (SQLite 400 · PRAGMA trusted_schema=OFF · 0600 权限)"]
         LOCK["fcntl.flock 排他文件锁"]
         subgraph EP1["episode-001/ (按 episode 字段逻辑隔离)"]
             SRC["scenes/ · cast/ · movie-set/ · props/ · storyboard-panels/"]
             SNAP["只读投影快照: production_state.json · shots_state.json · shot_registry.json"]
             LOGS["logs/model_calls.jsonl (脱敏全量模型调用遥测)"]
-            OUT["clips/ · final/ · delivery-vN/ · viewer.html"]
+            OUT["clips/ · viral-clips/ · sync_reports/ · delivery-vN/ · viewer.html"]
         end
         subgraph EP2["episode-002/ (独立分集空间)"]
             EP2_NOTE["共享根目录 production.db, 表级 episode 隔离"]

@@ -2,13 +2,28 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#123341;font:16px/1.6 system-ui,sans-serif}main{max-width:1220px;margin:auto}nav{background:#123341;position:sticky;top:0;z-index:5;display:flex;overflow:auto;padding:9px;gap:8px}a{color:#006d61}nav a{font-size:14px;color:white;text-decoration:none;white-space:nowrap;padding:6px 10px;border-radius:5px}nav a:hover,nav a:focus{background:#087165}section{scroll-margin-top:70px;margin-bottom:30px}svg{display:block;width:100%;height:auto}article{overflow:auto}figure{margin:0;min-width:920px;position:relative}figure a{position:absolute;left:1.7%;width:96.5%;border-radius:9px}figure a:hover,figure a:focus{outline:3px solid #00a191}aside{padding:16px 24px;background:white}details{margin:8px 0;border-top:1px solid #ddd;padding:8px}summary{cursor:pointer;font-weight:700}span{display:inline-block;padding:3px 8px;border-radius:5px;background:#edf4fd;margin:4px}span.cam{background:#dcf4ec;color:#006d61}p{margin:8px 0}
 @media print{nav,aside{display:none}main,figure{min-width:0;width:100%}section{break-after:page;margin:0}section:last-child{break-after:auto}article{overflow:visible}svg{max-height:94vh}*{print-color-adjust:exact}}
-</style><main><nav><a href="#p0">00 生产全景</a><a href="#p1">01 选题与创意</a><a href="#p2">02 剧本与筹备</a><a href="#p3">03 分镜与摄影</a><a href="#p4">04 制作与审片</a><a href="#p5">05 后期与交付</a><a href="#p6">06 验收与返工</a><a href="#p7">07 执行架构</a></nav><aside>点击总图中的阶段进入子图。手机可横向滑动看大图。02 可展开六种模式的实际执行顺序，06 可展开六项摄影验收要求。</aside><section id="p0"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1490" viewBox="0 0 1460 1490" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title0"><title id="title0">从选题到成片的五步生产流程、模式分支与返工路径</title>
+
+nav{flex-wrap:wrap;gap:2px}nav a{padding:6px 8px}section{scroll-margin-top:110px}
+code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
+.branch{background:white;border-radius:12px;overflow:hidden}
+.branch header{background:#123341;color:white;padding:20px 28px}
+.branch h2{font-size:25px;margin:0}.branch header p{color:#c3e6e2}
+.branch ol{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;padding:0 26px;margin:22px 0}
+.branch li{position:relative;background:#edf4fd;padding:15px;border-radius:10px;min-width:0}
+.branch li:not(:last-child):after{content:"→";position:absolute;left:calc(100% + 5px);top:35%;font-size:23px;color:#087165}
+.branch li:last-child{background:#dcf4ec}
+.branch h3{margin:0 0 6px;font-size:18px}.branch .loop{margin:14px 26px;padding:12px 16px;background:#fff2e5;color:#8b3b10;border-left:4px solid #dd7937}
+.branch footer{padding:15px 26px;background:#123341;color:white}.branch footer a{color:#97e7d1}
+@media(max-width:1100px){nav{flex-wrap:nowrap}section{scroll-margin-top:65px}}
+@media(max-width:730px){.branch ol{grid-template-columns:1fr}.branch li:not(:last-child):after{content:"↓";top:100%;left:48%}.branch header{padding:16px}.branch h2{font-size:21px}}
+@media print{.branch ol{grid-template-columns:repeat(3,1fr)}.branch{font-size:12px}.branch ol{margin:12px 0}.branch li{padding:10px}.branch h3{font-size:14px}.branch .loop{margin:8px 26px}.branch header{padding:12px 24px}.branch li:not(:last-child):after{content:"→";left:calc(100% + 5px);top:35%}}
+</style><main><nav><a href="#p0">00 生产全景</a><a href="#p1">01 选题与创意</a><a href="#p2">02 剧本与筹备</a><a href="#p3">03 分镜与摄影</a><a href="#models">03A 逐镜选模</a><a href="#sync">03B 音画同步</a><a href="#p4">04 制作与审片</a><a href="#p5">05 后期与交付</a><a href="#p6">06 验收与返工</a><a href="#p7">07 执行架构</a></nav><aside>点击总图进入子图，手机可横向滑动。02 展开六种模式的依赖与验收项。续作先查 <code>resume</code> 和 <code>status</code>。仅试跑用 <code>preview</code>，可能计费。</aside><section id="p0"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1490" viewBox="0 0 1460 1490" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title0"><title id="title0">从选题到成片的五步生产流程、模式分支与返工路径</title>
 <rect x="0" y="0" width="1460" height="1490" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="114" rx="0" fill="#123341"/>
 <text x="38" y="56.9" font-size="38" text-anchor="start" font-weight="600" fill="#ffffff">从选题到成片</text>
 <text x="40" y="93.5" font-size="19" text-anchor="start" font-weight="400" fill="#abe4d8">VIRAL-VIDEO    /    系统生产流程    ·    4.0.8</text>
-<text x="1088" y="47.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">从上往下看阶段，沿横向箭头看操作</text>
-<text x="1060" y="89.1" font-size="21" text-anchor="middle" font-weight="400" fill="#c8e6e7">蓝色表示分支，橙色标出返工去向，所有镜头通过后再剪辑</text>
+<text x="1088" y="47.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">Agent 规划与验收，Python 执行指定任务</text>
+<text x="1060" y="89.1" font-size="21" text-anchor="middle" font-weight="400" fill="#c8e6e7">从上到下看阶段，横向看操作。蓝色分支，橙色返工。</text>
 <rect x="26" y="132" width="1408" height="72" rx="12" fill="#123341"/>
 <text x="118" y="176.5" font-size="25" text-anchor="middle" font-weight="600" fill="#ffffff">用户输入</text>
 <text x="252" y="176.2" font-size="24" text-anchor="start" font-weight="400" fill="#ffffff">一个选题   ＋   可选的附件、时长、画幅、预算和创作要求</text>
@@ -85,7 +100,7 @@
 <text x="118" y="810.5" font-size="19" text-anchor="middle" font-weight="400" fill="#d1e4e7">每镜怎么拍？</text>
 <rect x="1064" y="696" width="352" height="136" rx="12" fill="#e8f5f1"/>
 <text x="1240" y="735.2" font-size="24" text-anchor="middle" font-weight="600" fill="#006d61">可执行的镜头清单</text>
-<text x="1240" y="768.8" font-size="20" text-anchor="middle" font-weight="400" fill="#153744">确定素材、时长、衔接与费用</text>
+<text x="1240" y="768.8" font-size="20" text-anchor="middle" font-weight="400" fill="#153744">核对镜头、型号与计划 ID</text>
 <rect x="1074" y="785.0" width="332" height="43" rx="8" fill="#fff0df"/>
 <text x="1240" y="812.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a24815">动作不连贯 → 改分镜重编</text>
 <polyline points="1029,764.0 1062,764.0" fill="none" stroke="#006d61" stroke-width="3"/>
@@ -99,12 +114,12 @@
 <polygon points="508.0,764.0 498.6,769.7 498.6,758.3" fill="#006d61"/>
 <rect x="510" y="718" width="240" height="92" rx="12" fill="#f2f6f6"/>
 <text x="630.0" y="754.8" font-size="23" text-anchor="middle" font-weight="600" fill="#153744">编译分镜</text>
-<text x="630.0" y="789.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">查素材、轴线与衔接</text>
+<text x="630.0" y="789.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">查素材、帧时钟与轴线</text>
 <polyline points="750,764 786,764" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="786.0,764.0 776.6,769.7 776.6,758.3" fill="#006d61"/>
 <rect x="788" y="718" width="240" height="92" rx="12" fill="#f2f6f6"/>
-<text x="908.0" y="754.8" font-size="23" text-anchor="middle" font-weight="600" fill="#153744">预审与估价</text>
-<text x="908.0" y="789.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">看静帧，核渲染预算</text>
+<text x="908.0" y="754.8" font-size="23" text-anchor="middle" font-weight="600" fill="#153744">预演与选模</text>
+<text x="908.0" y="789.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">看静帧、查能力与预算</text>
 <rect x="26" y="868" width="1408" height="216" rx="12" fill="#ffffff"/>
 <rect x="26" y="868" width="185" height="216" rx="12" fill="#123341"/>
 <text x="118" y="942.2" font-size="24" text-anchor="middle" font-weight="600" fill="#97e7d1">04</text>
@@ -112,7 +127,7 @@
 <text x="118" y="1022.5" font-size="19" text-anchor="middle" font-weight="400" fill="#d1e4e7">逐镜选，可混剪</text>
 <rect x="1064" y="880" width="352" height="192" rx="12" fill="#e8f5f1"/>
 <text x="1240" y="947.2" font-size="24" text-anchor="middle" font-weight="600" fill="#006d61">全部通过的镜头</text>
-<text x="1240" y="980.8" font-size="20" text-anchor="middle" font-weight="400" fill="#153744">逐镜检查画质、口型与衔接</text>
+<text x="1240" y="980.8" font-size="20" text-anchor="middle" font-weight="400" fill="#153744">对照正式音轨查口型与衔接</text>
 <rect x="1074" y="997.0" width="332" height="43" rx="8" fill="#fff0df"/>
 <text x="1240" y="1024.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a24815">不合格 → 重做并复查衔接</text>
 <polyline points="1029,976.0 1062,976.0" fill="none" stroke="#006d61" stroke-width="3"/>
@@ -172,12 +187,12 @@
 <text x="908.0" y="1178.8" font-size="23" text-anchor="middle" font-weight="600" fill="#153744">导出与最终审计</text>
 <text x="908.0" y="1213.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">核验规格与交付物</text>
 <rect x="26" y="1288" width="1408" height="85" rx="12" fill="#edf4fd"/>
-<text x="118" y="1336.8" font-size="23" text-anchor="middle" font-weight="600" fill="#285e99">摄影验收</text>
-<text x="232" y="1320.5" font-size="22" text-anchor="start" font-weight="600" fill="#285e99">六次取证    分镜看动机 → 编译查可行性 → 静帧看构图 → 审片看运动 → 剪辑看衔接 → 整片看节奏</text>
-<text x="232" y="1356.8" font-size="20" text-anchor="start" font-weight="400" fill="#153744">固定机位也可以讲故事。例：手停下 → 切向听者 → 留出反应时间。没有必要时，摄影机不动。</text>
+<text x="118" y="1336.8" font-size="23" text-anchor="middle" font-weight="600" fill="#285e99">专项验收</text>
+<text x="232" y="1320.5" font-size="22" text-anchor="start" font-weight="600" fill="#285e99">摄影    分镜看动机 → 编译查可行性 → 静帧看构图 → 审片看运动 → 剪辑看衔接 → 整片看节奏</text>
+<text x="232" y="1356.8" font-size="20" text-anchor="start" font-weight="400" fill="#153744">选模    硬条件 → 核对型号与费用 → 按计划提交　　　 音画    角色建档 → 按帧切片 → 正式音轨复核</text>
 <rect x="26" y="1391" width="1408" height="78" rx="12" fill="#123341"/>
 <text x="118" y="1437.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">验收规则</text>
-<text x="237" y="1421.8" font-size="20" text-anchor="start" font-weight="400" fill="#ffffff">同层可并行，全部通过再向下。返工从最早受影响的环节恢复，每阶段最多自动返工两轮。</text>
+<text x="237" y="1421.8" font-size="20" text-anchor="start" font-weight="400" fill="#ffffff">同层可并行，全部通过再向下。Agent 从最早失效项返工。远程状态未知先找回原任务，禁止盲目重投。</text>
 <text x="237" y="1453.5" font-size="19" text-anchor="start" font-weight="400" fill="#bce5df">纪录片与科普在审片后并行完成声音设计和事实复核，再进入剪辑。最终审计通过后交付，不自动发布。</text>
 </svg><a href="#p1" aria-label="展开选题与创意" style="top:17.449664429530202%;height:10.738255033557047%"></a><a href="#p2" aria-label="展开剧本与筹备" style="top:29.798657718120804%;height:14.496644295302014%"></a><a href="#p3" aria-label="展开分镜与摄影" style="top:45.90604026845637%;height:10.738255033557047%"></a><a href="#p4" aria-label="展开制作与审片" style="top:58.25503355704698%;height:14.496644295302014%"></a><a href="#p5" aria-label="展开后期与交付" style="top:74.36241610738254%;height:10.738255033557047%"></a><a href="#p6" aria-label="展开验收与返工" style="top:86.44295302013423%;height:12.14765100671141%"></a></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p1">下一图 · 选题与创意 →</a></aside></section><section id="p1"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title1"><title id="title1">选题与创意｜把一句话变成可执行计划</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
@@ -248,7 +263,7 @@
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   落盘</text>
-<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">启动调度</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">核对就绪项</text>
 <polyline points="139,638 139,665" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="139.0,665.0 133.3,655.6 144.7,655.6" fill="#006d61"/>
 <rect x="271.0" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -269,7 +284,7 @@
 <polygon points="1053.3,737.0 1044.0,742.7 1044.0,731.3" fill="#006d61"/>
 <rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
 <text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
-<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">查不到依据就缩小陈述范围。计划超限先改规格或镜头方案；外部委托需保留模型调用记录。</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">查不到依据就缩小陈述范围。计划超限先复核授权与镜头方案；外部委托需保留模型调用记录。</text>
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">创意计划就绪 → 02 主模式分流。所有模式均有初研，独立的调研验收按模式配置执行。</text>
@@ -367,7 +382,7 @@
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">所选路径通过 → 03。建资产前记录图像、视频与声音来源，优先使用用户附件及有权使用的实拍。</text>
-</svg></figure></article><aside><b>查看实际工作流</b>　同框各项可并行，箭头指向下一层。绿色框需要摄影证据。<details><summary>短剧 · 13 层 / 17 个验收阶段</summary><span class="">创意</span> → <span class="">剧本</span> → <span class="">角色 ∥ 场景 ∥ 道具 ∥ 配音 ∥ 声音</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>电影 · 13 层 / 18 个验收阶段</summary><span class="">创意 ∥ 调研</span> → <span class="">剧本</span> → <span class="">场景 ∥ 角色 ∥ 道具 ∥ 配音 ∥ 声音</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>广告 · 13 层 / 18 个验收阶段</summary><span class="">调研 ∥ 创意</span> → <span class="">剧本</span> → <span class="">角色 ∥ 场景 ∥ 道具 ∥ 配音 ∥ 声音</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>纪录片 · 16 层 / 18 个验收阶段</summary><span class="">调研</span> → <span class="">核实事实 ∥ 创意</span> → <span class="">剧本</span> → <span class="">配音</span> → <span class="cam">分镜</span> → <span class="">素材</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="">声音 ∥ 事实复核</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>科普 · 16 层 / 19 个验收阶段</summary><span class="">调研</span> → <span class="">核实事实 ∥ 创意</span> → <span class="">剧本</span> → <span class="">配音</span> → <span class="cam">分镜</span> → <span class="">图示 ∥ 素材</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="">声音 ∥ 事实复核</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>氛围 · 12 层 / 13 个验收阶段</summary><span class="">创意</span> → <span class="">声音 ∥ 场景</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><a href="#p0">↑ 返回全景</a>　<a href="#p3">下一图 · 分镜与摄影 →</a></aside></section><section id="p3"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title3"><title id="title3">分镜与摄影｜决定观众何时看到什么</title>
+</svg></figure></article><aside><b>查看实际工作流</b>　同框各项可并行，箭头指向下一层。绿色框需要摄影证据。<details><summary>短剧 · 13 层 / 17 个验收阶段</summary><p><b>选模</b>　多人对白先核对身份、音频槽位及发声人绑定，近景以正式声音审片</p><p><b>音画</b>　对照角色声音档案核对说话人、口音、台词轮次、口型、反应与跨镜情绪</p><span class="">创意</span> → <span class="">剧本</span> → <span class="">角色 ∥ 场景 ∥ 道具 ∥ 配音 ∥ 声音</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>电影 · 13 层 / 18 个验收阶段</summary><p><b>选模</b>　验证空间连续、跟拍遮挡和焦点转移，首帧能力不保证复杂运镜</p><p><b>音画</b>　检查对白距离、呼吸、空间混响、环境底噪和声画错位转场的叙事动机</p><span class="">创意 ∥ 调研</span> → <span class="">剧本</span> → <span class="">场景 ∥ 角色 ∥ 道具 ∥ 配音 ∥ 声音</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>广告 · 13 层 / 18 个验收阶段</summary><p><b>选模</b>　优先产品轮廓、商标与包装还原，品牌读音和字幕逐字复核</p><p><b>音画</b>　核对品牌读音、口播、产品动作与音效起点，检查音乐是否遮盖卖点</p><span class="">调研 ∥ 创意</span> → <span class="">剧本</span> → <span class="">角色 ∥ 场景 ∥ 道具 ∥ 配音 ∥ 声音</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>纪录片 · 16 层 / 18 个验收阶段</summary><p><b>选模</b>　原始采访与实材优先，重现镜头记录生成来源，避免虚构现场原声</p><p><b>音画</b>　保持采访原声、方言和现场环境，标明译配，核对旁白与事实画面</p><span class="">调研</span> → <span class="">核实事实 ∥ 创意</span> → <span class="">剧本</span> → <span class="">配音</span> → <span class="cam">分镜</span> → <span class="">素材</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="">声音 ∥ 事实复核</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>科普 · 16 层 / 19 个验收阶段</summary><p><b>选模</b>　先核对事实、结构与术语，精确文字用本地排版，核对讲解时机</p><p><b>音画</b>　按发音表核对术语、数字、重音和图示出现时间，检查讲解速度</p><span class="">调研</span> → <span class="">核实事实 ∥ 创意</span> → <span class="">剧本</span> → <span class="">配音</span> → <span class="cam">分镜</span> → <span class="">图示 ∥ 素材</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="">声音 ∥ 事实复核</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><details><summary>氛围 · 12 层 / 13 个验收阶段</summary><p><b>选模</b>　按音乐起音、运动轨迹与风格选样，检查叠化后的落点</p><p><b>音画</b>　对照音乐起音、动作、运镜与剪辑节拍，检查环境声衔接和演唱停顿</p><span class="">创意</span> → <span class="">声音 ∥ 场景</span> → <span class="cam">分镜</span> → <span class="cam">编译</span> → <span class="cam">静帧预审</span> → <span class="">制作</span> → <span class="cam">审片</span> → <span class="cam">剪辑</span> → <span class="">时间轴</span> → <span class="">字幕</span> → <span class="cam">整片验收</span> → <span class="">交付</span></details><a href="#p0">↑ 返回全景</a>　<a href="#p3">下一图 · 分镜与摄影 →</a></aside></section><section id="p3"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title3"><title id="title3">分镜与摄影｜决定观众何时看到什么</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">03    /    分镜与摄影｜决定观众何时看到什么</text>
@@ -446,12 +461,12 @@
 <rect x="663.6666666666667" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">确认分镜</text>
 <text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查主体、遮挡与字幕空间</text>
-<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">animatic --confirm</text>
+<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">storyboard animatic --confirm</text>
 <polyline points="628.6666666666667,737 660.6666666666667,737" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,737.0 651.3,742.7 651.3,731.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
-<text x="1233.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">核对模型和费用</text>
-<text x="1233.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查任务状态与已有素材</text>
+<text x="1233.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">逐镜审计与估价</text>
+<text x="1233.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">models audit → 核对缺项</text>
 <text x="1233.6666666666667" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">estimate → plan_id</text>
 <polyline points="1021.3333333333335,737 1053.3333333333335,737" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,737.0 1044.0,742.7 1044.0,731.3" fill="#006d61"/>
@@ -461,7 +476,41 @@
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">分镜、编译、预审分别提交摄影证据 → 04。静帧只能证明构图，运动效果要在实际成镜中核对。</text>
-</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p4">下一图 · 制作与审片 →</a></aside></section><section id="p4"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title4"><title id="title4">制作与审片｜不同来源，统一验收</title>
+</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#models">下一图 · 逐镜选模 →</a>　<a href="#sync">音画同步</a>　<a href="#p4">直接看制作与审片</a></aside></section><section class="branch" id="models">
+<header><h2>03A　逐镜选模｜先核对约束，再决定是否提交</h2>
+<p>接续 03 的分镜编译。以双人对白为例，能上传两段声音，仍要单独核实说话人绑定与口型。纯本地镜头记录来源和处理方式。</p></header>
+<ol>
+<li><h3>1　Agent 定义成功条件</h3>在 production_plan.json 中区分硬要求和偏好。保留指定模型与全局锁定项。把镜头运动、身份保持等创作意图写成可观察的结果。<p><code>requirements · preferences</code></p></li>
+<li><h3>2　查型号与调用通道</h3>比较时长、画幅、参考槽位与资料出处。候选可以复用保守的接口限额，效果证据需按具体版本和通道核对。<p><code>models describe NAME<br>models compare A B</code></p></li>
+<li><h3>3　用真实分镜检查</h3>先读输入与同步错误，再区分请求缺项 missing 与环境缺项 runtime_missing。对远程素材另核大小、时长与授权。<p><code>models audit<br>models match --shot S01-003</code></p></li>
+</ol>
+<p class="loop"><b>↶ 缺少硬条件</b>　仅 supported 可满足对应硬要求。conditional 需另验，unknown 缺依据，unsupported 当前不可用。由 Agent 改方案、明确换模或停止，再回到 1。查询不会触发生成。</p>
+<ol start="4">
+<li><h3>4　确认静帧和模型</h3>核对起幅、落幅和安全区。Agent 在授权内确定具体型号与通道。若更改了源稿或模型，先重编并复核受影响的预演。<p><code>storyboard animatic --confirm</code></p></li>
+<li><h3>5　核对冻结计划</h3>查看 decisions 的逐镜型号、素材、费用和本次轮次。参考价为空表示未知。计划 ID 用于识别参数变化，费用须在授权内。<p><code>estimate → execution_plan.json</code></p></li>
+<li><h3>6　按原条件提交</h3>沿用预估的镜头筛选与选项。委托审片时两次都加 --with-review。完成后检查 status，单独验收 render。<p><code>render --plan-id ID</code></p></li>
+</ol>
+<p class="loop"><b>↶ 提交中断</b>　UNRESOLVED 先 recover 原任务。重投前重新预估。技术回执和审片建议均不能替代 Agent 的阶段验收。</p>
+<footer><a href="#p3">← 分镜</a>　绑定声音的镜头先看 <a href="#sync">03B 音画同步</a>，再回到选模。其余进入 <a href="#p4">04 制作与审片 →</a></footer>
+</section>
+<section class="branch" id="sync">
+<header><h2>03B　音画同步｜同一条正式音轨贯穿分镜、审片和混剪</h2>
+<p>跨阶段分支。以下以绑定驱动切片的镜头为例。现场原声和普通画外音按实际需要处理。角色样本说明谁在说，驱动切片说明何时说。</p></header>
+<ol>
+<li><h3>02　建立角色档案</h3>为持续发声的角色绑定 speaker_id，记录参考音频、语言、口音、专名和表演。核对样本上传权限，多人对白逐人分时段复核。<p><code>cast/角色/voice/voice_profile.json</code></p></li>
+<li><h3>03　按全片时钟切片</h3>先用完整有序的分镜确定镜长、源起点与叠化。30 fps 下 0.2 秒重叠为 6 帧。即使只切部分镜头，也沿用全片位置。<p><code>media slice-audio → sync_plan.json</code></p></li>
+<li><h3>03　写回场景并重编</h3>在 r2v 镜头绑定切片与主次事件。strict 按事件检查口型、演唱、乐器或节拍能力。reference 仍须回应预警并逐镜复核。<p><code>audio_sync + sync → compile</code></p></li>
+</ol>
+<p class="loop"><b>↶ 返回 03A</b>　先审计兼容性，再预演、估价与制作。若严格能力不足，Agent 重新规划或停止，脚本不得降低精度或裁短声音样本。</p>
+<ol start="4">
+<li><h3>04　制作审片副本</h3>候选选定后逐镜合入正式切片，仅生成本地副本。先正常连播，再逐帧对照起音、闭唇、击打和节拍。<p><code>sync-preview S01-003</code></p></li>
+<li><h3>04　Agent 提交证据</h3>按副本哈希记录时间、口型、身份、口音与表演。无法判断写 UNKNOWN。单镜 ACCEPT 后仍须完成专项评估和 review 验收。<p><code>sync_reports/镜号.assessment.json</code></p></li>
+<li><h3>05　复核最终时间轴</h3>沿用母带、起点和叠化，替换原声前确认保留对白。逐镜对照实测入点，允许一帧偏差。复听混音与双版输出，检查转场吞字、双声和尾段截断。<p><code>stitch → 母版 MP4 + .shots.json</code></p></li>
+</ol>
+<p class="loop"><b>↶ 定向返工</b>　母带、顺序、镜长、入点或叠化变化时重新切片，按哈希定位受影响镜头。仅改音量先重混复听。时长一致无法证明口型合格。</p>
+<footer><a href="#models">← 逐镜选模</a>　<a href="#p4">04 制作与审片 →</a>　<a href="#p5">05 混剪与交付 →</a></footer>
+</section>
+<section id="p4"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title4"><title id="title4">制作与审片｜不同来源，统一验收</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">04    /    制作与审片｜不同来源，统一验收</text>
@@ -474,7 +523,7 @@
 <rect x="271.0" y="173" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="456.33333333333337" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">AI 生成</text>
 <text x="456.33333333333337" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按估价时的筛选条件提交</text>
-<text x="456.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">render --plan-id → judge</text>
+<text x="456.33333333333337" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">render --plan-id ID → 技术验收</text>
 <rect x="655.6666666666667" y="173" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">真实视频</text>
 <text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">选择入出点、裁切与适配</text>
@@ -508,9 +557,9 @@
 <polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
 <rect x="271.0" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
-<text x="448.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">核对实际画面</text>
+<text x="448.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">对照正式音轨</text>
 <text x="448.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按镜号和时间核对焦点与停点</text>
-<text x="448.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查口型、遮挡、抖动与变形</text>
+<text x="448.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查口型、口音、遮挡与变形</text>
 <rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">检查相邻镜头</text>
 <text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">审视线、动作方向和反应时机</text>
@@ -519,8 +568,8 @@
 <polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="1233.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">汇总审核结果</text>
-<text x="1233.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">每镜都需 ACCEPT</text>
-<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">status → 提交审片记录</text>
+<text x="1233.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">judge 或 review → ACCEPT</text>
+<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">专项复核 → 验收 review</text>
 <polyline points="1021.3333333333335,568 1053.3333333333335,568" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,568.0 1044.0,573.7 1044.0,562.3" fill="#006d61"/>
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
@@ -586,15 +635,15 @@
 <polyline points="628.6666666666667,399 660.6666666666667,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,399.0 651.3,404.7 651.3,393.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
-<text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">quality 整片复核</text>
+<text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">quality 验收母版</text>
 <text x="1233.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对事实、节奏、黑帧与静音</text>
-<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按时间码提交摄影证据</text>
+<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画与选模证据</text>
 <polyline points="1021.3333333333335,399 1053.3333333333335,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,399.0 1044.0,404.7 1044.0,393.3" fill="#006d61"/>
 <rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
-<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   delivery</text>
-<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">导出与整理</text>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   导出</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">run delivery</text>
 <polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
 <rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>
@@ -637,10 +686,10 @@
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">交付双版视频和配套材料；注明实拍、生成、替代素材及未能验证的项目。审片页可追溯各阶段。</text>
-</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p6">下一图 · 验收与返工 →</a></aside></section><section id="p6"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title6"><title id="title6">验收与返工｜系统如何决定继续、重做或停止</title>
+</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p6">下一图 · 验收与返工 →</a></aside></section><section id="p6"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title6"><title id="title6">验收与返工｜Agent 如何决定继续、重做或停止</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
-<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">06    /    验收与返工｜系统如何决定继续、重做或停止</text>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">06    /    验收与返工｜Agent 如何决定继续、重做或停止</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">适用于 01–05 的正式验收。工作流的依赖关系保持无环，返工时由系统重新判断哪些产物已经失效。</text>
 <text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.8</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
@@ -654,7 +703,7 @@
 <rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">criteria</text>
 <text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查看阶段、模式和风格要求</text>
-<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">六个环节另需摄影证据</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画与选模要求</text>
 <polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -694,7 +743,7 @@
 <rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#fff0df"/>
 <text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">ESCALATED  停止自动重试</text>
 <text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留候选，报告未解决项</text>
-<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">每阶段最多自动返工两轮</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">阶段返工上限为两轮</text>
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   示例</text>
@@ -717,7 +766,7 @@
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">按当前验收单逐项取证。批准后继续原流程，最后仍需核对全部交付物和 audit 结果。</text>
-</svg></figure></article><aside><details><summary>分镜 · storyboard</summary>按镜组给出镜号、起幅与落幅、机位或固定理由、运动触发和下镜承接；说明观众得到什么信息</details><details><summary>编译 · compile</summary>对照场景原文与编译提示，举镜号核对轴侧、走位、焦点、运动路径和素材能力，说明不支持的动作如何替代</details><details><summary>静帧预审 · animatic</summary>指出静帧中主体、视线、动作余量和字幕安全区，说明落幅风险；纯本地镜提供免图依据和待查构图，勿以静图证明运动</details><details><summary>审片 · review</summary>连播并按镜号和时间核对运动动机、速度、停点、焦点及主体稳定性，区分有意手持与回跳；说明固定镜头的画内变化或停留目的</details><details><summary>剪辑 · editing</summary>以相邻镜号和切点检查视线、轴线、动作相位、声画衔接和组镜节奏；单镜片说明镜内节拍</details><details><summary>整片验收 · quality</summary>按成片时间码指出信息或情绪推进，复看重复景别与运镜、关键区域遮挡和结尾落点，说明保留或返工依据</details><a href="#p0">↑ 返回全景</a>　<a href="#p7">下一图 · 执行架构 →</a></aside></section><section id="p7"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title7"><title id="title7">执行架构｜谁做决定，谁执行，进度存在哪里</title>
+</svg></figure></article><aside><b>专项证据按阶段叠加</b>　用 criteria 核对当前模式与风格。checkpoint 只合并调用前已就绪的不同阶段。<p><a href="#models">选模 · 5 项</a>　分镜、编译、制作、审片、整片验收</p><p><a href="#sync">音画 · 7 项</a>　配音、声音、分镜、编译、审片、剪辑、整片验收</p><b>摄影 · 6 项</b><details><summary>分镜 · storyboard</summary>按镜组给出镜号、起幅与落幅、机位或固定理由、运动触发和下镜承接；说明观众得到什么信息</details><details><summary>编译 · compile</summary>对照场景原文与编译提示，举镜号核对轴侧、走位、焦点、运动路径和素材能力，说明不支持的动作如何替代</details><details><summary>静帧预审 · animatic</summary>指出静帧中主体、视线、动作余量和字幕安全区，说明落幅风险；纯本地镜提供免图依据和待查构图，勿以静图证明运动</details><details><summary>审片 · review</summary>连播并按镜号和时间核对运动动机、速度、停点、焦点及主体稳定性，区分有意手持与回跳；说明固定镜头的画内变化或停留目的</details><details><summary>剪辑 · editing</summary>以相邻镜号和切点检查视线、轴线、动作相位、声画衔接和组镜节奏；单镜片说明镜内节拍</details><details><summary>整片验收 · quality</summary>按成片时间码指出信息或情绪推进，复看重复景别与运镜、关键区域遮挡和结尾落点，说明保留或返工依据</details><a href="#p0">↑ 返回全景</a>　<a href="#p7">下一图 · 执行架构 →</a></aside></section><section id="p7"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title7"><title id="title7">执行架构｜谁做决定，谁执行，进度存在哪里</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">07    /    执行架构｜谁做决定，谁执行，进度存在哪里</text>
@@ -755,7 +804,7 @@
 <text x="448.33333333333337" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">列出就绪节点，不自动推进</text>
 <rect x="663.6666666666667" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">批次编译与预估</text>
-<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">校验路由、预算并冻结 plan_id</text>
+<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对路由与用量，冻结 plan_id</text>
 <text x="841.0000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按依赖链派发指定批次</text>
 <polyline points="628.6666666666667,399 660.6666666666667,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,399.0 651.3,404.7 651.3,393.3" fill="#006d61"/>
