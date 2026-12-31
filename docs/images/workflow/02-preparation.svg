@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">02    /    剧本与筹备｜同一选题，六种生产路径</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">整片选择一条主路径。A 分别指向 B、C、D，绿色框内的同层任务可以并行，必须全部通过才能继续。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.8</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   选一路</text>

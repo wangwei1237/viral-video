@@ -1,7 +1,7 @@
 {
   "name": "viral-video",
   "displayName": "Viral Video",
-  "version": "4.0.8",
+  "version": "4.0.9",
   "description": "从选题到竖版视频，支持自主导演、短剧、千禧年广告与自适应字幕",
   "logo": "assets/logo.svg",
   "author": {

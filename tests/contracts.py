@@ -244,11 +244,18 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
             assert "--async" in cmd and "--image" in cmd and "9:16" in cmd
         if "image" in cmd and "edit" in cmd:
             assert "--watermark" in cmd and cmd[cmd.index("--watermark") + 1] == "false"
-            assert "--image" in cmd and cmd[cmd.index("--model") + 1] == "qwen-image-3.0"
+            assert "--image" in cmd and cmd[cmd.index("--model") + 1] == "qwen-image-3.5"
             out_d = Path(cmd[cmd.index("--out-dir") + 1])
             pref = cmd[cmd.index("--out-prefix") + 1]
             (out_d / f"{pref}.png").write_bytes(b"bl-edit-png")
             return sp.CompletedProcess(cmd, 0, "ok", "")
+        if "speech" in cmd and "synthesize" in cmd:
+            assert cmd[cmd.index("--model") + 1] == "qwen-audio-4-tts"
+            assert cmd[cmd.index("--voice") + 1] == "longanlingxin_v4"
+            assert "--instruction" in cmd and cmd[cmd.index("--instruction") + 1] == "温和自然"
+            out_wav = Path(cmd[cmd.index("--out") + 1])
+            out_wav.write_bytes(b"RIFF-audio4")
+            return sp.CompletedProcess(cmd, 0, json.dumps({"saved": str(out_wav)}), "")
         if "speech" in cmd and "recognize" in cmd:
             assert cmd[cmd.index("--model") + 1] == "qwen-audio-3.1-asr-flash"
             return sp.CompletedProcess(cmd, 0, json.dumps({"text": "百炼转写文本"}), "")
@@ -278,6 +285,19 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
             {"directory": str(bl_img_dir), "name": "bledit", "prompt": "clean bg", "images": [str(inp)]},
         )
         assert (bl_img_dir / "bledit.png").is_file()
+
+        bl_tts_wav = root / "bl_tts4.mp3"
+        wan_prov.invoke_service(
+            BUILTIN_MODELS["bailian_tts"],
+            "speech",
+            {
+                "text": "你好，欢迎体验新一代语音合成",
+                "voice": adapters.narration_defaults("bailian_tts")["voice"],
+                "instruction": "温和自然",
+                "output": str(bl_tts_wav),
+            },
+        )
+        assert bl_tts_wav.is_file()
 
         asr_res = wan_prov.invoke_service(BUILTIN_MODELS["bailian_asr"], "asr", {"input": str(inp)})
         assert asr_res["text"] == "百炼转写文本"
@@ -531,12 +551,19 @@ with tempfile.TemporaryDirectory() as d, patch("urllib.request.urlopen", side_ef
     assert adapters.resolve("text", "mmx:text", check=False) == "mmx_text"
     assert adapters.resolve("search", "mmx:search", check=False) == "mmx_search"
 
+    assert adapters.resolve("speech", check=False) == "bailian_tts"
     assert adapters.resolve("speech", "bailian:cosyvoice", check=False) == "cosyvoice"
     assert adapters.resolve("speech", "bailian:tts", check=False) == "bailian_tts"
+    assert adapters.resolve_with_model("speech", "bailian:qwen-audio-4-tts", check=False) == ("bailian_tts", "qwen-audio-4-tts")
+    assert adapters.resolve_with_model("speech", "cosyvoice-v3.5-plus", check=False) == ("cosyvoice", "cosyvoice-v3.5-plus")
     assert adapters.resolve("speech", "bailian:qwen_tts", check=False) == "qwen_tts"
     assert adapters.resolve("asr", "bailian:asr", check=False) == "bailian_asr"
     assert adapters.resolve("image", "bailian:image", check=False) == "bailian_image"
     assert adapters.resolve("edit", "bailian:edit", check=False) == "bailian_image"
+    assert adapters.resolve_with_model("image", "bailian:qwen-image-3.5", check=False) == ("bailian_image", "qwen-image-3.5")
+    assert adapters.narration_defaults("bailian_tts")["voice"] == "longanlingxin_v4"
+    with patch.dict(os.environ, {"VIRAL_NARRATOR_TTS_MODEL": "qwen-audio-3.1-tts-flash"}):
+        assert adapters.narration_defaults("bailian_tts")["voice"] == "longanlingxin_v3.1"
     assert adapters.resolve("video", "bailian:wan30", check=False) == "wan30"
     assert adapters.resolve("video", "bailian:happywan_prime", check=False) == "happywan_prime"
     assert adapters.resolve("video", "happywan-prime", check=False) == "happywan_prime"

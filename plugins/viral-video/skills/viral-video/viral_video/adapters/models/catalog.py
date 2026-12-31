@@ -54,8 +54,21 @@ ALIASES: dict[str, str] = {
     "bailian:wan27": "wan27",
     "bailian:wan": "wan27",
     "bailian:tts": "bailian_tts",
+    "bailian:speech": "bailian_tts",
     "bailian:qwen_audio_tts": "bailian_tts",
+    "qwen-audio-4-tts": "bailian_tts",
+    "qwen-audio-3.1-tts-flash": "bailian_tts",
+    "qwen-audio-3.1-tts-plus": "bailian_tts",
+    "bailian:qwen-audio-4-tts": "bailian_tts",
+    "bailian:qwen-audio-3.1-tts-flash": "bailian_tts",
+    "bailian:qwen-audio-3.1-tts-plus": "bailian_tts",
     "bailian:cosyvoice": "cosyvoice",
+    "cosyvoice-v3.5-plus": "cosyvoice",
+    "cosyvoice-v3.5-flash": "cosyvoice",
+    "cosyvoice-v3-flash": "cosyvoice",
+    "bailian:cosyvoice-v3.5-plus": "cosyvoice",
+    "bailian:cosyvoice-v3.5-flash": "cosyvoice",
+    "bailian:cosyvoice-v3-flash": "cosyvoice",
     "bailian:qwen_tts": "qwen_tts",
     "bailian:asr": "bailian_asr",
     "bailian:omni": "omni",
@@ -74,6 +87,10 @@ ALIASES: dict[str, str] = {
     "bailian:edit": "bailian_image",
     "bailian:qwen_image": "bailian_image",
     "bailian:bailian_image": "bailian_image",
+    "qwen-image-3.5": "bailian_image",
+    "qwen-image-3.0": "bailian_image",
+    "bailian:qwen-image-3.5": "bailian_image",
+    "bailian:qwen-image-3.0": "bailian_image",
     # Volcengine Ark (arkcli & Ark v3 HTTP: Seedance 2.6 & Seedance 2.5)
     "seedance": "seedance2",
     "volc_ark:seedance2": "seedance2",
@@ -221,7 +238,7 @@ DEFAULTS: dict[str, str] = {
     "image": "openai",
     "edit": "openai",
     "video": "auto",
-    "speech": "cosyvoice",
+    "speech": "bailian_tts",
     "text": "agent",
     "creative": "agent",
     "script": "agent",
@@ -322,6 +339,9 @@ MMX_HAILUO_LIMITS = ModelLimits(
 )
 MMX_IMAGE_LIMITS = ModelLimits(
     images=16,
+)
+BL_IMAGE_LIMITS = ModelLimits(
+    images=10,
 )
 
 
@@ -659,8 +679,9 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         transport="bl_cli",
         capabilities=("image", "edit"),
         tools=("bl",),
-        default_model="qwen-image-3.0",
-        candidates=("qwen-image-3.0", "qwen-image-2.1-pro"),
+        default_model="qwen-image-3.5",
+        candidates=("qwen-image-3.5", "qwen-image-3.0"),
+        limits=BL_IMAGE_LIMITS,
     ),
     "arkcli_image": ModelProfile(
         key="arkcli_image",
@@ -688,8 +709,8 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         transport="bl_cli",
         capabilities=("speech",),
         tools=("bl",),
-        default_model="cosyvoice-v3.5-flash",
-        candidates=("cosyvoice-v3.5-flash", "cosyvoice-v3-flash"),
+        default_model="cosyvoice-v3.5-plus",
+        candidates=("cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash"),
     ),
     "bailian_tts": ModelProfile(
         key="bailian_tts",
@@ -697,8 +718,8 @@ BUILTIN_MODELS: dict[str, ModelProfile] = {
         transport="bl_cli",
         capabilities=("speech",),
         tools=("bl",),
-        default_model="qwen-audio-3.1-tts-flash",
-        candidates=("qwen-audio-3.1-tts-flash", "qwen-audio-3.0-tts-flash"),
+        default_model="qwen-audio-4-tts",
+        candidates=("qwen-audio-4-tts", "qwen-audio-3.1-tts-flash"),
     ),
     "qwen_tts": ModelProfile(
         key="qwen_tts",
@@ -1034,9 +1055,20 @@ def stage_default(stage: str, raw_config: Mapping[str, Any]) -> str:
     if stage == "speech":
         if tts_env.startswith("qwen-audio-"):
             return "bailian_tts"
+        if tts_env.startswith("cosyvoice"):
+            return "cosyvoice"
         if tts_env.startswith("qwen"):
             return "qwen_tts"
     return DEFAULTS.get(stage, "auto")
+
+
+def _default_bailian_tts_voice(model_id: str) -> str:
+    low = (model_id or "").strip().lower()
+    if low.startswith("qwen-audio-3.1"):
+        return "longanlingxin_v3.1"
+    if low.startswith("qwen-audio-3.0"):
+        return "longanlingxin"
+    return "longanlingxin_v4"
 
 
 def narration_options(profile_key: str) -> dict[str, Any]:
@@ -1047,16 +1079,17 @@ def narration_options(profile_key: str) -> dict[str, Any]:
         "arkcli_speech": settings.arkcli_tts_model(),
         "mmx_speech": settings.mmx_tts_model(),
     }
+    eff_model = os.getenv("VIRAL_NARRATOR_TTS_MODEL", default_models.get(profile_key, ""))
     default_voices = {
         "cosyvoice": "longanyang",
-        "bailian_tts": "longanlingxin_v3.1",
+        "bailian_tts": _default_bailian_tts_voice(eff_model),
         "arkcli_speech": "zh_female_vv_uranus_bigtts",
         "mmx_speech": "English_expressive_narrator",
     }
     return dict(
         voice=os.getenv("VIRAL_NARRATOR_VOICE", default_voices.get(profile_key, "default")),
         rate=settings.narrator_speech_rate(),
-        model=os.getenv("VIRAL_NARRATOR_TTS_MODEL", default_models.get(profile_key, "")),
+        model=eff_model,
     )
 
 
@@ -1185,10 +1218,30 @@ REFERENCE_PRICING: dict[str, dict[str, Any]] = {
     "happywan": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.40, "720P": 0.60, "1080P": 1.00}, "default_per_sec": 0.60},
     "happywan-prime": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.60, "720P": 0.90, "1080P": 1.50, "4K": 2.40}, "default_per_sec": 0.90},
     "wan3.0-video": {"currency": "CNY", "unit": "video_second", "per_sec": {"480P": 0.40, "720P": 0.60, "1080P": 1.00}, "default_per_sec": 0.60},
+    "qwen-audio-4-tts": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.40},
+    "qwen-audio-3.1-tts-plus": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.40},
     "qwen-audio-3.1-tts-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.00},
-    "cosyvoice-v3.5-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 2.00},
+    "qwen-audio-3.0-tts-plus": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.40},
+    "qwen-audio-3.0-tts-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.00},
+    "cosyvoice-v3.5-plus": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 1.50},
+    "cosyvoice-v3.5-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 0.80},
     "cosyvoice-v3-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 2.00},
-    "qwen-image-3.0": {"currency": "CNY", "unit": "image", "per_image": 0.25},
+    "qwen3-tts-flash": {"currency": "CNY", "unit": "tts_chars", "per_10k_chars": 0.80},
+    "qwen-image-3.5": {
+        "currency": "CNY",
+        "unit": "image",
+        "per_size": {
+            "2048*2048": 0.16,
+            "2048x2048": 0.16,
+            "2688*1536": 0.16,
+            "1536*2688": 0.16,
+            "2368*1728": 0.16,
+            "1728*2368": 0.16,
+        },
+        "per_image": 0.08,
+        "per_ref_image": 0.05,
+    },
+    "qwen-image-3.0": {"currency": "CNY", "unit": "image", "per_image": 0.18, "per_ref_image": 0.02},
     "qwen4-max": {"currency": "CNY", "unit": "tokens", "input_per_1m": 10.0, "output_per_1m": 30.0},
     # OpenAI (USD)
     "gpt-6.3-astra": {"currency": "USD", "unit": "tokens", "input_per_1m": 8.0, "cached_input_per_1m": 0.4, "output_per_1m": 40.0},

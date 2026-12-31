@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checked_on": "2026-12-29",
+  "checked_on": "2026-12-31",
   "profiles": {
     "happywan": {
       "ids": [
@@ -191,13 +191,14 @@
     },
     "bailian_image": {
       "ids": [
-        "qwen-image-3.0"
+        "qwen-image-3.5"
       ],
       "evidence": "official_docs",
       "sources": [
-        "https://help.aliyun.com/en/model-studio/qwen-image-3-0"
+        "https://help.aliyun.com/en/model-studio/qwen-image-3-5",
+        "https://help.aliyun.com/zh/model-studio/qwen-image-3-5"
       ],
-      "notes": "图像生成与编辑，检查中文字形和产品几何"
+      "notes": "生图与多图编辑一体化（上限 10 张参考图），检查中文字形、多轮一致性与产品几何"
     },
     "arkcli_image": {
       "ids": [
@@ -223,23 +224,25 @@
     },
     "cosyvoice": {
       "ids": [
-        "cosyvoice-v3.5-flash"
+        "cosyvoice-v3.5-plus"
       ],
       "evidence": "official_docs",
       "sources": [
+        "https://help.aliyun.com/en/model-studio/cosyvoice-v3-5-plus",
         "https://help.aliyun.com/en/model-studio/cosyvoice-v3-5-flash"
       ],
-      "notes": "核对 voice 与模型代际匹配，试听音色与停顿"
+      "notes": "v3.5 系列需提供声音复刻或声音设计 voice ID（无内置系统音色）；传统系统音色请显式用 cosyvoice-v3-flash 或 bailian_tts"
     },
     "bailian_tts": {
       "ids": [
-        "qwen-audio-3.1-tts-flash"
+        "qwen-audio-4-tts"
       ],
       "evidence": "official_docs",
       "sources": [
-        "https://help.aliyun.com/en/model-studio/qwen-audio-3-1-tts-flash"
+        "https://help.aliyun.com/en/model-studio/qwen-audio-4-tts",
+        "https://help.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list"
       ],
-      "notes": "先试听方言、重音，CLI 未开放的控制不可假设"
+      "notes": "支持系统音色（如 longanlingxin_v4）、音色与韵律解耦复刻、多方言及自然语言指令，跨代际音色不可混用"
     },
     "qwen_tts": {
       "ids": [
@@ -384,16 +387,17 @@
     "MiniMax-H3": "https://platform.minimax.io/docs/api-reference/video-generation-v2-create",
     "MiniMax-Hailuo-2.3": "https://github.com/MiniMax-AI/cli/blob/main/src/commands/video/generate.ts",
     "gpt-image-2.5-sunburst": "https://developers.openai.com/api/docs/guides/image-prompting",
-    "qwen-image-2.1-pro": "https://help.aliyun.com/en/model-studio/newly-released-models",
+    "qwen-image-3.5": "https://help.aliyun.com/en/model-studio/qwen-image-3-5",
     "qwen-image-3.0": "https://help.aliyun.com/en/model-studio/qwen-image-3-0",
     "gpt-image-2.6-sunburst": "https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst",
     "doubao-seedream-5-5-261028": "https://docs.volcengine.com/docs/ark/seedream-5-5",
     "MiniMax-Hailuo-2.3-Fast": "https://github.com/MiniMax-AI/cli/blob/main/src/commands/video/generate.ts",
-    "qwen-audio-3.0-tts-flash": "https://help.aliyun.com/en/model-studio/qwen-audio-3-0-tts-flash",
+    "qwen-audio-4-tts": "https://help.aliyun.com/en/model-studio/qwen-audio-4-tts",
     "doubao-seedream-5-0-pro-260628": "https://docs.volcengine.com/docs/ark/model-list",
     "qwen-audio-3.1-tts-flash": "https://help.aliyun.com/en/model-studio/qwen-audio-3-1-tts-flash",
     "MiniMax-H3-Image": "https://platform.minimax.io/docs/api-reference/api-overview",
     "image-01": "https://platform.minimax.io/docs/api-reference/api-overview",
+    "cosyvoice-v3.5-plus": "https://help.aliyun.com/en/model-studio/cosyvoice-v3-5-plus",
     "cosyvoice-v3.5-flash": "https://help.aliyun.com/en/model-studio/cosyvoice-v3-5-flash",
     "cosyvoice-v3-flash": "https://help.aliyun.com/en/model-studio/cosyvoice-v3-flash",
     "speech-2.8-hd": "https://platform.minimax.io/docs/api-reference/api-overview",

@@ -75,7 +75,7 @@ def narrator_speech_rate() -> float:
         return 1.2
 
 
-# Bailian (bl 2.27.0 live catalog verified)
+# Bailian (bl 2.32.0 live catalog verified)
 def bl_model() -> str:
     return os.getenv("VIRAL_BL_MODEL", "happywan") or "happywan"
 
@@ -89,15 +89,15 @@ def bl_wan_video_model() -> str:
 
 
 def bl_image_model() -> str:
-    return os.getenv("VIRAL_BL_IMAGE_MODEL", "qwen-image-3.0") or "qwen-image-3.0"
+    return os.getenv("VIRAL_BL_IMAGE_MODEL", "qwen-image-3.5") or "qwen-image-3.5"
 
 
 def bl_tts_model() -> str:
-    return os.getenv("VIRAL_BL_TTS_MODEL", "qwen-audio-3.1-tts-flash") or "qwen-audio-3.1-tts-flash"
+    return os.getenv("VIRAL_BL_TTS_MODEL", "qwen-audio-4-tts") or "qwen-audio-4-tts"
 
 
 def bl_cosyvoice_model() -> str:
-    return os.getenv("VIRAL_COSYVOICE_MODEL", "cosyvoice-v3.5-flash") or "cosyvoice-v3.5-flash"
+    return os.getenv("VIRAL_COSYVOICE_MODEL", "cosyvoice-v3.5-plus") or "cosyvoice-v3.5-plus"
 
 
 def bl_asr_model() -> str:

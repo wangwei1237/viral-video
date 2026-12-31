@@ -8,7 +8,7 @@
    面向顶层应用编排暴露单一门面，按输入输出模态（`video` / `multimodal` / `review`）统一完成参数校验、调用前文件快照与调用后物理媒体核验、多角色声线裁剪、六维审片量表与一票否决解析。
 2. **Provider Transport 层（厂商通信底座：`viral_video/adapters/providers/`）**
    收敛各厂商平台的鉴权、文件上传、传输通道（标准库 HTTP / 四大厂商原生 CLI / 外部进程）、**实时 CLI 模型目录探测（`discover_models`）**与统一脱敏调用日志 `episode-NNN/logs/model_calls.jsonl`：
-   - `bailian`（阿里云百炼 / DashScope）：统一管理 `bl` CLI 调用（视频 `happywan` / `wan3.0-video`、图像生成与参考编辑 `qwen-image-3.0` 且默认关闭水印 `--watermark false`、语音合成 `cosyvoice-v3.5-flash` / `qwen-audio-3.1-tts-flash`、语音识别 `qwen-audio-3.1-asr-flash`、多模态审片 `qwen3.8-omni-flash`、文本 `qwen4-max`）、OSS 参考素材上传、DashScope 异步 HTTP API 轮询及 `bl model list --capability` 实时模型发现；
+   - `bailian`（阿里云百炼 / DashScope）：统一管理 `bl` CLI 调用（视频 `happywan` / `wan3.0-video`、图像生成与多图参考编辑 `qwen-image-3.5` 且默认关闭水印 `--watermark false`、语音合成 `qwen-audio-4-tts` / `cosyvoice-v3.5-plus`、语音识别 `qwen-audio-3.1-asr-flash`、多模态审片 `qwen3.8-omni-flash`、文本 `qwen4-max`）、OSS 参考素材上传、DashScope 异步 HTTP API 轮询及 `bl model list --capability` 实时模型发现；
    - `volc_ark`（火山方舟 Ark）：同时支持 **`arkcli` CLI 通道（`ark_cli`）**与 **`ARK_API_KEY` 直连异步 HTTP 通道（`ark_http`）**；`arkcli` 通道覆盖旗舰/极速视频（`+gen --modality video` + `gen get` 轮询，本地视频自动走 TOS 上传）、图片生成与参考编辑（`+gen --modality image`）、语音合成（`+gen --modality audio`）、多模态六维审片与文本/联网检索（`+chat`），并支持 `arkcli models search --modality` 实时发现；
    - `minimax`（MiniMax）：统一管理 **`mmx` CLI 通道（`mmx_cli`）**，覆盖 `MiniMax-H3` V2 多参考视频与 `MiniMax-Hailuo-2.3` V1 视频、图像生成与 1–16 张参考图编辑（`MiniMax-H3-Image`）、语音合成（`speech-2.8-hd`）、语音转写（`asr-1.0`）、文本对话（`MiniMax-M4`）与联网搜索；
    - `openai`（OpenAI CLI）：统一管理 `openai images generate`/`edit`、`openai responses create`（创意策划/剧情/剧本/分镜/连续性文本生成，支持 `gpt-6.3-astra` / `gpt-6.2-sol`）以及 `openai images models --all` / `openai models list` 实时模型发现；
@@ -27,9 +27,9 @@
 | **阿里云百炼 (`bailian`)** | 视频生成（4K 优速版） | `bailian:happywan_prime` (`happywan-prime`) | `happywan-prime` | `happywan-prime`, `happywan` | `bl_cli`；`2–45s`，支持原生 `4K`（SDR/HDR）与更高速推理 |
 | **阿里云百炼 (`bailian`)** | 视频生成（万相 3.0） | `bailian:wan30` (`wan30` / `wan3`) | `wan3.0-video` | `wan3.0-video`, `wan3.0-video-prime` | `bl_cli`；`2–30s`，支持首尾帧、`negative_prompt`、本地/远程多模态参考、视频编辑与延长 |
 | **阿里云百炼 (`bailian`)** | 视频生成（HTTP 首帧） | `bailian:wan27` (`wan27` / `wan`) | 按 `kind` 映射 | `wan2.7-r2v`, `wan2.7-i2v-2026-04-25` | `dashscope_http` + `bl` 上传；`2–15s`，支持精确 `first_frame`、`remote` 与 `negative_prompt` |
-| **阿里云百炼 (`bailian`)** | 图像生成与编辑 | `bailian:image` / `bailian:edit` | `qwen-image-3.0` | `qwen-image-3.0`, `qwen-image-2.1-pro` | `bl_cli`；支持生图与多图 `edit`，自动传 `--watermark false` 保证无水印 |
-| **阿里云百炼 (`bailian`)** | 语音合成（CosyVoice） | `bailian:cosyvoice` (`cosyvoice`) | `cosyvoice-v3.5-flash` | `cosyvoice-v3.5-flash`, `cosyvoice-v3-flash` | `bl_cli`；默认旁白音色 `longanyang` |
-| **阿里云百炼 (`bailian`)** | 语音合成（Qwen Audio） | `bailian:tts` (`bailian_tts`) | `qwen-audio-3.1-tts-flash` | `qwen-audio-3.1-tts-flash`, `qwen-audio-3.0-tts-flash` | `bl_cli`；百炼 CLI 原生默认 TTS，默认音色 `longanlingxin_v3.1` |
+| **阿里云百炼 (`bailian`)** | 图像生成与编辑 | `bailian:image` / `bailian:edit` | `qwen-image-3.5` | `qwen-image-3.5`, `qwen-image-3.0` | `bl_cli`；生图与多图 `edit` 一体化（上限 10 张参考图、支持高一致性多轮编辑与 RGBA），自动传 `--watermark false` |
+| **阿里云百炼 (`bailian`)** | 语音合成（Qwen Audio 4） | `bailian:tts` (`bailian_tts`) | `qwen-audio-4-tts` | `qwen-audio-4-tts`, `qwen-audio-3.1-tts-flash` | `bl_cli`；内置默认语音路由，默认系统音色 `longanlingxin_v4`（切 3.1 自动匹配 `longanlingxin_v3.1`），支持方言与 `--instruction` |
+| **阿里云百炼 (`bailian`)** | 语音合成（CosyVoice 3.5） | `bailian:cosyvoice` (`cosyvoice`) | `cosyvoice-v3.5-plus` | `cosyvoice-v3.5-plus`, `cosyvoice-v3.5-flash` | `bl_cli`；高表现力声音复刻与声音设计（v3.5 需传复刻/设计音色 ID；旧系统音色 `longanyang` 显式传 `cosyvoice-v3-flash`） |
 | **阿里云百炼 (`bailian`)** | 语音合成（HTTP） | `bailian:qwen_tts` (`qwen_tts`) | `qwen3-tts-flash` | `qwen3-tts-flash`, `qwen-tts-flash` | `dashscope_http`；`VIRAL_NARRATOR_TTS_MODEL=qwen3*` 时启用 |
 | **阿里云百炼 (`bailian`)** | 语音转写（ASR） | `bailian:asr` (`bailian_asr`) | `qwen-audio-3.1-asr-flash` | `qwen-audio-3.1-asr-flash`, `fun-asr` | `bl_cli`（`bl speech recognize`） |
 | **阿里云百炼 (`bailian`)** | 六维多模态审片 | `bailian:omni` (`omni`) | `qwen3.8-omni-flash` | `qwen3.8-omni-flash`, `qwen3.5-omni-flash` | `bl_cli`（`bl omni --text-only`） |
@@ -92,7 +92,7 @@ Agent 在项目启动或需要选模/换模时，通过以下两级命令自主�
 用户级 `~/.config/viral-video/providers.json` 的 `defaults` 用于持久指定本机各阶段默认模型（优先级高于 `E/production_plan.json` 的普通 `services`/`video`，仅可被本次用户提示词 `user_overrides`、环境变量或 CLI `--provider`/`--model` 覆盖）：
 
 ```json
-{"defaults":{"creative":"openai:gpt-6.3-astra","script":"openai:gpt-6.3-astra","storyboard":"openai:gpt-6.3-astra","video":"bailian:happywan","image":"openai:image","edit":"openai:edit","speech":"bailian:cosyvoice"}}
+{"defaults":{"creative":"openai:gpt-6.3-astra","script":"openai:gpt-6.3-astra","storyboard":"openai:gpt-6.3-astra","video":"bailian:happywan","image":"bailian:qwen-image-3.5","edit":"bailian:qwen-image-3.5","speech":"bailian:qwen-audio-4-tts"}}
 ```
 
 创意与剧情类阶段解析优先级（**用户本次指定 > 全局配置 > 项目兜底 > 内置默认**）：单次 `--provider`/`--model`（或 `request.json` 的 `provider`/`model`）> 环境变量（`VIRAL_CREATIVE_MODEL` / `VIRAL_SCRIPT_MODEL` / `VIRAL_STORYBOARD_MODEL` / `VIRAL_WRITING_MODEL`）> 经 `initialPrompt.md` 校验的 `user_overrides[stage]` > 用户全局 `providers.json` 的 `defaults[stage|text]` > 项目 `E/production_plan.json` 的 `services[stage|text]` / `creative_plan.json` 的 `creative_models` > 内置默认 `agent`。

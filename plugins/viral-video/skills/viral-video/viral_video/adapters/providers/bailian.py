@@ -570,6 +570,14 @@ class BailianProvider:
             model = str(payload.get("model") or effective_model_id(profile))
             if model:
                 args += ["--model", model]
+            for opt_key, flag in (
+                ("language", "--language"),
+                ("instruction", "--instruction"),
+                ("base_url", "--base-url"),
+                ("config", "--config"),
+            ):
+                if payload.get(opt_key):
+                    args += [flag, str(payload[opt_key])]
             proc = _run_bl(
                 args,
                 stage="speech",
@@ -581,6 +589,10 @@ class BailianProvider:
             return {"text": proc.stdout}
 
         if stage in ("image", "edit") and profile.transport == "bl_cli":
+            ref_images = list(payload.get("images") or [])
+            max_imgs = profile.limits.images
+            if max_imgs is not None and len(ref_images) > max_imgs:
+                raise ValueError(f"{profile.key} accepts up to {max_imgs} reference images")
             sub = "edit" if stage == "edit" else "generate"
             args = [
                 "image",
@@ -592,7 +604,7 @@ class BailianProvider:
                 "--watermark",
                 "true" if payload.get("watermark") else "false",
             ]
-            for img in payload.get("images") or []:
+            for img in ref_images:
                 args += ["--image", str(img)]
             model = str(payload.get("model") or effective_model_id(profile))
             if model:
@@ -600,6 +612,14 @@ class BailianProvider:
             for opt in ("size", "prompt"):
                 if payload.get(opt):
                     args += ["--" + opt, str(payload[opt])]
+            for opt_key, flag in (
+                ("seed", "--seed"),
+                ("negative_prompt", "--negative-prompt"),
+                ("base_url", "--base-url"),
+                ("config", "--config"),
+            ):
+                if payload.get(opt_key) is not None and str(payload.get(opt_key)) != "":
+                    args += [flag, str(payload[opt_key])]
             proc = _run_bl(
                 args,
                 stage=stage,
@@ -607,7 +627,7 @@ class BailianProvider:
                 model=model or None,
                 timeout=300,
                 shot_hint=str(payload.get("name") or ""),
-                usage={"images": 1, "size": str(payload.get("size") or "auto"), "ref_images": len(payload.get("images") or [])},
+                usage={"images": 1, "size": str(payload.get("size") or "auto"), "ref_images": len(ref_images)},
             )
             return {"text": proc.stdout}
 

@@ -105,6 +105,12 @@ with patch.dict(os.environ, {"VIRAL_PROVIDERS_JSON": "{}"}, clear=True), patch("
             dict(prompt="edit", directory=".", name="x", images=[f"{i}.png" for i in range(17)]),
         )
     with reject(ValueError):
+        bailian.BailianProvider().invoke_service(
+            BUILTIN_MODELS["bailian_image"],
+            "edit",
+            dict(prompt="edit", directory=".", name="x", images=[f"{i}.png" for i in range(11)]),
+        )
+    with reject(ValueError):
         bailian.BailianProvider().render_video(
             BUILTIN_MODELS["wan30"],
             kind="r2v",
