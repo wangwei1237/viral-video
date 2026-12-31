@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">验收与返工｜系统如何决定继续、重做或停止</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title"><title id="title">验收与返工｜Agent 如何决定继续、重做或停止</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
-<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">06    /    验收与返工｜系统如何决定继续、重做或停止</text>
+<text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">06    /    验收与返工｜Agent 如何决定继续、重做或停止</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">适用于 01–05 的正式验收。工作流的依赖关系保持无环，返工时由系统重新判断哪些产物已经失效。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   准备</text>
@@ -15,7 +15,7 @@
 <rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">criteria</text>
 <text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查看阶段、模式和风格要求</text>
-<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">六个环节另需摄影证据</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画、选模与物理要求</text>
 <polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -55,7 +55,7 @@
 <rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#fff0df"/>
 <text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">ESCALATED  停止自动重试</text>
 <text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">保留候选，报告未解决项</text>
-<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">每阶段最多自动返工两轮</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">阶段返工上限为两轮</text>
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   示例</text>

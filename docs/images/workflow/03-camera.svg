@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">03    /    分镜与摄影｜决定观众何时看到什么</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">读主模式摄影指南。先定信息顺序，再选机位。固定镜头里的人物走位、光线与声音同样能推动叙事。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   分镜</text>
@@ -41,7 +41,7 @@
 <rect x="1040.3333333333335" y="342" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="1225.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">其他四种</text>
 <text x="1225.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">复核已经准备的素材</text>
-<text x="1225.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对角色和道具绑定</text>
+<text x="1225.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对角色、道具朝向与接触面</text>
 <rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   编译</text>
@@ -55,7 +55,7 @@
 <rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">逐镜核对连续性</text>
 <text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">视线、动作、口型和切点</text>
-<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查全片与单镜指令冲突</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查共享道具与整集物理计划</text>
 <polyline points="628.6666666666667,568 660.6666666666667,568" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -76,13 +76,13 @@
 <text x="448.33333333333337" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">纯本地镜记录免图依据</text>
 <rect x="663.6666666666667" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">确认分镜</text>
-<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查主体、遮挡与字幕空间</text>
-<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">animatic --confirm</text>
+<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">放大查朝向、遮挡与字幕空间</text>
+<text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">storyboard animatic --confirm</text>
 <polyline points="628.6666666666667,737 660.6666666666667,737" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,737.0 651.3,742.7 651.3,731.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
-<text x="1233.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">核对模型和费用</text>
-<text x="1233.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查任务状态与已有素材</text>
+<text x="1233.6666666666667" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">逐镜审计与估价</text>
+<text x="1233.6666666666667" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">models audit → 核对缺项</text>
 <text x="1233.6666666666667" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">estimate → plan_id</text>
 <polyline points="1021.3333333333335,737 1053.3333333333335,737" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,737.0 1044.0,742.7 1044.0,731.3" fill="#006d61"/>

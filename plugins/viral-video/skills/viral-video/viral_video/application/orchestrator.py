@@ -15,13 +15,14 @@ from viral_video.application import production, workflow
 from viral_video.core.context import ProductionContext, sync_routing_env
 from viral_video.core.settings import auto_viewer, config_dir, image_concurrency, preferences_file, providers_file, safe_workspace_path
 from viral_video.creation import scaffold as scaffold_engine, storyboard as sb_engine
+from viral_video.domain import physics
 from viral_video.domain.plan import mode, video_spec
 from viral_video.domain.style import resolve as resolve_style
-from viral_video.media import deliver, kenburns, media_prep, subtitle_designer, timeline
+from viral_video.media import deliver, kenburns, media_prep, physics_probe, subtitle_designer, timeline
 from viral_video.ports.contracts import bind_task_recorder
 from viral_video.presentation import viewer
 from viral_video.quality import approval, asset_check, inspection, verify as mp4_verify
-from viral_video.storage import database, ledger
+from viral_video.storage import database, ledger, physics_store
 from viral_video.storage.registry import lock, read
 
 VISUAL_MILESTONE_STAGES = frozenset(
@@ -81,6 +82,104 @@ def _run_production_action(ctx: ProductionContext, action: str, argv: list[str])
     if action in VIEWER_REFRESH_ACTIONS and not (action == "render" and "--dry-run" in argv):
         _refresh_viewer(ctx, quiet=True)
     return result
+
+
+def _load_episode_shots_and_scenes(ctx: ProductionContext) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    sb_file = ctx.episode / "storyboard.json"
+    if sb_file.is_file():
+        sb = read(sb_file, {})
+        if isinstance(sb, dict):
+            return list(sb.get("shots") or []), list(sb.get("scenes") or [])
+    scenes_dir = ctx.episode / "scenes"
+    scene_files = sorted(scenes_dir.glob("scene-*.json")) if scenes_dir.is_dir() else []
+    if scene_files:
+        shots: list[dict[str, Any]] = []
+        scenes: list[dict[str, Any]] = []
+        for sf in scene_files:
+            data = read(sf, {})
+            if isinstance(data, dict):
+                if isinstance(data.get("scene"), dict):
+                    scenes.append(data["scene"])
+                shots.extend(sh for sh in (data.get("shots") or []) if isinstance(sh, dict))
+        return shots, scenes
+    raise ValueError(f"No compiled storyboard.json or scenes/scene-*.json found in {ctx.episode}")
+
+
+def _run_physics_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog=f"viral {ctx.project.name} physics", description="World-model physical invariant profiler, visual diagnostic probe, and rule evolution ledger.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("rules", help="Show merged 3-layer physical invariant families and failure archetypes")
+
+    p_prof = sub.add_parser("profile", help="Profile storyboard shots across all physical invariant families")
+    p_prof.add_argument("--shot", default=None, help="Filter to a single shot ID (e.g., S01-004)")
+
+    p_probe = sub.add_parser("probe", help="Render 2x animatic crops, 5-phase strips and continuous physics previews")
+    p_probe.add_argument("--shot", default=None, help="Probe a single shot ID")
+
+    p_rec = sub.add_parser("record-case", help="Encode a generalized post-mortem physical failure archetype into project or global rules")
+    p_rec.add_argument("--family", required=True, help="Target physical invariant family ID")
+    p_rec.add_argument("--id", dest="case_id", required=True, help="Unique snake_case failure archetype ID")
+    p_rec.add_argument("--symptom", required=True, help="Observable physical violation symptom (>=6 chars)")
+    p_rec.add_argument("--root-cause", required=True, help="Generative/observational root cause (>=6 chars)")
+    p_rec.add_argument("--prevention", required=True, help="Prompt/probe prevention rule (>=6 chars)")
+    p_rec.add_argument("--trigger", default=None, help="Optional regex cue to auto-trigger this family on future shots")
+    p_rec.add_argument("--global", dest="global_scope", action="store_true", help="Save to user VIRAL_CONFIG_DIR/physics_rules.json instead of project overlay")
+
+    args = ap.parse_args(argv)
+
+    if args.cmd == "rules":
+        rules, sources = physics_store.load_merged_rules(ctx.project)
+        print(
+            json.dumps(
+                {
+                    "version": rules["version"],
+                    "updated_on": rules["updated_on"],
+                    "sources": sources,
+                    "family_count": len(rules["families"]),
+                    "total_archetypes": sum(len(f["failure_archetypes"]) for f in rules["families"].values()),
+                    "families": rules["families"],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "profile":
+        rules, sources = physics_store.load_merged_rules(ctx.project)
+        shots, scenes = _load_episode_shots_and_scenes(ctx)
+        prof = physics.profile_storyboard(shots, scenes=scenes, rules=rules)
+        prof["sources"] = sources
+        if args.shot:
+            matched = [s for s in prof["shots"] if s["shot"] == args.shot]
+            if not matched:
+                raise ValueError(f"Unknown shot {args.shot!r}")
+            prof["shots"] = matched
+        print(json.dumps(prof, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "probe":
+        shots, scenes = _load_episode_shots_and_scenes(ctx)
+        summary = physics_probe.run_probes(ctx.project, ctx.episode, shots, scenes, target_shot=args.shot)
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "record-case":
+        res = physics_store.record_failure_case(
+            ctx.project,
+            family=args.family,
+            case_id=args.case_id,
+            symptom=args.symptom,
+            root_cause=args.root_cause,
+            prevention=args.prevention,
+            trigger=args.trigger,
+            global_scope=bool(args.global_scope),
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    return 0
 
 
 def _run_storyboard_subcommand(ctx: ProductionContext, argv: list[str]) -> int:
@@ -454,6 +553,9 @@ def dispatch(ctx: ProductionContext, command: str, argv: list[str]) -> int:
                 continue
             filtered.append(tok)
         return asset_check.run_cli(ctx.project, ep_arg, filtered)
+
+    if command == "physics":
+        return _run_physics_subcommand(ctx, argv)
 
     if command == "media":
         print(json.dumps(media_prep.run_media_prep(argv), ensure_ascii=False, indent=2))

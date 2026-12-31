@@ -94,6 +94,9 @@
    - `role: "narration"`（仅当分镜 `mode == "narration"` 时合法）必须填写非空 `narration_text`，建议单镜 3–6 秒；后期合成会自动按实测语音贴合，若旁白超出单镜模型时长上限，可渲染同镜号 `b` 续接片（`clips/<shot_id>b.mp4`）由混剪器自动叠化拼接。
 6. **180 度空间轴线与单一主动作**：
    - 双人或多人对话严格保持同一侧摄影机轴线，利用建立镜头、过肩正反打与听者反应镜头衔接；每镜聚焦一个主动作与一种主导运镜，避免在同一短镜内塞入多段跳跃指令。
+7. **物理世界不变量与可选 `physics` 契约**：
+   - 凡镜头涉及非对称器物三维朝向（`frame_transform`）、执行器与功能面接触（`affordance_mechanics`）、重力支撑与流体（`gravity_support_fluid`）、高速刚体与手部运动学（`rigid_kinematics`）、镜面光影与风烟矢量场（`optics_field`）或唯一器物跨帧守恒（`state_conservation`），`animatic_prompt` 与 `prompt` 须显式写清三维朝向（功能面朝使用者、背侧站位观众侧仅见背壳）、具体接触面与唯一实体状态。
+   - 高风险交互镜头可在 `Shot` 对象上声明可选结构化契约 `"physics": {"invariants": [...], "strict": true, "viewpoint_transform": "reorient_to_actor", "interactions": [{"actor": "...", "effector": "...", "object": "...", "active_surface": "...", "forbidden_surface": "..."}], "conservation": [...]}`（完整规范见[物理世界与空间一致性](physical_reality.md)）。
 
 ## 模型决策
 

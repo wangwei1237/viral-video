@@ -34,8 +34,8 @@ disable-model-invocation: true
 | 模型选型、换模或外部写作模型 | [模型架构与自主选型](references/providers.md) |
 | 选定主/辅模式与风格包 | `modes/<primary>/MODE.md`、`modes/<primary>/CAMERA.md`、`config/style_registry.json`、`styles/<style_id>/STYLE.md` |
 | 实材 vs AI 决策与本地媒体处理 | [真实素材与 AI 决策指南](references/media_sourcing.md) |
-| 剧本、美术三库、分镜与摄影 | [剧本规范](references/craft/screenwriting.md)、[美术三库](references/craft/art_direction.md)、[分镜 Schema](references/craft/cinematography.md)、[摄影决策入口](references/craft/camera/README.md) |
-| 逐镜审片与摄影验收 | [六维审片量表](references/craft/review_rubric.md)、[摄影验收](references/craft/camera/motion_quality.md) |
+| 剧本、美术三库、分镜与摄影 | [剧本规范](references/craft/screenwriting.md)、[美术三库](references/craft/art_direction.md)、[分镜 Schema](references/craft/cinematography.md)、[物理世界与空间一致性](references/craft/physical_reality.md)、[摄影决策入口](references/craft/camera/README.md) |
+| 逐镜审片与摄影验收 | [六维审片量表](references/craft/review_rubric.md)、[物理世界与空间一致性](references/craft/physical_reality.md)、[摄影验收](references/craft/camera/motion_quality.md) |
 | 时间轴、字幕设计与双版导出 | [时间轴与导出协议](references/production.md)、[字幕视觉设计](references/subtitle_design.md) |
 
 ## 3. 阶段 0：运行环境与模型路由
@@ -93,12 +93,12 @@ R="$V/scripts/viral"
 - **编译与静态预演**：
   1. 执行 `"$R" "$P" compile`（本地编译 + 三库与实材校验 + 生成 `continuity_prompt.txt`；如需外部连续性服务显式加 `--with-continuity`），复核 `storyboard.json` 与连续性。
   2. 运行 `storyboard validate`、`storyboard graph`，检查无误后验收 `compile`。
-  3. 对 AI 镜头执行 `storyboard animatic`（可加 `--generate --concurrency 3` 并发出图），逐镜肉眼核查全部静帧构图与安全区后，再执行 `storyboard animatic --confirm` 并验收 `animatic`。
+  3. 对 AI 镜头执行 `storyboard animatic`（可加 `--generate --concurrency 3` 并发出图），按[物理世界与空间一致性](references/craft/physical_reality.md)运行 `physics profile` / `physics probe` 生成 1:1 2× 局部放大探针图，逐镜核查静帧构图、安全区与六大物理不变量（非对称器物三维朝向、有效功能面接触、重力支撑与流体、刚体几何与手部解剖、光影反射矢量场、唯一器物守恒），发现反向或错位须局部编辑或重绘修正后再执行 `storyboard animatic --confirm` 并验收 `animatic`。
 
 ## 7. 阶段 4：镜头生产、审片与恢复（`render` / `review`）
 
 1. **先预估再提交**：编译后执行 `models audit`，重点镜头执行 `models match --shot ID`，检查缺项与参考素材限制。运行 `"$R" "$P" estimate`（或 `render --dry-run`）核对镜头清单、路由模型、估算时长/费用与 `plan_id`（需考虑图片、配音与返工，不虚构价格，尊重超限提示）。确认后用**相同筛选参数**执行 `"$R" "$P" render --plan-id ID`；如委托外部审片模型，两次均加 `--with-review`。重投或换模前必须重新预估。
-2. **独立验收 `render` 与逐镜 `review`**：渲染完成后用 `status` 核对技术回执并单独执行 `finish render` 验收；随后逐镜查看实际视频（首中尾帧、完整音画与连播），对照[六维审片量表](references/craft/review_rubric.md)和[摄影验收](references/craft/camera/motion_quality.md)执行 `judge`（AI 镜头）或 `review`（本地注册镜头）。待全部镜头均为 `ACCEPT` 后，单独提交并验收 `review` 阶段。
+2. **独立验收 `render` 与逐镜 `review`**：渲染完成后用 `status` 核对技术回执并单独执行 `finish render` 验收；随后逐镜查看实际视频（首中尾帧、完整音画与连播；激活物理不变量的镜头运行 `physics probe` 查看五相原生高清时间条带及 `<ID>_samples.mp4`，按计划帧率（≥3 FPS）核验三维朝向、功能面接触、重力流体、刚体与解剖守恒、光影反射及单实例永存，违反任一不变量按对应否决轴 `≤ 5` 一票否决；新发现的物理故障原型用 `physics record-case` 沉淀入规则库），对照[六维审片量表](references/craft/review_rubric.md)和[摄影验收](references/craft/camera/motion_quality.md)执行 `judge`（AI 镜头）或 `review`（本地注册镜头）。待全部镜头均为 `ACCEPT` 后，单独提交并验收 `review` 阶段。
    - 有驱动切片的候选逐镜执行 `sync-preview ID`，Agent 对照正式音轨检查口型、节拍、身份、口音和跨镜衔接，写入专项评估后再验收 review。混剪必须沿用切片计划的转场和母带偏移。
 3. **异常与恢复**：遇到 `UNRESOLVED` 优先 `recover <shot_id>` 拉回原远程任务，未确认失败前严禁重投；详细状态机与定向返工命令见[操作手册](references/operations.md)。随时可用 `"$R" "$P" cost` 查看分模型耗时与参考费用，用 `viewer` 浏览离线审片页。
 

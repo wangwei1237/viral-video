@@ -12,9 +12,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from viral_video.core import settings
+from viral_video.core import settings, physics_config
 from viral_video.core.context import ProductionContext
 from viral_video.creation.assets import _build_cast_index, _build_prop_index, _build_set_index
+from viral_video.domain import physics
 from viral_video.domain.render_graph import compute_chain_groups
 from viral_video.domain.storyboard import Shot, Storyboard
 
@@ -78,7 +79,12 @@ def _extract_dialog(prompt: str) -> str | None:
     return dialog if len(dialog) > 2 else None
 
 
-def lint_against_manifests(sb: Storyboard, ep_dir: Path) -> list[str]:
+def _physics_plan(sb: Storyboard, ep_dir: Path) -> dict[str, Any]:
+    rules, _ = physics_config.load(ep_dir.parent, physics.merge_rules)
+    return physics.build_plan(sb.model_dump(), rules)["shots"]
+
+
+def lint_against_manifests(sb: Storyboard, ep_dir: Path, *, profiles=None) -> list[str]:
     """Cross-fragment lints comparing storyboard references against three-pillar manifests."""
     warns: list[str] = []
     cast_names = _extract_names(_safe_load_json(ep_dir / "cast.json"))
@@ -152,6 +158,8 @@ def lint_against_manifests(sb: Storyboard, ep_dir: Path) -> list[str]:
             "keep camera_language to framing/lens principles and put specific moves in each shot prompt"
         )
 
+    if profiles is None:
+        profiles = _physics_plan(sb, ep_dir)
     for shot in sb.shots:
         ap = (shot.animatic_prompt or "").strip()
         if ap:
@@ -161,6 +169,7 @@ def lint_against_manifests(sb: Storyboard, ep_dir: Path) -> list[str]:
                     f"{shot.id}: animatic_prompt describes camera motion ({hit.group(0)!r}); "
                     "describe a single static moment for storyboard frame generation"
                 )
+        warns.extend(profiles[shot.id]["contract_warnings"])
 
     return warns
 
@@ -175,7 +184,11 @@ def validate_storyboard(ctx: ProductionContext, scene_num: int | None = None) ->
             return 2
         data = json.loads(sf.read_text(encoding="utf-8"))
         try:
-            Storyboard.model_validate({"title": "validate-only", "scenes": [data["scene"]], "shots": data["shots"]})
+            preview = Storyboard.model_validate({"title": "validate-only", "scenes": [data["scene"]], "shots": data["shots"]})
+            # Shared props can only be resolved at full compile.
+            rules, _ = physics_config.load(ctx.project, physics.merge_rules)
+            for shot in preview.shots:
+                physics.validate_shot_spec(shot.physics, shot.id, known_families=rules["families"])
         except Exception as e:
             print(f"VALIDATION FAILED for scene {scene_num}:\n{e}", file=sys.stderr)
             return 1
@@ -229,7 +242,8 @@ def build_continuity_prompt(sb: Storyboard, ep_dir: Path) -> str:
         "4. 动作连贯性问题（如前一个镜头角色站着，下一个镜头突然坐着，且是链式续接）\n"
         "5. 台词内容与场景设定冲突\n"
         "6. 180度空间轴线与视线/屏幕方向矛盾（如双人对话反打错侧、无过渡越轴、递物或运动方向反转）\n"
-        "7. 机位运镜或尾帧续接不当（如换机位反打或旁白镜开启 use_prev_last_frame_as_first、起落幅与下镜冲突，或全片 camera_language 与单镜运动指令打架）\n\n"
+        "7. 机位运镜或尾帧续接不当（如换机位反打或旁白镜开启 use_prev_last_frame_as_first、起落幅与下镜冲突，或全片 camera_language 与单镜运动指令打架）\n"
+        "8. 物理世界规律与三维空间一致性矛盾（六大不变量：二维参考图未做三维坐标旋转导致非对称物体180°反向、手部/工具未接触有效功能操作面、重力支撑悬空滑步或流体反重力倾倒、刚体弯曲变形与解剖关节异常、光源阴影/镜面反射/风烟矢量场打架、唯一器物分身克隆或受迫反应早于施力接触）\n\n"
     )
     prompt += "完整场景和角色引用 " + json.dumps([s.model_dump() for s in sb.scenes], ensure_ascii=False) + "\n"
     if lore_text:
@@ -335,12 +349,13 @@ def compile_scenes(
         sb_data["bgm"] = json.loads(bgm_cfg_path.read_text(encoding="utf-8"))
 
     sb = Storyboard.model_validate(sb_data)
+    profiles = _physics_plan(sb, ep_dir)
     sb_path = ep_dir / "storyboard.json"
     sb_path.write_text(json.dumps(sb.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8")
 
     prompt = build_continuity_prompt(sb, ep_dir)
     (ep_dir / "continuity_prompt.txt").write_text(prompt, encoding="utf-8")
-    all_warnings = list(dict.fromkeys(lint_against_manifests(sb, ep_dir) + sb.lint()))
+    all_warnings = list(dict.fromkeys(lint_against_manifests(sb, ep_dir, profiles=profiles) + sb.lint()))
     return sb, prompt, all_warnings
 
 
@@ -397,18 +412,42 @@ def _animatic_reference_entries(ep_dir: Path, sb: Storyboard, shots: list[Shot])
         sc = scene_map.get(shot.scene)
         set_id = shot.set_id or (sc.set_id if sc else None)
         if set_id:
+            set_path = set_index.get(set_id)
+            set_note = ""
+            if set_path:
+                set_md = Path(set_path).parent / "set.md"
+                if set_md.is_file():
+                    try:
+                        set_note = physics.format_set_physics_note(
+                            physics.parse_asset_physics_frontmatter(set_md.read_text(encoding="utf-8"))
+                        )
+                    except OSError:
+                        set_note = ""
+            set_suffix = f" {set_note}" if set_note else ""
             add(
-                set_index.get(set_id),
+                set_path,
                 "location",
                 set_id,
-                f"Location reference for {set_id}. Preserve architecture, spatial layout, lighting mood, and main environmental elements.",
+                f"Location reference for {set_id}. Preserve architecture, spatial layout, lighting mood, and main environmental elements.{set_suffix} {physics.UNIVERSAL_SET_PRIOR_RULE}",
             )
         for name in shot.props or []:
+            prop_path = prop_index.get(name)
+            extra_orient = ""
+            if prop_path:
+                prop_md = Path(prop_path).parent / "prop.md"
+                if prop_md.is_file():
+                    try:
+                        extra_orient = physics.format_prop_orientation_note(
+                            physics.parse_asset_physics_frontmatter(prop_md.read_text(encoding="utf-8"))
+                        )
+                    except OSError:
+                        extra_orient = ""
+            orient_suffix = f" {extra_orient}" if extra_orient else ""
             add(
-                prop_index.get(name),
+                prop_path,
                 "prop",
                 name,
-                f"Prop reference for {name}. Preserve shape, material, color, texture, and scale.",
+                f"Prop reference for {name}. Preserve shape, material, color, texture, and scale.{orient_suffix} {physics.UNIVERSAL_PROP_PRIOR_RULE}",
             )
     return refs
 
@@ -472,11 +511,16 @@ def build_animatic_manifest(
         if extra_bit:
             style_bits.append(extra_bit)
 
+    profiles = _physics_plan(sb, ep_dir)
+    plan_path = ep_dir / "physics_plan.json"
+    if plan_path.exists() and _safe_load_json(plan_path) != {"version": 1, "shots": profiles}:
+        raise ValueError("Stale physics plan; compile first")
     total = len(sb.shots)
     for i, shot in enumerate(sb.shots, 1):
         prefix = shot.id
         prompt_path = panel_dir / f"{prefix}.prompt.txt"
         reference_entries = _animatic_reference_entries(ep_dir, sb, [shot])
+        phys_guard = profiles[shot.id]["guardrails"]
         lines = [
             f"Create static storyboard reference image {i}/{total} for one video clip.",
             "",
@@ -506,6 +550,7 @@ def build_animatic_manifest(
                 f"1. {shot.id} [{tc_s}-{tc_e}], {shot.kind}, {shot.duration}s",
                 f"   Characters: {chars}",
                 f"   Visual: {panel_prompt}",
+                *([f"   Physical invariants: {phys_guard}"] if phys_guard else []),
                 f"   Narrative purpose: {shot.narrative_purpose or 'n/a'}",
                 "",
                 "Important: this is a still storyboard reference for one video clip, not a literal video first frame.",

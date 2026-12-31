@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">05    /    后期与交付｜从合格镜头到双版成片</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">先完成同一份无字母版，再校准时间轴、制作字幕与检查整片。重新剪辑时使用新的交付目录。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   editing</text>
@@ -41,15 +41,15 @@
 <polyline points="628.6666666666667,399 660.6666666666667,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,399.0 651.3,404.7 651.3,393.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
-<text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">quality 整片复核</text>
+<text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">quality 验收母版</text>
 <text x="1233.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对事实、节奏、黑帧与静音</text>
-<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按时间码提交摄影证据</text>
+<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画、选模与物理证据</text>
 <polyline points="1021.3333333333335,399 1053.3333333333335,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,399.0 1044.0,404.7 1044.0,393.3" fill="#006d61"/>
 <rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
-<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   delivery</text>
-<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">导出与整理</text>
+<text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   导出</text>
+<text x="139" y="596.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">run delivery</text>
 <polyline points="139,469 139,496" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="139.0,496.0 133.3,486.6 144.7,486.6" fill="#006d61"/>
 <rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#dcf4ec"/>

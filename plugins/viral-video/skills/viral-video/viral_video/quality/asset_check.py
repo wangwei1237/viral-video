@@ -14,6 +14,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from viral_video.domain import physics
+from viral_video.storage import physics_store
+
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 PILLARS = (
@@ -261,6 +264,7 @@ def check_project(proj_dir: Path, episode: str = "episode-001", stage: str = "co
     plan = _load_json(proj_dir / "creative_plan.json") or {}
     allow_empty = plan.get("allow_empty_assets") is True
     allow_reason = str(plan.get("allow_empty_assets_reason") or "").strip()
+    phys_rules, _ = physics_store.load_merged_rules(proj_dir)
 
     counts: dict[str, int] = {}
     for folder_name, manifest_name, md_name in PILLARS:
@@ -306,6 +310,18 @@ def check_project(proj_dir: Path, episode: str = "episode-001", stage: str = "co
             md_path = entry.get("md_path")
             if not md_path or not Path(md_path).exists():
                 warnings.append(f"{folder_name}/{name} is missing its description card ({md_name}).")
+            elif folder_name == "props":
+                try:
+                    md_text = Path(md_path).read_text(encoding="utf-8")
+                except OSError:
+                    md_text = ""
+                if physics.detect_directional_props({"props": [name], "prompt": md_text}, rules=phys_rules):
+                    orient_meta = physics.parse_prop_frontmatter(md_text)
+                    if not orient_meta and not physics.has_orientation_spec(md_text):
+                        warnings.append(
+                            f"props/{name} appears to be a directional/interactive prop; document "
+                            "`interaction_surface` and `back_surface` in prop.md to prevent 180-degree reversed renders."
+                        )
 
     total_entities = sum(counts.values())
     if total_entities == 0:

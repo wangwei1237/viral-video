@@ -129,7 +129,7 @@ def check_static_architecture() -> None:
     assert "viral_video.application.production" not in edges.get("viral_video.application.workflow", [])
     media_ops = {
         f"viral_video.media.{n}"
-        for n in ("media_prep", "kenburns", "stitch", "timeline", "subtitle_designer", "deliver")
+        for n in ("media_prep", "kenburns", "stitch", "timeline", "subtitle_designer", "deliver", "physics_probe")
     }
     for op in media_ops:
         bad = set(edges.get(op, [])) & (media_ops - {op})
@@ -195,7 +195,7 @@ def check_static_architecture() -> None:
                     f"File I/O call {fn_name!r} forbidden in Sub-tier 3.3 leaf {model_file.relative_to(V)}"
                 )
 
-    for pure_domain_name in ("sync.py", "storyboard.py", "render_graph.py"):
+    for pure_domain_name in ("sync.py", "storyboard.py", "render_graph.py", "physics.py"):
         dom_file = PKG / "domain" / pure_domain_name
         dom_ast = ast.parse(dom_file.read_text(encoding="utf-8"))
         for node in ast.walk(dom_ast):
@@ -259,9 +259,10 @@ def check_static_architecture() -> None:
         mq = json.loads((V / "modes" / mode_name / "quality.json").read_text(encoding="utf-8"))
         assert mq.get("default") and mq.get("camera"), f"Missing default/camera rule in modes/{mode_name}/quality.json"
     assert (V / "config/models/evidence.json").is_file() and (V / "config/models/capability_schema.json").is_file()
+    assert (V / "config/physics_rules.json").is_file() and (V / "config/physics_schema.json").is_file()
     for fname in ("STYLE.md", "style.json", "quality.json", "audio.md", "typography.md"):
         assert (V / "styles/y2k-tv-commercial" / fname).is_file(), f"Missing y2k style file {fname}"
-    for craft in ("screenwriting.md", "art_direction.md", "cinematography.md", "review_rubric.md"):
+    for craft in ("screenwriting.md", "art_direction.md", "cinematography.md", "review_rubric.md", "physical_reality.md"):
         assert (V / "references/craft" / craft).is_file(), f"Missing references/craft/{craft}"
     for cam_doc in (
         "README.md",

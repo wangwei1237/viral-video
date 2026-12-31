@@ -1,8 +1,8 @@
-# viral-video 4.0.9 系统架构
+# viral-video 4.0.10 系统架构
 
 **用户给出选题与限制，宿主 Agent 负责导演和验收。** Agent 按主模式的依赖图选择工作，把一次检查或一个限定批次交给 `scripts/viral`。命令返回后，Agent 看画面、听声音、核对证据，决定继续、返工或停止。Python 不遍历就绪阶段，也不自行换模重投。
 
-[打开离线工作流全景与子图](workflow.html) · [Skill 入口](../plugins/viral-video/skills/viral-video/SKILL.md) · [控制权约定](../plugins/viral-video/skills/viral-video/references/architecture.md) · [操作手册](../plugins/viral-video/skills/viral-video/references/operations.md)
+[打开离线工作流全景与子图](workflow.html) · [物理复核流程](workflow.html#physics) · [Skill 入口](../plugins/viral-video/skills/viral-video/SKILL.md) · [控制权约定](../plugins/viral-video/skills/viral-video/references/architecture.md) · [操作手册](../plugins/viral-video/skills/viral-video/references/operations.md)
 
 ## 从选题到双版成片
 
@@ -16,17 +16,18 @@ flowchart TD
     A -->|仅试跑| T["preview 指定服务 → 返回样片，可能计费"]
     B --> C["调研与三套创意比较 → 主模式、风格、规格"]
     C --> D["剧本或视听设计 → 资产、声音与分镜"]
-    D --> E["编译场景 → 校验素材、帧接续与同步 → 静帧预演"]
+    D --> E["编译场景 → 校验素材、帧接续、同步与物理计划 → 静帧预演"]
     E --> F{"Agent 逐镜选制作路径"}
     F -->|生成| G["models audit / match → estimate → 核对型号和预算"]
     G --> H["按 plan_id 提交，独立链并发、尾帧依赖串行"]
     F -->|实拍| I["截取视频、校验并登记"]
     F -->|照片| J["构图与运动处理、检查抖动并登记"]
-    H --> K["验收 render → 逐镜审片与正式音轨复核"]
+    H --> K["验收 render → 逐镜审片、物理取证与正式音轨复核"]
     I --> K
     J --> K
     K --> L{"全部镜头 ACCEPT 且 review 通过？"}
-    L -.->|内容或同步缺陷| D
+    L -.->|仅证据过期，重新取证| K
+    L -.->|内容、物理或同步缺陷| D
     G -.->|能力或预算不符| F
     H -.->|远程状态未知| R
     R -.->|先恢复原任务，再定位就绪阶段| A2["Agent 回到受影响节点"]
@@ -137,7 +138,7 @@ flowchart TD
             QL["inspection.py · approval.py · asset_check.py · verify.py"]
         end
         subgraph T2C["media · 本地视听后期"]
-            MD["engine.py · media_prep.py · kenburns.py · stitch.py · timeline.py · subtitle_designer.py · deliver.py · bgm.py · ffmpeg_helpers.py · primitives.py"]
+            MD["engine.py · media_prep.py · kenburns.py · stitch.py · timeline.py · subtitle_designer.py · deliver.py · bgm.py · ffmpeg_helpers.py · primitives.py · physics_probe.py"]
         end
         subgraph T2D["presentation · 离线审片展示"]
             PR["viewer.py + vendor/marked.min.js"]
@@ -146,14 +147,14 @@ flowchart TD
 
     subgraph T3["Tier 3 · 适配器与存储可依赖 probing"]
         AD["adapters/ - 唯一门面 router.py (Adapter -> Provider -> Model)"]
-        ST["storage/ - database.py · ledger.py · registry.py · sync_store.py"]
+        ST["storage/ - database.py · ledger.py · registry.py · sync_store.py · physics_store.py"]
         PB["probing/ - media.py (FFprobe/Pillow 无状态媒体核验)"]
     end
 
     subgraph T4["Tier 4 · 领域、契约与基础配置"]
-        DM["domain/ - plan.py · style.py · storyboard.py · render_graph.py · sync.py"]
+        DM["domain/ - plan.py · style.py · storyboard.py · render_graph.py · sync.py · physics.py"]
         PT["ports/ - contracts.py (ServiceRequest / VideoProvider / RemoteTask)"]
-        CO["core/ - context.py · settings.py · env.py · version.py"]
+        CO["core/ - context.py · settings.py · env.py · version.py · physics_config.py"]
     end
 
     CLI --> ORCH
@@ -200,7 +201,7 @@ flowchart TD
 | 规则类别 | 约束内容 | 验证手段 |
 |---|---|---|
 | **模块依赖边界** | 严格遵循 `ALLOWED_PACKAGE_DEPS` 邻接矩阵，严禁跨层逆向引用与循环导入 | AST 导入图 + DFS 三色环检测 |
-| **同层零耦合** | `application.production` ⊥ `application.workflow`；`media/` 下 6 个后期算子（`media_prep`/`kenburns`/`stitch`/`timeline`/`subtitle_designer`/`deliver`）两两零互调；`quality/` 叶子模块互不引用 | 模块级边集合校验 |
+| **同层零耦合** | `application.production` ⊥ `application.workflow`；`media/` 下 7 个媒体算子（`media_prep`/`kenburns`/`stitch`/`timeline`/`subtitle_designer`/`deliver`/`physics_probe`）两两零互调；`quality/` 叶子模块互不引用 | 模块级边集合校验 |
 | **门面封装** | `adapters` 之外的上层模块只能通过 `viral_video.adapters` 根门面调用，禁止穿透引用子模块 | 静态导入前缀扫描 |
 | **进程与依赖收敛** | 仅允许 `cli.py` 与 `worker.py` 两个 `__main__` 入口；禁止 `os.exec*` 与递归回跳调用 `scripts/viral`；Python 仅使用标准库和 Pillow（`PIL`） | 全包 AST 扫描 + 洁净环境导入测试 |
 
@@ -217,7 +218,7 @@ flowchart TD
 
     subgraph S31["Sub-tier 3.1 · Modality Adapter (模态契约层, 同层零互调)"]
         V_AD["video.py - 多音频参考校验、视频解码核验、任务采集"]
-        M_AD["multimodal.py - 请求契约校验、输出文件快照与物理核验"]
+        M_AD["multimodal.py - 请求契约校验、输出文件快照与文件核验"]
         R_AD["review.py - 六维审片量表拼装、一票否决解析"]
     end
 
@@ -356,7 +357,67 @@ flowchart TD
 - `sync-preview` 只创建本地副本。Agent 在 `sync_reports/<ID>.assessment.json` 中记录实检结果。测不到写明原因，不能填零误差。混音计划使用同一母带与起点，设置 `replace_clip_audio=true`、`bgm_loop=false`。注意保留需要的对白，避免被替换。逐镜入点允许一帧偏差，容器时长合格也要独立核对口型。仅调音量时先重混复听。
 - [音画同步操作](../plugins/viral-video/skills/viral-video/references/craft/audio_sync.md) · [角色声音档案](../plugins/viral-video/skills/viral-video/references/craft/voice_consistency.md) · [帧时钟实现](../plugins/viral-video/skills/viral-video/viral_video/domain/sync.py) · [母带与切片核验](../plugins/viral-video/skills/viral-video/viral_video/storage/sync_store.py)
 
-### 4.3 阶段验收门禁状态机（`finish` / `assess` / `checkpoint`）
+### 4.3 物理计划、视觉取证与严格验收
+
+[打开工作流 03C](workflow.html#physics) · [查看规则定义](../plugins/viral-video/skills/viral-video/config/physics_rules.json) · [查看契约与评估示例](../plugins/viral-video/skills/viral-video/references/craft/physical_reality.md)
+
+**物理复核贯穿既有阶段。** Python 从整集分镜推断检查项、生成约束并校验证据。Agent 或受委托的视觉模型判断画面是否违背物理规律。六种模式继续使用各自的阶段依赖图。
+
+例如，S01-003 中演员从支架拿起吉他，S01-004 切到手部近景。两镜引用同一道具时，即使第二镜只写了“手部特写”，整集分析也会激活 `state_conservation`。预演检查琴身朝向，审片时连看前镜末帧和后镜首帧，确认支架已经空出，演员手中的吉他没有重复出现。
+
+```mermaid
+flowchart TD
+    R["内置 → 用户 → 项目规则"] --> P["整集分析 · 场景、共享道具、动作与显式契约"]
+    S["场景源稿 · shot.physics"] --> P
+    P --> C{"严格镜头均有检查项？"}
+    C -.->|否| S
+    C -->|是| F["compile → physics_plan.json"]
+    F --> G["guardrails → 预演与生成提示词"]
+    F --> H["observation_plan → 取证相位与采样帧率"]
+    F --> I["checks → 复核要求与评分上限"]
+    G --> A["预演图 → 局部放大核查"]
+    H --> V["获选镜头 → 五相条带与连续采样"]
+    I --> J["审片者对照原片、相邻镜头与证据"]
+    V --> J
+    J --> Q{"该镜头启用 strict？"}
+    Q -->|是| E["逐项记录观察 → 校验当前计划、视频与两份探针"]
+    E -.->|证据过期| V
+    E -->|有效| W["提交 review 阶段证据"]
+    Q -->|否| W
+    A --> B["提交 animatic 阶段证据"]
+```
+
+#### 规则如何进入生产
+
+1. [配置加载](../plugins/viral-video/skills/viral-video/viral_video/core/physics_config.py)依次读取技能目录 `config/physics_rules.json`、用户配置目录和项目根目录的同名文件。标量由后层覆盖，触发条件与编写要求去重追加，案例按 ID 更新。用 `physics rules` 查看合并结果与来源。
+2. [领域计算](../plugins/viral-video/skills/viral-video/viral_video/domain/physics.py)结合结构关系、语义线索与 `shot.physics` 生成每镜计划。内置六类检查覆盖朝向、功能面接触、重力与流体、刚体与关节、光影与环境、实体守恒与因果。项目可扩展规则族。若 `strict: true` 且未命中任何规则，须补充有效的 `invariants` 或修正分镜后再编译。
+3. [生产调度](../plugins/viral-video/skills/viral-video/viral_video/application/production.py)在首次编译和复用编译结果时都核对并保存 `physics_plan.json`。它按镜头 ID 组织检查要求，与冻结渲染批次的 `execution_plan.json` 分开。预演、生成和审片使用同一套整集分析逻辑。生产时发现计划缺失或过期，先运行 `compile`。
+4. [审片适配器](../plugins/viral-video/skills/viral-video/viral_video/adapters/review.py)向外部审片模型提供激活的检查项。模型在 `physics_violations` 返回违规规则族时，按 `veto_axis` 和 `veto_max_score` 限制对应维度得分并拒绝候选。未声明的规则族会触发审片错误。
+
+#### 哪些证据才能放行
+
+只要整集有任一规则激活，`animatic`、`review`、`quality` 就会增加 `world_physics` 证据项。编译预警用于提示补写动作条件。单镜 `ACCEPT`、严格镜头的物理评估 `PASS` 和阶段 `PASS` 分别记录。
+
+| 时点 | 实物与检查动作 |
+|---|---|
+| 静帧预演 | [本地探针](../plugins/viral-video/skills/viral-video/viral_video/media/physics_probe.py)在有分镜图时输出 `<ID>_animatic_probe.png`。放大检查朝向、遮挡和接触位置，运动留到成片复核。 |
+| 获选后 | 对当前版本运行 `physics probe --shot ID`。在 `physics_reports/` 查看 `<ID>_video_probe.png` 的 0%、25%、50%、75%、95% 五帧和 `<ID>_samples.mp4` 静音预览。采样取激活规则中最高的 `video_min_fps`，默认 3，允许 3–30。原片帧率较低时可能重复帧。 |
+| 严格镜头 | [证据校验](../plugins/viral-video/skills/viral-video/viral_video/storage/physics_store.py)依据当前计划重新核对检查集合。将报告 `<ID>.json` 的 `video_probe_sha256` 和 `evidence_sha256` 分别填入 `<ID>.assessment.json` 的 `probe_sha256` 和 `evidence_sha256`。按 `required_fields` 逐项填写不同的 `observations`，每项至少 6 个字符，实检通过才写 `verdict: PASS`。 |
+| 阶段验收 | [质量门禁](../plugins/viral-video/skills/viral-video/viral_video/quality/inspection.py)在 `finish review` 时核查获选文件与严格评估。再按验收单提交阶段证据。兼有音画同步要求时，还需独立完成 `sync_reports/` 复核。 |
+
+#### 变更后从哪里恢复
+
+| 变更 | 受影响的依据 | Agent 的下一步 |
+|---|---|---|
+| 生成约束改变 | `generation_hash` 进入编译签名及相关 AI 镜头的生产指纹 | 重编后查看 `status`，复查受影响镜头与尾帧依赖，再估价。 |
+| 静帧检查要求改变 | `animatic_hash` 进入预演签名 | 重编并复查构图和局部细节，按依赖图补交后续证据。 |
+| 视频检查、评分或采样策略改变 | `inspection_hash` 进入审片、整片验收签名及严格评估摘要 | 重编后重取证、重评估。仅调整采样率不改变生成约束。 |
+| 视频替换或探针损坏 | 联合摘要绑定镜号、检查指纹、视频、条带和连续采样 | 确认获选版本后重跑探针。即使五帧相同，换片后也不能复用旧评估。 |
+| 仅追加案例描述 | `failure_archetypes` 不参与规则指纹 | 用 `physics record-case` 记录经验。若同时添加 `--trigger`，再用 `physics profile` 检查命中变化。 |
+
+已有项目升级后先运行 `compile`。只有图片摘要的旧版严格评估需要重新取证。可用 [物理回归测试](../tests/prop_physics.py)核对跨镜触发、联合摘要、采样与规则变更行为。
+
+### 4.4 阶段验收门禁状态机（`finish` / `assess` / `checkpoint`）
 
 区分三类结果。技术回执说明命令执行情况，单镜 `ACCEPT` 表示候选获选，阶段 `PASS` 需要独立证据。即使批次带 `--with-review`，Agent 仍要分别验收 render 和 review。若远程任务为 `UNRESOLVED`，先用 `recover ID` 查原任务。
 
@@ -365,6 +426,7 @@ flowchart TD
 | 摄影 camera | storyboard、compile、animatic、review、editing、quality |
 | 音画 audio_sync | voice、sound、storyboard、compile、review、editing、quality |
 | 选模 model_choice | storyboard、compile、render、review、quality |
+| 物理 world_physics | 整集有激活规则时，animatic、review、quality |
 
 以 [inspection.py](../plugins/viral-video/skills/viral-video/viral_video/quality/inspection.py) 合并的 `criteria` 为准。每个阶段均受证据绑定门禁约束（拒绝 1 字节占位文件、跨阶段复用文件、敷衍占位证据及重复套话），并在前置动态文件集合增删时自动使旧凭据失效。为避免级联返工并压缩流程耗时，4.0 架构引入以下增强：
 - **精准签名作用域与派生文件解耦**：`research`/`facts` 对 `creative_plan.json` 忽略延展叙事字段（`title`/`hook`/`emotional_arc` 等），对 `media_sources.json` 仅校验 `topic`/`verified_facts`/`real_media_not_applicable_reason`（追加 `sourcing_decisions`/`assets` 不触发失效）；`compile` 合并场景稿写入 `compiled_script.md` 而不覆写已定稿 `script.md`；修改 `subtitle_options` 不失效上游镜头；`delivery` 签名完全脱离 `cwd`。
@@ -397,11 +459,12 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     subgraph ProjectRoot["项目根目录 projects/{project}/"]
-        PLAN["initialPrompt.md · creative_plan.json · media_sources.json · cast/ · lore.md"]
+        PLAN["initialPrompt.md · creative_plan.json · media_sources.json · cast/ · lore.md · physics_rules.json"]
         DB["production.db (SQLite 400 · PRAGMA trusted_schema=OFF · 0600 权限)"]
         LOCK["fcntl.flock 排他文件锁"]
         subgraph EP1["episode-001/ (按 episode 字段逻辑隔离)"]
             SRC["scenes/ · cast/ · movie-set/ · props/ · storyboard-panels/"]
+            PHY["编译计划与视觉证据 · physics_plan.json · physics_reports/"]
             SNAP["只读投影快照: production_state.json · shots_state.json · shot_registry.json"]
             LOGS["logs/model_calls.jsonl (脱敏全量模型调用遥测)"]
             OUT["clips/ · viral-clips/ · sync_reports/ · delivery-vN/ · viewer.html"]

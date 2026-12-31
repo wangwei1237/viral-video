@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">07    /    执行架构｜谁做决定，谁执行，进度存在哪里</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">Agent 决策并显式委托，Python 校验并执行单次命令或限定批次；底部账本支持检查进度、局部返工与恢复。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   决策层</text>
@@ -36,7 +36,7 @@
 <text x="448.33333333333337" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">列出就绪节点，不自动推进</text>
 <rect x="663.6666666666667" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">批次编译与预估</text>
-<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">校验路由、预算并冻结 plan_id</text>
+<text x="841.0000000000001" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对路由与用量，冻结 plan_id</text>
 <text x="841.0000000000001" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按依赖链派发指定批次</text>
 <polyline points="628.6666666666667,399 660.6666666666667,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,399.0 651.3,404.7 651.3,393.3" fill="#006d61"/>
@@ -55,7 +55,7 @@
 <rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="456.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">创作与编译</text>
 <text x="456.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">剧本、场景、资产与分镜</text>
-<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">编译镜头，复核连续性</text>
+<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">编译分镜与整集物理计划</text>
 <rect x="655.6666666666667" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">模型适配器</text>
 <text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按实际配置调用图像、视频</text>
@@ -63,7 +63,7 @@
 <rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">本地媒体工具</text>
 <text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">Pillow、FFmpeg、FFprobe</text>
-<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">处理照片、剪辑、字幕和验证</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">物理取证、剪辑、字幕与验证</text>
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   记录层</text>

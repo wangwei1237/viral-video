@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从选题到成片 · viral-video 4.0.9</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从选题到成片 · viral-video 4.0.10</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#123341;font:16px/1.6 system-ui,sans-serif}main{max-width:1220px;margin:auto}nav{background:#123341;position:sticky;top:0;z-index:5;display:flex;overflow:auto;padding:9px;gap:8px}a{color:#006d61}nav a{font-size:14px;color:white;text-decoration:none;white-space:nowrap;padding:6px 10px;border-radius:5px}nav a:hover,nav a:focus{background:#087165}section{scroll-margin-top:70px;margin-bottom:30px}svg{display:block;width:100%;height:auto}article{overflow:auto}figure{margin:0;min-width:920px;position:relative}figure a{position:absolute;left:1.7%;width:96.5%;border-radius:9px}figure a:hover,figure a:focus{outline:3px solid #00a191}aside{padding:16px 24px;background:white}details{margin:8px 0;border-top:1px solid #ddd;padding:8px}summary{cursor:pointer;font-weight:700}span{display:inline-block;padding:3px 8px;border-radius:5px;background:#edf4fd;margin:4px}span.cam{background:#dcf4ec;color:#006d61}p{margin:8px 0}
 @media print{nav,aside{display:none}main,figure{min-width:0;width:100%}section{break-after:page;margin:0}section:last-child{break-after:auto}article{overflow:visible}svg{max-height:94vh}*{print-color-adjust:exact}}
@@ -17,11 +17,16 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 @media(max-width:1100px){nav{flex-wrap:nowrap}section{scroll-margin-top:65px}}
 @media(max-width:730px){.branch ol{grid-template-columns:1fr}.branch li:not(:last-child):after{content:"↓";top:100%;left:48%}.branch header{padding:16px}.branch h2{font-size:21px}}
 @media print{.branch ol{grid-template-columns:repeat(3,1fr)}.branch{font-size:12px}.branch ol{margin:12px 0}.branch li{padding:10px}.branch h3{font-size:14px}.branch .loop{margin:8px 26px}.branch header{padding:12px 24px}.branch li:not(:last-child):after{content:"→";left:calc(100% + 5px);top:35%}}
-</style><main><nav><a href="#p0">00 生产全景</a><a href="#p1">01 选题与创意</a><a href="#p2">02 剧本与筹备</a><a href="#p3">03 分镜与摄影</a><a href="#models">03A 逐镜选模</a><a href="#sync">03B 音画同步</a><a href="#p4">04 制作与审片</a><a href="#p5">05 后期与交付</a><a href="#p6">06 验收与返工</a><a href="#p7">07 执行架构</a></nav><aside>点击总图进入子图，手机可横向滑动。02 展开六种模式的依赖与验收项。续作先查 <code>resume</code> 和 <code>status</code>。仅试跑用 <code>preview</code>，可能计费。</aside><section id="p0"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1490" viewBox="0 0 1460 1490" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title0"><title id="title0">从选题到成片的五步生产流程、模式分支与返工路径</title>
+.physics-guide{margin:0 26px 18px}.physics-guide table{border-collapse:collapse;width:100%;table-layout:fixed;font:inherit}
+.physics-guide th,.physics-guide td{text-align:left;padding:8px;border-bottom:1px solid #d7e3e6;overflow-wrap:anywhere}
+.physics-guide th{background:#edf4fd}.physics-guide summary{color:#006d61}
+@media(max-width:730px){.physics-guide{margin:0 12px 16px}.physics-guide table{font-size:13px}.physics-guide td{padding:5px}}
+@media print{.physics-guide details{break-inside:avoid}.physics-guide details::details-content{content-visibility:visible}.physics-guide details{margin:2px;padding:2px}}
+</style><main><nav><a href="#p0">00 生产全景</a><a href="#p1">01 选题与创意</a><a href="#p2">02 剧本与筹备</a><a href="#p3">03 分镜与摄影</a><a href="#models">03A 逐镜选模</a><a href="#sync">03B 音画同步</a><a href="#physics">03C 物理复核</a><a href="#p4">04 制作与审片</a><a href="#p5">05 后期与交付</a><a href="#p6">06 验收与返工</a><a href="#p7">07 执行架构</a></nav><aside>点击总图进入子图，手机可横向滑动。02 展开六种模式的依赖与验收项。续作先查 <code>resume</code> 和 <code>status</code>。仅试跑用 <code>preview</code>，可能计费。</aside><section id="p0"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1490" viewBox="0 0 1460 1490" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title0"><title id="title0">从选题到成片的五步生产流程、模式分支与返工路径</title>
 <rect x="0" y="0" width="1460" height="1490" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="114" rx="0" fill="#123341"/>
 <text x="38" y="56.9" font-size="38" text-anchor="start" font-weight="600" fill="#ffffff">从选题到成片</text>
-<text x="40" y="93.5" font-size="19" text-anchor="start" font-weight="400" fill="#abe4d8">VIRAL-VIDEO    /    系统生产流程    ·    4.0.9</text>
+<text x="40" y="93.5" font-size="19" text-anchor="start" font-weight="400" fill="#abe4d8">VIRAL-VIDEO    /    系统生产流程    ·    4.0.10</text>
 <text x="1088" y="47.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">Agent 规划与验收，Python 执行指定任务</text>
 <text x="1060" y="89.1" font-size="21" text-anchor="middle" font-weight="400" fill="#c8e6e7">从上到下看阶段，横向看操作。蓝色分支，橙色返工。</text>
 <rect x="26" y="132" width="1408" height="72" rx="12" fill="#123341"/>
@@ -114,7 +119,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <polygon points="508.0,764.0 498.6,769.7 498.6,758.3" fill="#006d61"/>
 <rect x="510" y="718" width="240" height="92" rx="12" fill="#f2f6f6"/>
 <text x="630.0" y="754.8" font-size="23" text-anchor="middle" font-weight="600" fill="#153744">编译分镜</text>
-<text x="630.0" y="789.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">查素材、帧时钟与轴线</text>
+<text x="630.0" y="789.5" font-size="19" text-anchor="middle" font-weight="400" fill="#456574">核对素材、时钟与物理计划</text>
 <polyline points="750,764 786,764" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="786.0,764.0 776.6,769.7 776.6,758.3" fill="#006d61"/>
 <rect x="788" y="718" width="240" height="92" rx="12" fill="#f2f6f6"/>
@@ -127,7 +132,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <text x="118" y="1022.5" font-size="19" text-anchor="middle" font-weight="400" fill="#d1e4e7">逐镜选，可混剪</text>
 <rect x="1064" y="880" width="352" height="192" rx="12" fill="#e8f5f1"/>
 <text x="1240" y="947.2" font-size="24" text-anchor="middle" font-weight="600" fill="#006d61">全部通过的镜头</text>
-<text x="1240" y="980.8" font-size="20" text-anchor="middle" font-weight="400" fill="#153744">对照正式音轨查口型与衔接</text>
+<text x="1240" y="980.8" font-size="20" text-anchor="middle" font-weight="400" fill="#153744">查口型、物理接触与衔接</text>
 <rect x="1074" y="997.0" width="332" height="43" rx="8" fill="#fff0df"/>
 <text x="1240" y="1024.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a24815">不合格 → 重做并复查衔接</text>
 <polyline points="1029,976.0 1062,976.0" fill="none" stroke="#006d61" stroke-width="3"/>
@@ -189,17 +194,17 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="26" y="1288" width="1408" height="85" rx="12" fill="#edf4fd"/>
 <text x="118" y="1336.8" font-size="23" text-anchor="middle" font-weight="600" fill="#285e99">专项验收</text>
 <text x="232" y="1320.5" font-size="22" text-anchor="start" font-weight="600" fill="#285e99">摄影    分镜看动机 → 编译查可行性 → 静帧看构图 → 审片看运动 → 剪辑看衔接 → 整片看节奏</text>
-<text x="232" y="1356.8" font-size="20" text-anchor="start" font-weight="400" fill="#153744">选模    硬条件 → 核对型号与费用 → 按计划提交　　　 音画    角色建档 → 按帧切片 → 正式音轨复核</text>
+<text x="232" y="1356.8" font-size="20" text-anchor="start" font-weight="400" fill="#153744">选模    查能力与预算　　 音画    按帧切片与复听　　 物理    整集分析 → 放大静帧 → 连续取证</text>
 <rect x="26" y="1391" width="1408" height="78" rx="12" fill="#123341"/>
 <text x="118" y="1437.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">验收规则</text>
 <text x="237" y="1421.8" font-size="20" text-anchor="start" font-weight="400" fill="#ffffff">同层可并行，全部通过再向下。Agent 从最早失效项返工。远程状态未知先找回原任务，禁止盲目重投。</text>
 <text x="237" y="1453.5" font-size="19" text-anchor="start" font-weight="400" fill="#bce5df">纪录片与科普在审片后并行完成声音设计和事实复核，再进入剪辑。最终审计通过后交付，不自动发布。</text>
-</svg><a href="#p1" aria-label="展开选题与创意" style="top:17.449664429530202%;height:10.738255033557047%"></a><a href="#p2" aria-label="展开剧本与筹备" style="top:29.798657718120804%;height:14.496644295302014%"></a><a href="#p3" aria-label="展开分镜与摄影" style="top:45.90604026845637%;height:10.738255033557047%"></a><a href="#p4" aria-label="展开制作与审片" style="top:58.25503355704698%;height:14.496644295302014%"></a><a href="#p5" aria-label="展开后期与交付" style="top:74.36241610738254%;height:10.738255033557047%"></a><a href="#p6" aria-label="展开验收与返工" style="top:86.44295302013423%;height:12.14765100671141%"></a></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p1">下一图 · 选题与创意 →</a></aside></section><section id="p1"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title1"><title id="title1">选题与创意｜把一句话变成可执行计划</title>
+</svg><a href="#p1" aria-label="展开选题与创意" style="top:17.449664429530202%;height:10.738255033557047%"></a><a href="#p2" aria-label="展开剧本与筹备" style="top:29.798657718120804%;height:14.496644295302014%"></a><a href="#p3" aria-label="展开分镜与摄影" style="top:45.90604026845637%;height:10.738255033557047%"></a><a href="#p4" aria-label="展开制作与审片" style="top:58.25503355704698%;height:14.496644295302014%"></a><a href="#p5" aria-label="展开后期与交付" style="top:74.36241610738254%;height:10.738255033557047%"></a><a href="#p6" aria-label="展开验收与返工" style="top:86.44295302013423%;height:12.14765100671141%"></a></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p1">下一图 · 选题与创意 →</a>　<a href="#physics">03C 物理复核</a></aside></section><section id="p1"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title1"><title id="title1">选题与创意｜把一句话变成可执行计划</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">01    /    选题与创意｜把一句话变成可执行计划</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">起点是一个选题。用户指定的时长、分辨率、预算、模型与禁用项优先；只有缺少选题才需要追问。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   输入</text>
@@ -293,7 +298,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">02    /    剧本与筹备｜同一选题，六种生产路径</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">整片选择一条主路径。A 分别指向 B、C、D，绿色框内的同层任务可以并行，必须全部通过才能继续。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   选一路</text>
@@ -387,7 +392,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">03    /    分镜与摄影｜决定观众何时看到什么</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">读主模式摄影指南。先定信息顺序，再选机位。固定镜头里的人物走位、光线与声音同样能推动叙事。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   分镜</text>
@@ -425,7 +430,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="1040.3333333333335" y="342" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="1225.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">其他四种</text>
 <text x="1225.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">复核已经准备的素材</text>
-<text x="1225.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对角色和道具绑定</text>
+<text x="1225.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对角色、道具朝向与接触面</text>
 <rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="498" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="551.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">C   /   编译</text>
@@ -439,7 +444,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">逐镜核对连续性</text>
 <text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">视线、动作、口型和切点</text>
-<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查全片与单镜指令冲突</text>
+<text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查共享道具与整集物理计划</text>
 <polyline points="628.6666666666667,568 660.6666666666667,568" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -460,7 +465,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <text x="448.33333333333337" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">纯本地镜记录免图依据</text>
 <rect x="663.6666666666667" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="712.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">确认分镜</text>
-<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">检查主体、遮挡与字幕空间</text>
+<text x="841.0000000000001" y="743.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">放大查朝向、遮挡与字幕空间</text>
 <text x="841.0000000000001" y="775.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">storyboard animatic --confirm</text>
 <polyline points="628.6666666666667,737 660.6666666666667,737" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,737.0 651.3,742.7 651.3,731.3" fill="#006d61"/>
@@ -476,7 +481,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">分镜、编译、预审分别提交摄影证据 → 04。静帧只能证明构图，运动效果要在实际成镜中核对。</text>
-</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#models">下一图 · 逐镜选模 →</a>　<a href="#sync">音画同步</a>　<a href="#p4">直接看制作与审片</a></aside></section><section class="branch" id="models">
+</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#models">下一图 · 逐镜选模 →</a>　<a href="#sync">音画同步</a>　<a href="#physics">物理复核</a>　<a href="#p4">直接看制作与审片</a></aside></section><section class="branch" id="models">
 <header><h2>03A　逐镜选模｜先核对约束，再决定是否提交</h2>
 <p>接续 03 的分镜编译。以双人对白为例，能上传两段声音，仍要单独核实说话人绑定与口型。纯本地镜头记录来源和处理方式。</p></header>
 <ol>
@@ -491,7 +496,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <li><h3>6　按原条件提交</h3>沿用预估的镜头筛选与选项。委托审片时两次都加 --with-review。完成后检查 status，单独验收 render。<p><code>render --plan-id ID</code></p></li>
 </ol>
 <p class="loop"><b>↶ 提交中断</b>　UNRESOLVED 先 recover 原任务。重投前重新预估。技术回执和审片建议均不能替代 Agent 的阶段验收。</p>
-<footer><a href="#p3">← 分镜</a>　绑定声音的镜头先看 <a href="#sync">03B 音画同步</a>，再回到选模。其余进入 <a href="#p4">04 制作与审片 →</a></footer>
+<footer><a href="#p3">← 分镜</a>　绑定声音的镜头先看 <a href="#sync">03B 音画同步</a>，再回到选模。涉及物理交互时查看 <a href="#physics">03C 物理复核</a>。进入 <a href="#p4">04 制作与审片 →</a></footer>
 </section>
 <section class="branch" id="sync">
 <header><h2>03B　音画同步｜同一条正式音轨贯穿分镜、审片和混剪</h2>
@@ -508,14 +513,46 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <li><h3>05　复核最终时间轴</h3>沿用母带、起点和叠化，替换原声前确认保留对白。逐镜对照实测入点，允许一帧偏差。复听混音与双版输出，检查转场吞字、双声和尾段截断。<p><code>stitch → 母版 MP4 + .shots.json</code></p></li>
 </ol>
 <p class="loop"><b>↶ 定向返工</b>　母带、顺序、镜长、入点或叠化变化时重新切片，按哈希定位受影响镜头。仅改音量先重混复听。时长一致无法证明口型合格。</p>
-<footer><a href="#models">← 逐镜选模</a>　<a href="#p4">04 制作与审片 →</a>　<a href="#p5">05 混剪与交付 →</a></footer>
+<footer><a href="#models">← 逐镜选模</a>　<a href="#physics">03C 物理复核</a>　<a href="#p4">04 制作与审片 →</a>　<a href="#p5">05 混剪与交付 →</a></footer>
+</section>
+<section class="branch" id="physics" aria-labelledby="physics-title">
+<header><h2 id="physics-title">03C　物理复核｜从道具朝向到跨镜连续性</h2>
+<p>同一把吉他，S01-003 从支架上拿起，S01-004 切到手部特写。沿着这两个镜头检查朝向、接触和道具数量。此分支沿用原有阶段。</p></header>
+<ol>
+<li><h3>03　写清动作条件</h3>两镜引用同一道具。写明谁用哪只手接触琴颈或琴弦，以及拿起后支架应当空出。高风险镜头可启用 <code>physics.strict</code>。<p><code>physics profile --shot S01-004</code></p></li>
+<li><h3>03　核对整集计划</h3>检查触发原因。共享道具会激活实体守恒，即使近景没有重复描述取琴动作。严格镜头没有检查项时，补写 <code>physics.invariants</code> 后重编。<p><code>compile → physics_plan.json</code></p></li>
+<li><h3>03　放大静帧</h3>生成预演图后，查看局部放大图。核对琴身是否反向，手是否落在正确位置。修正后再确认预演。<p><code>physics probe --shot S01-004</code></p></li>
+</ol>
+<p class="loop"><b>转入制作</b>　按 <a href="#models">03A</a> 估价并生成，或登记本地素材。选定镜头后再次取证。若还要核对演奏节拍，另走 <a href="#sync">03B 音画同步</a>。</p>
+<ol start="4">
+<li><h3>04　核对获选版本</h3>对两镜重跑探针。先看五相条带，再看连续采样和原片。连播前镜末尾与后镜开头，查支架残影、手指穿模和动作跳变。<p><code>physics probe</code></p></li>
+<li><h3>04　提交逐镜观察</h3>严格镜头逐项记录看到的动作和位置，绑定条带与联合摘要。全部镜头获选后，单独验收审片阶段。<p><code>ACCEPT → finish review → assess</code></p></li>
+<li><h3>05　连看整片</h3>核对剪辑后的动作顺序和道具数量。整集激活任一规则时，预演、审片和整片验收均需提交物理证据。<p><code>evidence.world_physics</code></p></li>
+</ol>
+<div class="physics-guide">
+<details><summary>普通与严格镜头分别交什么？</summary>
+<p>普通镜头按阶段验收单说明观察结果。严格镜头还要在 <code>physics_reports/</code> 中为获选视频填写 <code>&lt;ID&gt;.assessment.json</code>。先查同名报告 <code>&lt;ID&gt;.json</code>，逐行核对下表。</p>
+<table><thead><tr><th>报告字段</th><th>评估字段</th><th>检查动作</th></tr></thead><tbody>
+<tr><td>video_probe_sha256</td><td>probe_sha256</td><td>核对五相条带。</td></tr>
+<tr><td>evidence_sha256</td><td>evidence_sha256</td><td>核对当前计划、视频、条带及连续采样的联合摘要。</td></tr>
+<tr><td>required_fields</td><td>observations</td><td>检查项一一对应，每项至少 6 个字符，描述互不重复。</td></tr>
+</tbody></table>
+<p>实检通过才填写 <code>verdict: PASS</code>。逐镜评估通过后仍需提交阶段证据。旧版仅有图片摘要的评估需重新取证。</p></details>
+<details><summary>五张截图之间的动作怎么查？</summary>
+<p><code>&lt;ID&gt;_video_probe.png</code> 展示 0%、25%、50%、75%、95% 五个时点。<code>&lt;ID&gt;_samples.mp4</code> 为静音连续采样，取激活规则中最高的 <code>video_min_fps</code>，默认 3，范围 3–30。采样可能漏掉短时接触，低帧率素材也可能重复帧。快速拨弦要回原片逐帧确认。</p></details>
+<details><summary>计划过期、探针失效或画面有误，从哪里恢复？</summary>
+<p><b>计划过期</b>　运行 <code>compile</code>，用 <code>status</code> 定位失效镜头。仅改变采样率时重新取证即可，无需重新生成视频。</p>
+<p><b>视频换版或探针失效</b>　核对当前获选版本，重新运行 <code>physics probe --shot ID</code> 并复评。即使五张截图相同，也不能沿用旧视频的评估。</p>
+<p><b>动作或道具有误</b>　修正场景源稿、预演或素材，复查相邻镜头。用 <code>physics record-case</code> 记录案例。仅追加案例描述不影响生成指纹，增加触发条件后需复查命中范围。</p></details>
+</div>
+<footer><a href="#p3">← 分镜与摄影</a>　<a href="#p4">04 制作与审片 →</a>　<a href="#p6">06 验收与返工 →</a>　<a href="#p7">07 执行架构 →</a></footer>
 </section>
 <section id="p4"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title4"><title id="title4">制作与审片｜不同来源，统一验收</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">04    /    制作与审片｜不同来源，统一验收</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">逐镜选一路，同一成片可以混用三路。独立链之间可并发，链内后一镜需等待前一镜的尾帧。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   逐镜选材</text>
@@ -562,14 +599,14 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <text x="448.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查口型、口音、遮挡与变形</text>
 <rect x="663.6666666666667" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">检查相邻镜头</text>
-<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">审视线、动作方向和反应时机</text>
+<text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查视线、功能面接触与道具数量</text>
 <text x="841.0000000000001" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核查同运镜、长照片预警</text>
 <polyline points="628.6666666666667,568 660.6666666666667,568" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,568.0 651.3,573.7 651.3,562.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="511" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="1233.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">汇总审核结果</text>
 <text x="1233.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">judge 或 review → ACCEPT</text>
-<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">专项复核 → 验收 review</text>
+<text x="1233.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对物理证据 → 验收 review</text>
 <polyline points="1021.3333333333335,568 1053.3333333333335,568" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,568.0 1044.0,573.7 1044.0,562.3" fill="#006d61"/>
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
@@ -592,12 +629,12 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">镜头全部通过且模式前置项完成 → 05。原始片段、任务号、版本与审核依据随项目保存。</text>
-</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p5">下一图 · 后期与交付 →</a></aside></section><section id="p5"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title5"><title id="title5">后期与交付｜从合格镜头到双版成片</title>
+</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#p5">下一图 · 后期与交付 →</a>　<a href="#physics">回看物理取证与严格验收</a></aside></section><section id="p5"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title5"><title id="title5">后期与交付｜从合格镜头到双版成片</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">05    /    后期与交付｜从合格镜头到双版成片</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">先完成同一份无字母版，再校准时间轴、制作字幕与检查整片。重新剪辑时使用新的交付目录。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   editing</text>
@@ -637,7 +674,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="1056.3333333333335" y="342" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="1233.6666666666667" y="374.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">quality 验收母版</text>
 <text x="1233.6666666666667" y="405.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对事实、节奏、黑帧与静音</text>
-<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画与选模证据</text>
+<text x="1233.6666666666667" y="437.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画、选模与物理证据</text>
 <polyline points="1021.3333333333335,399 1053.3333333333335,399" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="1053.3,399.0 1044.0,404.7 1044.0,393.3" fill="#006d61"/>
 <rect x="28" y="498" width="1404" height="140" rx="12" fill="#ffffff"/>
@@ -691,7 +728,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">06    /    验收与返工｜Agent 如何决定继续、重做或停止</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">适用于 01–05 的正式验收。工作流的依赖关系保持无环，返工时由系统重新判断哪些产物已经失效。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   准备</text>
@@ -703,7 +740,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="663.6666666666667" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
 <text x="841.0000000000001" y="205.5" font-size="22" text-anchor="middle" font-weight="600" fill="#153744">criteria</text>
 <text x="841.0000000000001" y="236.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">查看阶段、模式和风格要求</text>
-<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画与选模要求</text>
+<text x="841.0000000000001" y="268.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">核对摄影、音画、选模与物理要求</text>
 <polyline points="628.6666666666667,230 660.6666666666667,230" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="660.7,230.0 651.3,235.7 651.3,224.3" fill="#006d61"/>
 <rect x="1056.3333333333335" y="173" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -766,12 +803,12 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">按当前验收单逐项取证。批准后继续原流程，最后仍需核对全部交付物和 audit 结果。</text>
-</svg></figure></article><aside><b>专项证据按阶段叠加</b>　用 criteria 核对当前模式与风格。checkpoint 只合并调用前已就绪的不同阶段。<p><a href="#models">选模 · 5 项</a>　分镜、编译、制作、审片、整片验收</p><p><a href="#sync">音画 · 7 项</a>　配音、声音、分镜、编译、审片、剪辑、整片验收</p><b>摄影 · 6 项</b><details><summary>分镜 · storyboard</summary>按镜组给出镜号、起幅与落幅、机位或固定理由、运动触发和下镜承接；说明观众得到什么信息</details><details><summary>编译 · compile</summary>对照场景原文与编译提示，举镜号核对轴侧、走位、焦点、运动路径和素材能力，说明不支持的动作如何替代</details><details><summary>静帧预审 · animatic</summary>指出静帧中主体、视线、动作余量和字幕安全区，说明落幅风险；纯本地镜提供免图依据和待查构图，勿以静图证明运动</details><details><summary>审片 · review</summary>连播并按镜号和时间核对运动动机、速度、停点、焦点及主体稳定性，区分有意手持与回跳；说明固定镜头的画内变化或停留目的</details><details><summary>剪辑 · editing</summary>以相邻镜号和切点检查视线、轴线、动作相位、声画衔接和组镜节奏；单镜片说明镜内节拍</details><details><summary>整片验收 · quality</summary>按成片时间码指出信息或情绪推进，复看重复景别与运镜、关键区域遮挡和结尾落点，说明保留或返工依据</details><a href="#p0">↑ 返回全景</a>　<a href="#p7">下一图 · 执行架构 →</a></aside></section><section id="p7"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title7"><title id="title7">执行架构｜谁做决定，谁执行，进度存在哪里</title>
+</svg></figure></article><aside><b>专项证据按阶段叠加</b>　用 criteria 核对当前模式与风格。checkpoint 只合并调用前已就绪的不同阶段。<p><a href="#models">选模 · 5 项</a>　分镜、编译、制作、审片、整片验收</p><p><a href="#sync">音画 · 7 项</a>　配音、声音、分镜、编译、审片、剪辑、整片验收</p><p><a href="#physics">物理 · 条件触发 3 项</a>　预演、审片、整片验收。严格镜头需额外提交逐项观察。</p><b>摄影 · 6 项</b><details><summary>分镜 · storyboard</summary>按镜组给出镜号、起幅与落幅、机位或固定理由、运动触发和下镜承接；说明观众得到什么信息</details><details><summary>编译 · compile</summary>对照场景原文与编译提示，举镜号核对轴侧、走位、焦点、运动路径和素材能力，说明不支持的动作如何替代</details><details><summary>静帧预审 · animatic</summary>指出静帧中主体、视线、动作余量和字幕安全区，说明落幅风险；纯本地镜提供免图依据和待查构图，勿以静图证明运动</details><details><summary>审片 · review</summary>连播并按镜号和时间核对运动动机、速度、停点、焦点及主体稳定性，区分有意手持与回跳；说明固定镜头的画内变化或停留目的</details><details><summary>剪辑 · editing</summary>以相邻镜号和切点检查视线、轴线、动作相位、声画衔接和组镜节奏；单镜片说明镜内节拍</details><details><summary>整片验收 · quality</summary>按成片时间码指出信息或情绪推进，复看重复景别与运镜、关键区域遮挡和结尾落点，说明保留或返工依据</details><a href="#p0">↑ 返回全景</a>　<a href="#p7">下一图 · 执行架构 →</a></aside></section><section id="p7"><article><figure><svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1030" viewBox="0 0 1460 1030" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" role="img" aria-labelledby="title7"><title id="title7">执行架构｜谁做决定，谁执行，进度存在哪里</title>
 <rect x="0" y="0" width="1460" height="1030" rx="0" fill="#f2f6f6"/>
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">07    /    执行架构｜谁做决定，谁执行，进度存在哪里</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">Agent 决策并显式委托，Python 校验并执行单次命令或限定批次；底部账本支持检查进度、局部返工与恢复。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   决策层</text>
@@ -823,7 +860,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="271.0" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="456.33333333333337" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">创作与编译</text>
 <text x="456.33333333333337" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">剧本、场景、资产与分镜</text>
-<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">编译镜头，复核连续性</text>
+<text x="456.33333333333337" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">编译分镜与整集物理计划</text>
 <rect x="655.6666666666667" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="841.0000000000001" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">模型适配器</text>
 <text x="841.0000000000001" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">按实际配置调用图像、视频</text>
@@ -831,7 +868,7 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="1040.3333333333335" y="511" width="370.6666666666667" height="114" rx="12" fill="#edf4fd"/>
 <text x="1225.6666666666667" y="543.5" font-size="22" text-anchor="middle" font-weight="600" fill="#285e99">本地媒体工具</text>
 <text x="1225.6666666666667" y="574.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">Pillow、FFmpeg、FFprobe</text>
-<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">处理照片、剪辑、字幕和验证</text>
+<text x="1225.6666666666667" y="606.5" font-size="19" text-anchor="middle" font-weight="400" fill="#153744">物理取证、剪辑、字幕与验证</text>
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   记录层</text>
@@ -856,4 +893,4 @@ code{font: .9em ui-monospace,monospace;overflow-wrap:anywhere;color:#285e99}
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">这是运行职责边界。Agent 决定流程与质量评估，Python 只做依赖校验、指定批次执行和账本记录。</text>
-</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　</aside></section></main></html>
+</svg></figure></article><aside><a href="#p0">↑ 返回全景</a>　<a href="#physics">03C 物理计划与验收证据</a></aside></section></main></html>

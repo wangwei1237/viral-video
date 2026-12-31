@@ -27,7 +27,7 @@
 
 ## AI 审核与后期交付
 
-`compile` 后若 `continuity.json` 为 `PENDING`，由宿主 Agent 完整阅读 `continuity_prompt.txt` 执行时空与动作连续性核查并在验收证据中记录。`render` 后运行 `status`，核对技术结果后提交 `finish render` 并验收，检查 `clips/<ID>-verN.mp4`、首中尾帧、完整音画并对照 `craft/review_rubric.md` 六维标准评分。`RETRY_REVIEW` 若为生成成功待审，执行 `judge S01-001 1 8.5 "具体证据"`（低于 7 分或任一单维 ≤5 分退回重制）。`review` 只用于本地注册素材。`status` 全部 `ACCEPT` 后才进入 `stitch`。
+`compile` 后若 `continuity.json` 为 `PENDING`，由宿主 Agent 完整阅读 `continuity_prompt.txt` 执行时空与动作连续性核查并在验收证据中记录。分镜或编译后可随时运行 `"$R" "$P" physics profile [--shot ID]` 查看六大物理世界不变量风险画像，并在 `animatic` 或 `review` 阶段运行 `"$R" "$P" physics probe [--shot ID]` 生成零 API 成本的 2× 局部放大静帧探针（`physics_reports/<ID>_animatic_probe.png`）与五相原生高清时间条带（`physics_reports/<ID>_video_probe.png`）和连续采样视频（`physics_reports/<ID>_samples.mp4`）；复盘新物理违例时运行 `"$R" "$P" physics record-case --family ... --id ... --symptom ... --root-cause ... --prevention ... [--trigger ...] [--global]` 沉淀至项目或全局 `physics_rules.json`（详见[物理世界与空间一致性](craft/physical_reality.md)）。`render` 后运行 `status`，核对技术结果后提交 `finish render` 并验收，检查 `clips/<ID>-verN.mp4`、首中尾帧、完整音画并对照 `craft/review_rubric.md` 六维标准评分。`RETRY_REVIEW` 若为生成成功待审，执行 `judge S01-001 1 8.5 "具体证据"`（低于 7 分或任一单维 ≤5 分退回重制）。`review` 只用于本地注册素材。`status` 全部 `ACCEPT` 后才进入 `stitch`。
 
 每轮后期使用新交付目录，按 `production.md` 完成 `run timeline 母版`、`run subtitle 母版`、字幕预览（ASS 路径）与 `run delivery 母版`。覆盖项目所有要求后再执行 `finish delivery final.mp4 final_clean.mp4`。`gate check <stage>` 为统一质量引擎的只读视图，与 `resume` / `audit` 保持一致。
 

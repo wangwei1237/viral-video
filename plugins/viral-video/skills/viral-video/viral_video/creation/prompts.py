@@ -3,8 +3,22 @@ from __future__ import annotations
 import os,json,re,sys
 from pathlib import Path
 from urllib.parse import urlparse
+from viral_video.core import physics_config
 from viral_video.creation.assets import (_build_asset_index,_build_cast_voice_index as _build_audio_index,
     _is_remote_media_ref,_load_json,_build_animatic_index)
+from viral_video.domain import physics
+
+
+def _physics_guardrails(ep_dir: Path, shot_id: str) -> str:
+    path = ep_dir / "physics_plan.json"
+    if path.is_file():
+        plan = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        # Standalone prompt previews before production compile.
+        rules, _ = physics_config.load(ep_dir.parent, physics.merge_rules)
+        plan = physics.build_plan(_load_json(ep_dir / "storyboard.json") or {"shots": []}, rules)
+    return plan["shots"][shot_id]["guardrails"]
+
 
 def _storyboard_reference_for_shot(ep,shot_id):
     return _build_animatic_index(ep).get(shot_id)
@@ -122,6 +136,8 @@ def _structured_video_prompt(
                 "speaking character."
             )
 
+    phys_line = _physics_guardrails(ep_dir, shot_id) if shot else ""
+
     sections = [
         f"Style - {style_line}",
         f"First frame note - {first_frame_note}",
@@ -136,6 +152,7 @@ def _structured_video_prompt(
         f"Characters - {char_line}; describe by natural appearance only, no @tags or social handles.",
         "Age and height - keep ages and relative heights explicit and consistent when the shot includes people.",
         "Voices - yes when dialog, narration, breath, or vocal reactions are specified; keep voice continuity.",
+        *([f"Physical reality - {phys_line}"] if phys_line else []),
         f"Panel timing - [0:00-{_format_mmss(duration)}]",
         f"Audio - {audio_line}",
         "",
@@ -155,7 +172,9 @@ REFERENCE_IMAGE_MAP_RULE = (
     "The image numbers must exactly match the actual uploaded reference "
     "image order. Use each image only for its assigned role. Unless an image "
     "is explicitly labeled as a first-frame input, do not treat any reference "
-    "image as the video's first frame."
+    "image as the video's first frame. Never blindly copy a prop or location "
+    "reference image's catalog camera angle when it would invert a directional "
+    "prop (such as keyboard keys, screens, or open books) relative to the performer."
 )
 REFERENCE_AUDIO_MAP_HEADER = "Reference audio map:"
 REFERENCE_AUDIO_MAP_RULE = (
@@ -252,12 +271,22 @@ def _reference_labels_for_shot(ep_dir: Path, shot_id: str) -> dict[str, str]:
     if isinstance(set_id, str):
         image = set_index.get(set_id)
         if image:
+            set_note = ""
+            set_md = Path(image).parent / "set.md"
+            if set_md.is_file():
+                try:
+                    set_note = physics.format_set_physics_note(
+                        physics.parse_asset_physics_frontmatter(set_md.read_text(encoding="utf-8"))
+                    )
+                except OSError:
+                    set_note = ""
+            set_suffix = f" {set_note}" if set_note else ""
             labels[_ref_key(image)] = (
                 f"Location reference for {set_id}. Preserve the architecture, "
                 "spatial layout, period details, lighting mood, and main "
                 "environmental elements while adapting the rendering to the "
                 "shot's declared visual style. Do not override the storyboard "
-                "action or character placement."
+                f"action or character placement.{set_suffix} {physics.UNIVERSAL_SET_PRIOR_RULE}"
             )
 
     prop_index = _build_asset_index(
@@ -268,11 +297,22 @@ def _reference_labels_for_shot(ep_dir: Path, shot_id: str) -> dict[str, str]:
             continue
         image = prop_index.get(name)
         if image:
+            extra_orient = ""
+            prop_md = Path(image).parent / "prop.md"
+            if prop_md.is_file():
+                try:
+                    extra_orient = physics.format_prop_orientation_note(
+                        physics.parse_asset_physics_frontmatter(prop_md.read_text(encoding="utf-8"))
+                    )
+                except OSError:
+                    extra_orient = ""
+            orient_suffix = f" {extra_orient}" if extra_orient else ""
             labels[_ref_key(image)] = (
                 f"Prop reference for {name}. Preserve the shape, material, "
                 "color, texture, and scale from this image while adapting the "
                 "rendering to the shot's declared visual style. Do not let the "
-                "prop reference override the storyboard action."
+                f"prop reference override the storyboard action.{orient_suffix} "
+                f"{physics.UNIVERSAL_PROP_PRIOR_RULE}"
             )
 
     return labels

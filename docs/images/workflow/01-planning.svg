@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="1460" height="132" rx="0" fill="#123341"/>
 <text x="38" y="54.6" font-size="34" text-anchor="start" font-weight="600" fill="#ffffff">01    /    选题与创意｜把一句话变成可执行计划</text>
 <text x="40" y="103.5" font-size="22" text-anchor="start" font-weight="400" fill="#c3e6e2">起点是一个选题。用户指定的时长、分辨率、预算、模型与禁用项优先；只有缺少选题才需要追问。</text>
-<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.9</text>
+<text x="1285" y="51.8" font-size="20" text-anchor="middle" font-weight="600" fill="#97e7d1">VIRAL-VIDEO    4.0.10</text>
 <rect x="28" y="160" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="160" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="213.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">A   /   输入</text>
@@ -67,7 +67,7 @@
 <rect x="28" y="667" width="1404" height="140" rx="12" fill="#ffffff"/>
 <rect x="28" y="667" width="222" height="140" rx="12" fill="#123341"/>
 <text x="139" y="720.5" font-size="19" text-anchor="middle" font-weight="600" fill="#a8e7d7">D   /   落盘</text>
-<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">启动调度</text>
+<text x="139" y="765.2" font-size="24" text-anchor="middle" font-weight="600" fill="#ffffff">核对就绪项</text>
 <polyline points="139,638 139,665" fill="none" stroke="#006d61" stroke-width="3"/>
 <polygon points="139.0,665.0 133.3,655.6 144.7,655.6" fill="#006d61"/>
 <rect x="271.0" y="680" width="354.6666666666667" height="114" rx="12" fill="#f2f6f6"/>
@@ -88,7 +88,7 @@
 <polygon points="1053.3,737.0 1044.0,742.7 1044.0,731.3" fill="#006d61"/>
 <rect x="28" y="847" width="1404" height="66" rx="12" fill="#fff0df"/>
 <text x="139" y="887.5" font-size="22" text-anchor="middle" font-weight="600" fill="#a24815">返工路径</text>
-<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">查不到依据就缩小陈述范围。计划超限先改规格或镜头方案；外部委托需保留模型调用记录。</text>
+<text x="275" y="887.1" font-size="21" text-anchor="start" font-weight="400" fill="#a24815">查不到依据就缩小陈述范围。计划超限先复核授权与镜头方案；外部委托需保留模型调用记录。</text>
 <rect x="28" y="929" width="1404" height="75" rx="12" fill="#123341"/>
 <text x="139" y="973.8" font-size="23" text-anchor="middle" font-weight="600" fill="#ffffff">交接条件</text>
 <text x="275" y="973.1" font-size="21" text-anchor="start" font-weight="400" fill="#ffffff">创意计划就绪 → 02 主模式分流。所有模式均有初研，独立的调研验收按模式配置执行。</text>

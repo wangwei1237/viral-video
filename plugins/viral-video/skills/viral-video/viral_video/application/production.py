@@ -1,7 +1,7 @@
 """Shot compilation, render state machine, candidate evaluation, recovery, and audio prep."""
 from __future__ import annotations
 
-from viral_video.storage import ledger, sync_store
+from viral_video.storage import ledger, sync_store, physics_store
 
 import argparse
 import hashlib
@@ -98,6 +98,9 @@ def _evaluate_shots(
         raise ValueError("Stale or missing compile fingerprint; compile first")
 
     sb = read(compiled)
+    physics_plan = physics_store.current_plan(ep, sb)
+    if read(ep / "physics_plan.json") != physics_plan:
+        raise ValueError("Stale or missing physics plan; compile first")
     local = ledger.artifacts(ep / "shot_registry.json")
     native = ledger.artifacts(ep / "shots_state.json")
     routing = dict(plan.get("routes", {}))
@@ -176,9 +179,11 @@ def _evaluate_shots(
                 _, phase, remote, _ = ledger.task(ep, job["task"])
                 row.update(task=job["task"], phase=phase, remote_id=remote)
             row["rendered_by"] = job.get("model") or attempt.get("provider")
+            profile = physics_plan["shots"][sid]
             fingerprint = _digest(
                 [
                     requirements,
+                    *([profile["generation_hash"]] if profile["guardrails"] else []),
                     row["model"],
                     row["kind"],
                     shot,
@@ -370,6 +375,7 @@ def execute_action(
                 and st.get("compiler") == COMPILER_VERSION
             ):
                 _asset_gate(ctx, "render")
+                physics_store.record_plan(ep, read(compiled))
                 return dict(reused=str(compiled))
 
             _, prompt, lint_warnings = sb_creation.compile_scenes(
@@ -379,6 +385,7 @@ def execute_action(
                 resolution=spec["resolution"],
                 narrator_voice=c_args.narrator_voice,
             )
+            physics_store.record_plan(ep, read(compiled))
             _run_continuity_service(ep, prompt, lint_warnings, delegated=c_args.with_continuity)
             if before != project_inputs(ctx.project, ep):
                 raise ValueError("Inputs changed during compile")

@@ -6,7 +6,21 @@
 /viral-video 假如 2001 年的电视购物开始推销一台会写代码的电脑
 ```
 
-独立的 4.0 严格树状架构版本（完整架构图见 [系统架构文档](docs/ARCHITECTURE.md)）。采用五层单向树状分层（`cli` → `application` → `creation | quality | media | presentation` → `adapters | storage | probing` → `domain | ports | core`，同层零互调、零第三方 Python pip 依赖，仅需标准库与 Pillow）、唯一公共树根入口 `scripts/viral`、六个自包含创作模式包（`modes/`）、专业风格包（`styles/`）与纯净工艺规范树（`references/craft/`）。默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。无需安装其他 Skill。下列远程安装命令仍指向已发布版本，本地测试请从本仓库使用目录安装。发布前核对 [来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
+默认交付 720×1280、30 fps 双版成片、封面、时间轴、字幕和文案。六种模式共用 `scripts/viral` 入口，无需安装其他 Skill。查看[系统架构](docs/ARCHITECTURE.md)、[离线工作流](docs/workflow.html)和[来源与授权](plugins/viral-video/skills/viral-video/NOTICE.md)。
+
+## 4.0.10 新增物理复核
+
+当演员拿起吉他，切到手部特写时，支架上的吉他是否还在？手指是否落在琴弦上？系统会结合整集分镜和共享道具识别风险，把约束写入预演与生成提示词，再为审片者提供局部放大图、五相条带和连续采样视频。实际画面由 Agent 或受委托的视觉模型判断。
+
+| 制作时点 | 操作与结果 |
+|---|---|
+| 编译前 | 用 `physics profile` 查看朝向、功能面接触、重力与流体、刚体与关节、光影与环境、实体守恒与因果六类风险。 |
+| 编译与预演 | `compile` 写入整集 `physics_plan.json`。有预演图后，运行 `physics probe --shot S01-004` 放大检查局部细节。 |
+| 获选后 | 对当前镜头再次运行探针，对照原片和相邻镜头复核。严格镜头需在 `physics_reports/` 提交逐项观察，绑定当前视频、检查计划及探针。 |
+
+**升级已有项目**时先重新运行 `compile`。仅绑定图片摘要的旧版严格评估需重新取证。远程安装命令指向已发布版本，测试本地改动请使用仓库中的安装脚本。
+
+[查看 03C 物理复核流程](docs/workflow.html#physics) · [分镜契约与验收示例](plugins/viral-video/skills/viral-video/references/craft/physical_reality.md) · [内置物理规则](plugins/viral-video/skills/viral-video/config/physics_rules.json)
 
 ## 实际效果与交付能力
 
@@ -225,6 +239,13 @@ python3 -B tests/independence.py
 python3 -B tests/chain.py
 python3 -B tests/narration.py
 python3 -B tests/quality.py
+python3 -B tests/prop_physics.py
+python3 -B tests/audio_sync.py
+python3 -B tests/sync_chain.py
+python3 -B tests/model_evidence.py
+python3 -B tests/motion.py
+python3 -B tests/optimizations.py
+python3 -B tests/gates.py
 python3 -B tests/storage.py
 python3 -B tests/contracts.py
 python3 -B tests/native.py

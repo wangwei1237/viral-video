@@ -122,7 +122,11 @@ def _coerce_scores(obj: object) -> dict[str, Any] | None:
             return None
     verdict = str(obj.get("verdict", "")).upper().strip()
     critique = obj.get("critique", "")
+    violations = obj.get("physics_violations", [])
+    if not isinstance(violations, list) or not all(isinstance(fid, str) for fid in violations):
+        return None
     return {
+        "physics_violations": violations,
         "breakdown": breakdown,
         "verdict": verdict if verdict in ("ACCEPT", "REJECT") else "",
         "critique": critique if isinstance(critique, str) else "",
@@ -206,20 +210,22 @@ def parse_omni_output(stdout: str) -> dict[str, Any] | None:
     return None
 
 
-def _resolve_shot_intent(ep_dir: Path, shot_id: str) -> tuple[str | None, str | None]:
+def _resolve_shot_intent(ep_dir: Path, shot_id: str) -> tuple[str | None, str | None, list[str], dict[str, Any]]:
     sb_path = ep_dir / "storyboard.json"
     if not sb_path.is_file():
-        return None, None
+        return None, None, [], {}
     try:
         sb = json.loads(sb_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
-        return None, None
+        return None, None, [], {}
     for shot in sb.get("shots", []) or []:
         if isinstance(shot, dict) and shot.get("id") == shot_id:
             purpose = str(shot.get("narrative_purpose") or "").strip() or None
             role = str(shot.get("shot_group_role") or "").strip() or None
-            return purpose, role
-    return None, None
+            props = [str(p).strip() for p in (shot.get("props") or []) if isinstance(p, str) and p.strip()]
+            phys = shot.get("physics") if isinstance(shot.get("physics"), dict) else {}
+            return purpose, role, props, phys
+    return None, None, [], {}
 
 
 def _build_message(
@@ -231,6 +237,9 @@ def _build_message(
     thr: float,
     narrative_purpose: str | None = None,
     shot_group_role: str | None = None,
+    props: list[str] | None = None,
+    physics_spec: dict[str, Any] | None = None,
+    checks: dict[str, Any] | None = None,
 ) -> str:
     chars = ", ".join(characters) if characters else "no specified characters (cast_match: undeclared characters should not appear)"
     intent_bits = []
@@ -238,14 +247,32 @@ def _build_message(
         intent_bits.append(f"Narrative purpose: {narrative_purpose}.")
     if shot_group_role:
         intent_bits.append(f"Shot group role: {shot_group_role}.")
+    if props:
+        intent_bits.append(f"Expected props: {', '.join(props)}.")
+    if checks:
+        intent_bits.append("Report violated family IDs in physics_violations (empty list if none).")
+        for fid, rule in checks.items():
+            intent_bits.append(f"[{fid}] {rule['video_check']} On violation cap {rule['veto_axis']} at {rule['veto_max_score']}.")
+    if physics_spec:
+        intent_bits.append(f"Explicit shot.physics contract: {json.dumps(physics_spec, ensure_ascii=False)}.")
+    extra_fields = ", physics_violations" if checks else ""
     intent_prefix = (" " + " ".join(intent_bits)) if intent_bits else ""
     return (
         f"Score this video on 6 axes (0-10). Output strict JSON: "
-        f"{{logic, proportion, physics, style, cast_match, dialog_attribution, critique, verdict}}. "
+        f"{{logic, proportion, physics, style, cast_match, dialog_attribution, critique, verdict{extra_fields}}}. "
         f"Threshold {thr:g} (six-axis average >= threshold -> ACCEPT, else REJECT). "
         f"Video duration ~{duration}s. Shot {shot_id}. Expected characters: {chars}.{intent_prefix} "
         f"Shot content and dialog (from storyboard prompt): {prompt}"
     )
+
+
+def _apply_physics_veto(breakdown, violations, checks):
+    for fid in violations:
+        if fid not in checks:
+            raise ValueError(f"Unknown physics violation {fid}")
+        rule = checks[fid]
+        axis = rule["veto_axis"]
+        breakdown[axis] = min(breakdown[axis], rule["veto_max_score"])
 
 
 def score_clip(
@@ -300,8 +327,11 @@ def score_clip(
     provider = get_provider(profile.provider)
     model_override = _omni_model_override()
     rubric_text = _RUBRIC.read_text(encoding="utf-8")
-    sb_purpose, sb_role = _resolve_shot_intent(ep_dir, shot_id)
+    sb_purpose, sb_role, sb_props, sb_phys = _resolve_shot_intent(ep_dir, shot_id)
+    plan_file = ep_dir / "physics_plan.json"
+    checks = json.loads(plan_file.read_text(encoding="utf-8"))["shots"][shot_id]["checks"] if plan_file.is_file() else {}
     message = _build_message(
+        checks=checks,
         shot_id=shot_id,
         characters=char_list,
         prompt=prompt,
@@ -309,6 +339,8 @@ def score_clip(
         thr=thr,
         narrative_purpose=narrative_purpose or sb_purpose,
         shot_group_role=shot_group_role or sb_role,
+        props=sb_props,
+        physics_spec=sb_phys,
     )
     timeout = settings.review_timeout_s()
 
@@ -331,14 +363,19 @@ def score_clip(
     parsed = parse_omni_output(stdout)
     if parsed:
         breakdown = parsed["breakdown"]
+        try:
+            _apply_physics_veto(breakdown, parsed["physics_violations"], checks)
+        except ValueError as exc:
+            return _finalize(dict(score=None, verdict="ERROR", error=str(exc)))
         score = round(sum(breakdown.values()) / len(AXES), 2)
         vetoed_axes = [k for k, v in breakdown.items() if v <= _veto_floor()]
-        verdict = "REJECT" if vetoed_axes or score < thr else "ACCEPT"
+        verdict = "REJECT" if parsed["physics_violations"] or vetoed_axes or score < thr else "ACCEPT"
         return _finalize(
             {
                 "score": score,
                 "breakdown": breakdown,
                 "verdict": verdict,
+                "physics_violations": parsed["physics_violations"],
                 "model_verdict": parsed.get("verdict") or None,
                 "critique": parsed.get("critique", ""),
                 "vetoed_axes": vetoed_axes if vetoed_axes else None,

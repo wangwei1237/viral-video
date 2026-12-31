@@ -47,3 +47,9 @@ flowchart TD
 ## 模型决策
 
 Agent 依据[模型选择与验证](models/selection.md)复核摄影、角色与音画要求。先用 models audit 核对编译后的需求，再检查 estimate.decisions。模型硬条件不足时返回 Agent，禁止静默换模或复投。按阶段记录 model_choice 证据。
+
+## 物理计划与复核
+
+`compile` 将内置、用户、项目规则按顺序合并，对整集推断共享道具和场景关系，按镜头 ID 写入 `physics_plan.json`。生成使用 `guardrails`，审片使用 `checks`，视觉取证使用 `observation_plan`。预演和生产执行前检查计划，若计划过期则重新运行 `compile`。仅追加案例描述不会改变镜头指纹。新增触发器、生成约束或验收要求会影响对应镜头的计划。
+
+阶段签名分别使用 `generation_hash`、`animatic_hash` 和 `inspection_hash`。严格验收重新计算当前检查项，核对获选视频、条带、连续采样和当前计划的联合摘要。Agent 按[物理复核说明](craft/physical_reality.md)提交逐项观察。Python 负责校验绑定关系和覆盖范围，画面中的实际接触与运动由审片者判断。

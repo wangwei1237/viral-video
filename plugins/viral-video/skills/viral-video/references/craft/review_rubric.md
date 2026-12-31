@@ -38,12 +38,18 @@ You MUST output a single JSON object with **exactly** these fields. No prose bef
 - **4–6**: Noticeable deformation (extra/missing digits, warped limbs, implausible room scale).
 - **0–3**: Severe anatomical breakdown, merged bodies, or faceless/twisted figures.
 
-### 3. `physics` (gravity / collision / cloth / fluid / motion)
-- Inspect continuous playback for periodic snap-back, drifting geometry, focus hunting and unintended speed jumps. Distinguish motivated handheld movement from repeated jitter. Timestamp visible failures in critique; do not infer smoothness from isolated stills.
-- **10**: Natural momentum, contact, hair/cloth movement, and object interactions.
-- **7–9**: Minor isolated artifact (brief strand clip or slight hover).
-- **4–6**: Repeated physics glitches (sliding feet, clipping props, frozen unnatural motion).
-- **0–3**: Severe violations (objects passing through bodies, floating subjects, erratic flicker).
+### 3. `physics` (world-model physical invariants: 3D frame transform / affordance contact / gravity & fluid / optics & vector fields)
+- Inspect continuous playback (and `physics probe` 5-phase native-resolution strips when active) for periodic snap-back, drifting geometry, focus hunting, unintended speed jumps, and all **6 World-Model Physical Invariant Families** (see `references/craft/physical_reality.md`). Distinguish motivated handheld movement from repeated jitter. Timestamp visible failures in critique; do not infer smoothness from isolated stills.
+- **World-Model Physical Invariants Check (MANDATORY at ≥3 FPS high resolution whenever objects, fluids, reflections, or physical interactions appear)**:
+  1. **3D Coordinate Transform (`frame_transform`)**: Asymmetric objects (keyboards/pianos, guitars, drum kits, laptops/screens, books/scrolls, cameras, steering wheels, tools) MUST rotate into the 3D actor-and-camera frame — active operating faces point toward the user, and non-functional back shells face the camera when the user stands behind them (never paste a 180°-inverted 2D catalog angle or leak a conflicting object baked into the set image).
+  2. **Functional Affordance Contact (`affordance_mechanics`)**: Hands, fingers, lips, feet, or tool tips MUST make firm zero-gap, zero-penetration contact with the **active functional surface** (keys, strings/frets, drumheads, mouthpiece, blade edge), NEVER back panels, decorative knobs, or empty air.
+  3. **Gravity, Support & Fluid Dynamics (`gravity_support_fluid`)**: Load-bearing sits/stances rest firmly without floating or foot-sliding; free liquids flow downward strictly from open orifices (never through closed lids/walls).
+  4. **Optics & Vector Fields (`optics_field`)**: Key-light shadows, mirror/water reflections, and wind/smoke/rain vectors remain geometrically consistent across all subjects in the space.
+  *(Note: Rigid-body rubbery bending & extra digits veto `proportion ≤ 5`; object cloning/vanishing & reaction-before-impact veto `logic ≤ 5`.)*
+- **10**: Natural momentum, gravity/fluid dynamics, coherent shadows/reflections, physically accurate 3D object orientation, and exact functional-surface contact.
+- **7–9**: Minor isolated artifact (brief strand clip or slight hover) with correct 3D orientation, functional contact, and field coherence.
+- **4–6**: Repeated physics glitches (sliding feet, floating sit, antigravity/closed-lid fluid, contradictory mirror/wind vectors) OR **180°-reversed/backwards object** OR **hands operating back panels/knobs/air instead of active functional surfaces**.
+- **0–3**: Severe violations (objects passing through bodies, floating subjects, erratic flicker, completely inverted instruments/devices).
 
 ### 4. `style` (visual anchor / lighting / palette consistency)
 - **10**: Matches the declared visual style, lighting mood, and color palette with zero forbidden elements.
@@ -67,9 +73,9 @@ You MUST output a single JSON object with **exactly** these fields. No prose bef
 ## Score–Critique Consistency (Hard Rule)
 
 Your numeric scores MUST match your critique:
-- Floating, clipping, or passing-through objects → `physics` ≤ 5
-- Wrong action, burned-in gibberish text, or dead air → `logic` ≤ 5
+- Floating, foot-sliding, closed-lid/antigravity fluid, contradictory mirror/shadow/wind fields, passing-through objects, **180°-reversed/backwards asymmetric object (e.g., keyboard keys or screen facing camera while user stands behind it)**, or **hands touching back panels/knobs/air instead of active functional surfaces** → `physics` ≤ 5 (mandatory `REJECT`)
+- Wrong action, burned-in gibberish text, dead air, **single-instance object cloning/vanishing**, or **reaction occurring before force/impact (`state_conservation`)** → `logic` ≤ 5
 - Unrecognizable face or wrong identity → `cast_match` ≤ 5
 - Wrong character mouthing a line → `dialog_attribution` ≤ 5
-- Extra limbs or severe body distortion → `proportion` ≤ 5
+- Extra limbs/digits, severe body distortion, or **rubbery bending/stretching of rigid objects (`rigid_kinematics`)** → `proportion` ≤ 5
 - Completely wrong visual style or forbidden element → `style` ≤ 5

@@ -51,6 +51,10 @@ review 阶段逐项回应缺失检测记录、重复运镜和照片停留过长�
 
 执行[同步与口型检查](craft/audio_sync.md)和[角色声音复核](craft/voice_consistency.md)。技术记录只证明测量结果。Agent 逐项提交 audio_sync 证据，独立判断是否返工。
 
+## 物理世界不变量与可持续演进
+
+当分镜激活任一物理世界不变量家族（三维坐标变换 `frame_transform`、功能面接触力学 `affordance_mechanics`、重力支撑与流体 `gravity_support_fluid`、刚体与解剖运动学 `rigid_kinematics`、光学与环境矢量场 `optics_field`、物质守恒与因果时序 `state_conservation`）时，`animatic`、`review`、`quality` 阶段的 `criteria` 自动增加 `world_physics` 键，并在 `compile`、`animatic`、`review` 输出按不变量标注的预警。Agent 须结合 `physics probe` 生成的 1:1 2× 局部裁切图与五相时间条带在 `evidence.world_physics` 中提交具体实物观察；声明 `physics.strict: true` 的高风险镜头须完成与 `probe_sha256` 和 `evidence_sha256` 绑定的 `physics_reports/<ID>.assessment.json` 后方可放行 `review`。发现新型物理违例时按[物理世界与空间一致性](craft/physical_reality.md)执行 `physics record-case` 将故障原型与触发规则沉淀至 `physics_rules.json`。
+
 ## 模型决策
 
 Agent 依据[模型选择与验证](models/evaluation.md)复核摄影、角色与音画要求。先用 models audit 核对编译后的需求，再检查 estimate.decisions。模型硬条件不足时返回 Agent，禁止静默换模或复投。按阶段记录 model_choice 证据。

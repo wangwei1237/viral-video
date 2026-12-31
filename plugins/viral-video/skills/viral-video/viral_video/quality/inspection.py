@@ -1,7 +1,7 @@
 """Evidence-bound quality gates (pure Tier-2 quality engine; zero upward CLI or adapter imports)."""
 from __future__ import annotations
 
-from viral_video.domain import sync as av
+from viral_video.domain import physics, sync as av
 
 import hashlib
 import json
@@ -19,7 +19,7 @@ from viral_video.probing.media import probe_duration, probe_video
 from viral_video.quality import approval
 from viral_video.quality.asset_check import check_project
 from viral_video.quality.verify import verify_delivery_mp4
-from viral_video.storage import ledger, sync_store
+from viral_video.storage import ledger, physics_store, sync_store
 from viral_video.storage.registry import lock, project_inputs, read, sha, write
 
 LIMIT = 2
@@ -125,6 +125,13 @@ def criteria(ctx: ProductionContext, stage: str) -> dict[str, str]:
             continuity="完整阅读剧本和镜头原文，逐镜检查时空、因果、视线、180度轴线、动作和台词",
             timing="核对语速、镜头运动、动作时长与模型限制，说明每条预警的处理依据",
         )
+    if stage in ("animatic", "review", "quality"):
+        profiles = physics_store.current_plan(ctx.episode)["shots"]
+        if any(p["active_invariants"] for p in profiles.values()):
+            rules["world_physics"] = (
+                "按激活的物理世界不变量逐镜取证（三维坐标旋转与参考视角解耦、执行器与有效功能面接触、重力支撑与流体动力学、"
+                "刚体几何与解剖运动学、光源反射与风烟场一致性、唯一器物守恒与因果时序），高清/五相条带确认无 180° 反向、悬空穿模、弯曲变形或双实例克隆"
+            )
     return rules
 
 
@@ -163,6 +170,10 @@ def signature(
         [(k, current[k]["signature"]) for k in parents],
         {f: _file_digest(ctx, stage, f) for f in ordered},
     ]
+    if stage in ("compile", "animatic", "review", "quality"):
+        profiles = physics_store.current_plan(ctx.episode)["shots"]
+        field = {"compile": "generation_hash", "animatic": "animatic_hash"}.get(stage, "inspection_hash")
+        payload.append({sid: p[field] for sid, p in profiles.items()})
     return hashlib.sha256(ledger.encode(ctx.episode, payload).encode("utf-8")).hexdigest()
 
 
@@ -222,7 +233,9 @@ def implicit(ctx: ProductionContext, stage: str) -> list[Path]:
             if p.is_file()
         )
         files.extend(
-            p.resolve() for p in (ep / "production_plan.json", proj / "lore.md", proj / "media_sources.json") if p.is_file()
+            p.resolve()
+            for p in (ep / "production_plan.json", proj / "lore.md", proj / "media_sources.json")
+            if p.is_file()
         )
     if stage == "animatic" and (ep / "storyboard-panels/CONFIRMED").is_file():
         files.append((ep / "storyboard-panels/CONFIRMED").resolve())
@@ -261,6 +274,14 @@ def implicit(ctx: ProductionContext, stage: str) -> list[Path]:
         for name in ("shot_registry.json", "shots_state.json"):
             if (ep / name).is_file():
                 files.append((ep / name).resolve())
+        for shot in read(ep / "storyboard.json", {}).get("shots", []):
+            sid = shot.get("id")
+            if not sid:
+                continue
+            for suffix in (f"{sid}.json", f"{sid}_video_probe.png", f"{sid}_samples.mp4", f"{sid}.assessment.json"):
+                cand = ep / "physics_reports" / suffix
+                if cand.is_file():
+                    files.append(cand.resolve())
     return list(dict.fromkeys(files))
 
 
@@ -463,6 +484,10 @@ def checks(
         sb_data = read(ep / "storyboard.json", {})
         mix_data = {**read(ep / "audio_plan.json", {}), **read(ep / "mix_plan.json", {})}
         sync_store.verify_sync_plan(ep, sb_data["shots"], mix_data)
+        physics_plan = physics_store.current_plan(ep, sb_data)
+        if read(ep / "physics_plan.json") != physics_plan:
+            issues.append("Stale or missing physics plan; compile first")
+        profiles = physics_plan["shots"]
         for sh in sb_data["shots"]:
             sync_store.load_voice_profile(proj, sh)
             if sh.get("audio_sync"):
@@ -473,6 +498,9 @@ def checks(
                     warnings.append(f"{sh['id']}: reference only, verify actual synchronization manually")
             elif mix_data.get("replace_clip_audio") and not sh.get("sync"):
                 warnings.append(f"{sh['id']}: specify sync type or explain why no driving slice is needed")
+            for w in profiles[sh["id"]]["contract_warnings"]:
+                if w not in warnings:
+                    warnings.append(w)
         if route_resolver_fn is not None:
             for cap in ("video", "image", "edit", "speech", "continuity"):
                 r_info = route_resolver_fn(cap)
@@ -487,16 +515,24 @@ def checks(
         if shot_rows_fn is None:
             raise ValueError("Missing shot status provider for inspection")
         shot_rows = shot_rows_fn(ctx)
+        sb_cur = read(ep / "storyboard.json", {})
+        profiles = physics_store.current_plan(ep, sb_cur)["shots"]
         if stage == "review":
             winners = {r["id"]: r for r in shot_rows}
-            for shot in read(ep / "storyboard.json", {}).get("shots", []):
+            for shot in sb_cur.get("shots", []):
                 row = winners.get(shot["id"], {})
-                if shot.get("audio_sync") and row.get("status") == "ACCEPT":
-                    issues.extend(_sync_review_issues(ep, shot, row["path"]))
+                if row.get("status") == "ACCEPT":
+                    if shot.get("audio_sync"):
+                        issues.extend(_sync_review_issues(ep, shot, row["path"]))
+                    issues.extend(physics_store.strict_review_issues(ep, shot, row["path"], profiles[shot["id"]]))
+                warnings.extend(physics.plan_warnings(profiles[shot["id"]], "review"))
             warnings.extend(photo_sequence_warnings(shot_rows, ledger.artifacts(ep / "shot_registry.json")))
         targets = [r["id"] for r in shot_rows if r["method"] == "video" and r["status"] != "ACCEPT"]
-        if stage == "animatic" and targets and not approval.ready(ep, targets):
-            issues.append("Unapproved panels " + str(targets))
+        if stage == "animatic":
+            for shot in sb_cur.get("shots", []):
+                warnings.extend(physics.plan_warnings(profiles[shot["id"]], "animatic"))
+            if targets and not approval.ready(ep, targets):
+                issues.append("Unapproved panels " + str(targets))
         if stage in ("render", "review"):
             for row in shot_rows:
                 allowed = ("ACCEPT", "RETRY_REVIEW") if stage == "render" else ("ACCEPT",)

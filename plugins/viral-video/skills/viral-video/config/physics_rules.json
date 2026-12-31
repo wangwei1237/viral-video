@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "updated_on": "2026-12-31",
+  "families": {
+    "frame_transform": {
+      "title": "三维空间坐标变换与参考先验解耦 (2D-Prior to 3D-Scene Transform)",
+      "law": "二维参考图（道具设定图、场景空镜、人物立绘）仅定义物体固有外观材质，绝不定义屏幕空间二维朝向；置入镜头时须按摄影机机位与人物站位做三维刚体旋转与透视投影。",
+      "structural_triggers": ["multi_reference_collision"],
+      "semantic_cues": [
+        "合成器|电子琴|键盘|钢琴|手风琴|\\b(?:keyboard|synthesizer|synth|piano)\\b",
+        "笔记本电脑|笔记本|显示器|电脑屏幕|平板|手机屏幕|\\b(?:laptop|monitor|screen|tablet|smartphone)\\b",
+        "书本|书籍|奏折|奏疏|卷轴|菜单|报纸|\\b(?:book|scroll|notebook|newspaper|menu)\\b",
+        "单反相机|照相机|摄像机|望远镜|\\b(?:camera|camcorder|binoculars)\\b",
+        "方向盘|车把|弓箭|盾牌|\\b(?:steering\\s+wheel|handlebar|bow|shield)\\b"
+      ],
+      "authoring_requires": ["orientation_spec"],
+      "prompt_guardrail": "Transform every asymmetric object into the shot's 3D actor-and-camera coordinate frame instead of copying any reference image's 2D catalog angle: orient active functional faces (keys, screens, open pages, viewfinders) toward the actor, and expose the non-functional back shell toward the camera whenever the actor stands behind the object. If a location reference pre-bakes an object at a conflicting angle, obey real 3D actor ergonomics.",
+      "animatic_check": "高清核对非对称物体的三维朝向（操作面朝向使用者、背侧站位面向观众侧仅见背壳，且场景空镜未渗入反向物体）及透视比例一致性",
+      "video_check": ">=3 FPS 高清核对运动或运镜过程中物体三维朝向稳定不翻转、不被背景参考图拉回错误正面视角",
+      "veto_axis": "physics",
+      "veto_max_score": 5,
+      "failure_archetypes": [
+        {
+          "id": "catalog_viewpoint_180_inversion",
+          "symptom": "人物站在双层键盘、笔记本电脑或书本后方面向镜头时，黑白琴键/屏幕/内页却 180° 反向朝向观众镜头",
+          "root_cause": "生图与视频模型直接贴图式复刻了道具设定图的正向展示视角，未执行从参考坐标系到镜头三维坐标系的刚体旋转",
+          "prevention": "在资产卡声明 interaction_surface 与 back_surface，在提示词显式指定操作面朝使用者、背板朝镜头，并在 animatic 门禁高清放大核验"
+        },
+        {
+          "id": "set_anchor_embedded_object_leakage",
+          "symptom": "即便修正了单镜文字提示词，全景中定向物体仍保持反向或错误摆位",
+          "root_cause": "场景空镜参考图预烘焙了正面展示角度的交互物体，多图参考注意力以空镜几何覆盖了文字朝向约束",
+          "prevention": "空镜不预烘焙商品正面视角的交互道具；已存在冲突时在局部编辑阶段剥离冲突空镜修正静帧后再进视频渲染"
+        }
+      ]
+    },
+    "affordance_mechanics": {
+      "title": "功能可供性与执行器接触力学 (Functional Affordance & Contact Mechanics)",
+      "law": "人体执行器（手指、手掌、足部、口唇）或工具工作端必须零间隙、零穿模地作用在目标物体的有效功能面上，左右手分工与施力方向符合真实生物力学。",
+      "structural_triggers": ["actor_with_prop"],
+      "semantic_cues": [
+        "弹奏|按琴|扫弦|拨弦|敲鼓|砸镲|拉琴|吹奏|\\b(?:playing|strumming|drumming|pressing\\s+keys)\\b",
+        "切菜|挥刀|劈砍|书写|握笔|打字|点击|抓握|推开|\\b(?:cutting|slicing|writing|typing|gripping|pushing)\\b",
+        "电吉他|吉他|贝斯|小提琴|架子鼓|鼓槌|话筒|麦克风|毛笔|刀|剑|\\b(?:guitar|violin|drumsticks?|microphone|knife|sword|brush)\\b"
+      ],
+      "authoring_requires": ["contact_spec"],
+      "prompt_guardrail": "Couple hands, fingers, feet, or tool tips directly onto the object's active functional surface (keys, strings/fretboard, drumheads, blade edge, grip handle, touchscreen) with firm contact, zero air-gap, zero interpenetration, and anatomically natural left/right hand roles; never act on back panels, decorative knobs, spines, or empty air.",
+      "animatic_check": "1:1 原生分辨率核查手指/手掌/工具末端是否准确接触功能操作面（无悬空握持、无手按背板旋钮、无穿模截断）",
+      "video_check": ">=3 FPS 或五相时间条带核查发力瞬间接触点不滑移、不悬空敲空气、不穿透刚体表面",
+      "veto_axis": "physics",
+      "veto_max_score": 5,
+      "failure_archetypes": [
+        {
+          "id": "non_functional_surface_contact",
+          "symptom": "乐手手指按在合成器背板旋钮边缘、刀背切物、笔帽写字或手悬空敲击空气",
+          "root_cause": "提示词仅写抽象动词（如“弹奏”“切菜”），缺少具体执行器与有效功能接触面的空间耦合约束",
+          "prevention": "显式声明 effector -> active_surface 接触关系及 forbidden_surface，并在审片中对非功能面接触执行 physics<=5 一票否决"
+        }
+      ]
+    },
+    "gravity_support_fluid": {
+      "title": "重力场、支撑反力与流体/柔性体动力学 (Gravity, Support & Continuum Dynamics)",
+      "law": "受重力支配的实体必须通过真实支撑面传递载荷；自由液体表面趋于水平且仅从敞开出口向下倾泻；衣料、毛发与烟雾须服从重力矢量与运动惯性。",
+      "structural_triggers": [],
+      "semantic_cues": [
+        "倒茶|倒水|倒酒|倾倒|饮酒|喝水|茶壶|酒杯|水杯|雨滴|瀑布|泼水|\\b(?:pouring|drinking|teapot|cup|glass|liquid|water|rain|spilling)\\b",
+        "坐下|坐在|台阶|上楼|下楼|行走|奔跑|跳跃|搬起|举起|跪下|作揖|\\b(?:sitting|stairs|walking|running|jumping|lifting|kneeling)\\b",
+        "披风|广袖|长须|长发|裙摆|旗帜|\\b(?:cape|robe|sleeves|beard|flowing\\s+hair|flag)\\b"
+      ],
+      "authoring_requires": [],
+      "prompt_guardrail": "Enforce realistic gravity, load-bearing contact, and fluid/cloth dynamics: feet and seated bodies plant firmly on supporting surfaces without floating or moonwalk sliding; liquids pour downward only through open spouts/rims while keeping realistic fluid levels; robes, hair, and sleeves follow inertia and gravity.",
+      "animatic_check": "核查人物落脚点/坐姿支撑面是否贴合承重平面无悬空漂浮，容器倾角与液面方向是否符合重力",
+      "video_check": "连续播放核查脚步无滑步漂移、重物有真实负重感、液体倾倒无穿盖反重力流动、衣袂须发惯性自然",
+      "veto_axis": "physics",
+      "veto_max_score": 5,
+      "failure_archetypes": [
+        {
+          "id": "floating_support_and_foot_slide",
+          "symptom": "角色行走脚底如溜冰滑移、坐姿臀部悬空脱离椅面，或单指轻飘飘举起沉重器物",
+          "root_cause": "视频生成模型前景人物运动与地面光流脱耦，缺乏接触摩擦与承重形变约束",
+          "prevention": "机位包含落脚/承重接触线时连续回放检查摩擦驻点，出现滑步或悬空坐姿直接判 physics<=5 返工"
+        },
+        {
+          "id": "closed_orifice_or_antigravity_fluid",
+          "symptom": "茶壶未开盖或壶嘴朝上却流出液体、杯身倾斜液体不流或穿过杯壁渗出",
+          "root_cause": "模型把“倒茶/饮水”关联到局部水花纹理，忽略容器开口拓扑与竖直重力方向",
+          "prevention": "涉及流体倾倒必须写明开口状态、倾角与竖直落点，逐帧核验流体出口与轨迹"
+        }
+      ]
+    },
+    "rigid_kinematics": {
+      "title": "刚体几何守恒与解剖运动学极限 (Rigid-Body Integrity & Anatomical Kinematics)",
+      "law": "刚性器物（鼓槌、刀剑、琴颈、门框、桌沿）在高速运动中保持长度与直线度恒定；人体骨骼关节转角、肢体数量与手指计数在运动全程守恒。",
+      "structural_triggers": ["actor_with_prop"],
+      "semantic_cues": [
+        "高速|速弹|狂砸|挥舞|旋转|甩头|转身|抬手|举起|\\b(?:rapid|fast|swinging|spinning|turning|raising)\\b"
+      ],
+      "authoring_requires": [],
+      "prompt_guardrail": "Maintain strict rigid-body geometry and human anatomical kinematics throughout motion: rigid rods, necks, sticks, blades, and architectural edges remain straight and constant-length without rubbery bending; hands maintain five natural digits and joints stay within human range of motion.",
+      "animatic_check": "高清核查琴颈、鼓槌、棍棒、建筑直线等刚体无弯曲折断感，手部指节数量与腕肘转角符合人体解剖",
+      "video_check": "五相时间条带与连续回放核查高速挥动/转身期间刚体无橡胶弯曲变长、肢体无多手多指闪现或周期性回弹抖动",
+      "veto_axis": "proportion",
+      "veto_max_score": 5,
+      "failure_archetypes": [
+        {
+          "id": "rigid_tool_rubber_bending",
+          "symptom": "高速敲鼓或挥动时鼓槌/琴颈/刀剑发生面条状弯曲、突然变长或末端分叉",
+          "root_cause": "时序扩散在运动模糊帧间插值失真，未能保持刚体欧氏长度不变量",
+          "prevention": "通过五相原生分辨率时间条带对比运动首中尾刚体直线度与长度，变形严重判 proportion/physics<=5"
+        }
+      ]
+    },
+    "optics_field": {
+      "title": "光学几何与环境矢量场一致性 (Optical Geometry & Environmental Vector Fields)",
+      "law": "同一三维空间内的主光源方向、投射阴影、镜面/水面反射成像，以及风向、烟雾漂移、雨雪落向等环境矢量场必须在所有主体间保持单一物理一致性。",
+      "structural_triggers": [],
+      "semantic_cues": [
+        "镜子|铜镜|水面|倒影|反光|玻璃反射|聚光|逆光|影子|阴影|烟雾|起风|狂风|雨夜|\\b(?:mirror|reflection|shadow|spotlight|backlight|smoke|wind|storm)\\b"
+      ],
+      "authoring_requires": [],
+      "prompt_guardrail": "Keep optical geometry and environmental vector fields consistent across the entire frame: shadows fall strictly away from primary light sources, mirror/water reflections match the subject's facing angle and pose without lag, and wind/smoke/rain drift along a single coherent direction.",
+      "animatic_check": "核查主聚光灯/天光方向与人物地面阴影方向是否相反一致，镜面/水面反射正背面是否符合反射定律",
+      "video_check": "连续播放核查烟雾/风吹衣发矢量方向一致无左右打架，镜面反射动作同步无独立异动，室内完好屋顶下无穿顶落雨",
+      "veto_axis": "physics",
+      "veto_max_score": 5,
+      "failure_archetypes": [
+        {
+          "id": "contradictory_light_shadow_wind_field",
+          "symptom": "镜中倒影与真人动作朝向相反、阴影朝向光源，或同画面内烟雾向左飘而长须披风向右飞",
+          "root_cause": "局部注意力独立生成各主体的光影与飘动特效，缺乏全局场矢量约束",
+          "prevention": "对含镜面、强聚光或风烟雨场的镜头专项核对全局光源与风向矢量一致性"
+        }
+      ]
+    },
+    "state_conservation": {
+      "title": "物质守恒、对象永存与因果时序 (Object Permanence, State Conservation & Causal Order)",
+      "law": "实体对象不会凭空分身、消失或瞬移（如手持话筒时麦架上不能同时还插着同一支话筒）；不可逆状态变化（破损、沾湿、点燃、移位）跨帧跨镜保持守恒；受迫反应绝不早于施力接触。",
+      "structural_triggers": [
+        "chain_continuity",
+        "shared_prop_across_shots",
+        "multi_actor_interaction"
+      ],
+      "semantic_cues": [
+        "推开|撞击|接过|递给|拔出|插回|拿起|放下|打碎|点燃|熄灭|\\b(?:shoving|impact|handing|grabbing|placing|breaking|lighting)\\b"
+      ],
+      "authoring_requires": [],
+      "prompt_guardrail": "Preserve strict object permanence, single-instance conservation, and causal timing: an object taken into a character's hand must vacate its stand/holder (never duplicate the same item in two places), state changes persist cleanly, and a character's physical reaction occurs strictly after force or contact lands.",
+      "animatic_check": "核查唯一性道具未在同一画面分身出现两份（如手持麦与架上麦并存），多角色推搡/递物空间距离满足因果接触条件",
+      "video_check": "五相时间条带核查器物在首中尾帧不凭空消失或瞬移换手，受击缩脖/倒退反应严格发生在施力接触帧之后",
+      "veto_axis": "logic",
+      "veto_max_score": 5,
+      "failure_archetypes": [
+        {
+          "id": "dual_instance_object_duplication",
+          "symptom": "角色已把话筒/茶杯/武器拿在手中，原支架或桌面上却同时克隆出第二支一模一样的话筒/器物",
+          "root_cause": "场景/分镜参考图保留了原位静态道具，而动作提示词又要求角色手持该道具，导致双实例并存违反物质守恒",
+          "prevention": "当唯一道具发生取放位移时，显式写明原支架/原位变空（vacated holder），并在五相条带中核查实例唯一性"
+        }
+      ]
+    }
+  }
+}
